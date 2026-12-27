@@ -82,7 +82,7 @@ Routes mount under `/api` in [backend/src/app.ts](../backend/src/app.ts) (`corsM
   - `GET /api/contexts/:id/download`
   - `DELETE /api/contexts/:id`
 - `/api/notifications`: `GET /`, `PATCH /read-all`, `PATCH /:id/read` (`requireAuth` + `requireWorkspace`)
-- `/api/audit-logs`: `GET /` (`requireAuth` + `requireWorkspace`)
+- `/api/audit-logs`: `GET /` (`requireAuth` + `requireWorkspace`; draft entries include `draft_title`, `null` when the draft was deleted)
 - `/api/skills`: `GET /`, `GET /:id`, `POST /`, `PATCH /:id`, `DELETE /:id` (`requireAuth` + `requireWorkspace`)
 - `/api/preferences`: `GET` and `PUT` on `/` (user) and `/workspace` (active workspace)
 - `/api/dashboard`: `GET /`, `PUT /layout`
