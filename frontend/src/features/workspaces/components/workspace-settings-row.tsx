@@ -1,7 +1,13 @@
 import type { FormEvent } from 'react';
-import { CheckIcon, PencilIcon, StarIcon, Trash2Icon } from 'lucide-react';
+import { CheckIcon, EllipsisVerticalIcon, PencilIcon, StarIcon, Trash2Icon } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { WorkspaceIconBadge, WorkspaceIconPicker } from '../workspace-icons';
 import {
@@ -111,12 +117,12 @@ export function WorkspaceSettingsRow({
           </div>
         </form>
       ) : (
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
             <WorkspaceIconBadge icon={workspace.icon} tone={isActive ? 'primary' : 'muted'} />
             <div className="flex min-w-0 flex-col gap-1">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="truncate font-medium text-foreground">{workspace.name}</span>
+                <span className="min-w-0 font-medium break-words text-foreground">{workspace.name}</span>
                 {workspace.is_default ? <Badge variant="secondary">Utama</Badge> : null}
                 {isActive ? <Badge>Aktif</Badge> : null}
               </div>
@@ -126,7 +132,7 @@ export function WorkspaceSettingsRow({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1">
             {!isActive ? (
               <Button
                 type="button"
@@ -134,51 +140,63 @@ export function WorkspaceSettingsRow({
                 disabled={isBusy}
                 aria-label={`Gunakan ${workspace.name}`}
                 onClick={() => onSelectActive(workspace.id)}
-                className="min-h-11 sm:min-h-8"
+                className="hidden sm:inline-flex sm:min-h-8"
               >
                 <CheckIcon className="size-4" />
                 <span>Gunakan</span>
               </Button>
             ) : null}
 
-            <Button
-              type="button"
-              variant="outline"
-              disabled={isBusy}
-              aria-label={`Ubah ${workspace.name}`}
-              onClick={() => onStartEdit(workspace)}
-              className="min-h-11 sm:min-h-8"
-            >
-              <PencilIcon className="size-4" />
-              <span>Ubah</span>
-            </Button>
-
-            {!workspace.is_default ? (
-              <Button
-                type="button"
-                variant="outline"
-                disabled={isBusy}
-                aria-label={`Jadikan Utama ${workspace.name}`}
-                onClick={() => onSetDefault(workspace)}
-                className="min-h-11 sm:min-h-8"
-              >
-                <StarIcon className="size-4" />
-                <span>Jadikan Utama</span>
-              </Button>
-            ) : null}
-
-            <Button
-              type="button"
-              variant="destructive"
-              disabled={!deleteRule.allowed || isBusy}
-              title={deleteRule.reason ?? undefined}
-              aria-label={`Hapus ${workspace.name}`}
-              onClick={() => onRequestDelete(workspace)}
-              className="min-h-11 sm:min-h-8"
-            >
-              <Trash2Icon className="size-4" />
-              <span>Hapus</span>
-            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  disabled={isBusy}
+                  aria-label={`Aksi untuk ${workspace.name}`}
+                  className="size-11 sm:size-8"
+                >
+                  <EllipsisVerticalIcon className="size-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                {!isActive ? (
+                  <DropdownMenuItem
+                    onSelect={() => onSelectActive(workspace.id)}
+                    className="min-h-11 sm:hidden"
+                  >
+                    <CheckIcon />
+                    Gunakan
+                  </DropdownMenuItem>
+                ) : null}
+                <DropdownMenuItem
+                  onSelect={() => onStartEdit(workspace)}
+                  className="min-h-11 sm:min-h-9"
+                >
+                  <PencilIcon />
+                  Ubah
+                </DropdownMenuItem>
+                {!workspace.is_default ? (
+                  <DropdownMenuItem
+                    onSelect={() => onSetDefault(workspace)}
+                    className="min-h-11 sm:min-h-9"
+                  >
+                    <StarIcon />
+                    Jadikan utama
+                  </DropdownMenuItem>
+                ) : null}
+                <DropdownMenuItem
+                  variant="destructive"
+                  disabled={!deleteRule.allowed}
+                  onSelect={() => onRequestDelete(workspace)}
+                  className="min-h-11 sm:min-h-9"
+                >
+                  <Trash2Icon />
+                  Hapus
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </div>
       )}

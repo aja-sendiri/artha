@@ -50,8 +50,7 @@ export function WorkspaceSettingsSection() {
               Daftar <em>Workspace</em>
             </CardTitle>
             <CardDescription>
-              Kelola cabang atau ruang kerja usaha Anda. Setiap <em>workspace</em> memisahkan data
-              produk, kontak, percakapan AI, berkas konteks, dan draf persetujuan.
+              Satu <em>workspace</em> untuk satu usaha atau cabang. Datanya terpisah satu sama lain.
             </CardDescription>
           </div>
           <Button

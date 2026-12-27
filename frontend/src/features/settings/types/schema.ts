@@ -67,6 +67,7 @@ const auditLogsSchema = z.object({
       entity_type: z.string(),
       entity_id: z.string().nullable(),
       event: z.string(),
+      metadata: z.record(z.string(), z.unknown()),
       created_at: z.string(),
     }),
   ),
