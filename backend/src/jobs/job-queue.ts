@@ -29,7 +29,8 @@ export function getJobSqlClient(): SQL {
 
   cachedSqlClient = new SQL(resolveDatabaseUrl(), {
     prepare: false,
-    max: 5,
+    max: 2,
+    idleTimeout: 30,
   });
 
   return cachedSqlClient;
