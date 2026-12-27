@@ -30,6 +30,7 @@ export const supabaseAuditLogsRepository: AuditLogsRepository = {
       .eq('user_id', userId)
       .eq('workspace_id', workspaceId)
       .order('created_at', { ascending: false })
+      .order('id', { ascending: false })
       .limit(query.limit);
 
     if (query.entity_type !== undefined) {

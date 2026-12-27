@@ -1,3 +1,4 @@
+import { sanitizeAuditMetadata } from '../approvals/approvals.detail.js';
 import type { AuditLogRowDto } from './audit-logs.dto.js';
 
 export interface AuditLogResource {
@@ -19,7 +20,7 @@ export function toAuditLogResource(row: AuditLogRowDto): AuditLogResource {
     entity_type: row.entity_type,
     entity_id: row.entity_id,
     event: row.event,
-    metadata: row.metadata,
+    metadata: sanitizeAuditMetadata(row.metadata),
     created_at: row.created_at,
   };
 }

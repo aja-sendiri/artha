@@ -51,6 +51,14 @@ describe('audit-logs.service', () => {
     expect(resource.items[0]).not.toHaveProperty('user_id');
   });
 
+  test('strips internal metadata but keeps the file name', () => {
+    const row = {
+      ...makeRow('20000000-0000-4000-8000-000000000005', USER_A, 'context_file'),
+      metadata: { file_name: 'nota.pdf', storage_path: `${USER_A}/${WS_1}/nota.pdf` },
+    };
+    expect(toAuditLogsListResource([row]).items[0]?.metadata).toEqual({ file_name: 'nota.pdf' });
+  });
+
   test('filters by entity_type', async () => {
     const result = await listAuditLogs({ entity_type: 'action_draft', limit: 50 }, USER_A, WS_1, repo);
     expect(result.map((row) => row.id)).toEqual(['20000000-0000-4000-8000-000000000001']);
