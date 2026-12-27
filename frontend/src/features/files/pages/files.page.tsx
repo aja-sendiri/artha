@@ -124,7 +124,12 @@ export function FilesPage() {
     }
     const target = pendingDelete;
     setPendingDelete(null);
-    void actions.deleteFile(target);
+    const isLastOnPage = feed.items.length === 1 && page > 1;
+    void actions.deleteFile(target).then((deleted) => {
+      if (deleted && isLastOnPage) {
+        setPage(page - 1);
+      }
+    });
   }
 
   const outOfRange =
@@ -155,7 +160,7 @@ export function FilesPage() {
 
       <PageHeader
         title="Files"
-        description="Kelola dokumen operasional, nota, dan lembar kerja sebagai konteks kerja AI di workspace aktif."
+        description="Simpan nota, dokumen, dan lembar kerja agar bisa dibaca Artha AI."
         trailing={
           <Button
             type="button"
@@ -198,7 +203,7 @@ export function FilesPage() {
               {SKELETON_ROWS.map((index) => (
                 <div key={index} className="flex items-center justify-between gap-3 px-4 py-3.5">
                   <div className="flex min-w-0 flex-1 items-center gap-3">
-                    <Skeleton className="size-9 shrink-0 rounded-lg motion-reduce:animate-none" />
+                    <Skeleton className="size-10 shrink-0 rounded-lg motion-reduce:animate-none" />
                     <div className="flex flex-1 flex-col gap-1.5">
                       <Skeleton className="h-4 w-2/5 rounded-sm motion-reduce:animate-none" />
                       <Skeleton className="h-3 w-1/4 rounded-sm motion-reduce:animate-none" />
