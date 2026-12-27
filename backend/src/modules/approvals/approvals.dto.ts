@@ -85,6 +85,35 @@ export interface ApprovalDecisionDto {
   readonly permission_scope?: ApprovalPermissionScope | undefined;
 }
 
+export interface EditApprovalItemDto {
+  readonly index: number;
+  readonly name?: string | undefined;
+  readonly qty?: number | undefined;
+  readonly unit_price?: number | null | undefined;
+  readonly reason?: string | null | undefined;
+}
+
+export interface EditApprovalDto {
+  readonly expected_updated_at: string;
+  readonly title?: string | undefined;
+  readonly summary?: string | null | undefined;
+  readonly total_amount?: number | null | undefined;
+  readonly reference_no?: string | null | undefined;
+  readonly due_date?: string | null | undefined;
+  readonly message?: string | undefined;
+  readonly email_subject?: string | null | undefined;
+  readonly email_body?: string | null | undefined;
+  readonly items?: readonly EditApprovalItemDto[] | undefined;
+  readonly removed_items?: readonly number[] | undefined;
+}
+
+export interface ApprovalDraftContentDto {
+  readonly title: string;
+  readonly summary: string | null;
+  readonly payload: Record<string, unknown>;
+  readonly total_amount: number | null;
+}
+
 export interface ActionDraftRowDto {
   readonly id: string;
   readonly user_id: string;
@@ -161,6 +190,13 @@ export interface ApprovalsRepository {
     userId: string,
     workspaceId: string,
   ): Promise<ActionDraftRowDto>;
+  updatePendingContent(
+    id: string,
+    expectedUpdatedAt: string,
+    content: ApprovalDraftContentDto,
+    userId: string,
+    workspaceId: string,
+  ): Promise<ActionDraftRowDto | null>;
   transitionStatus(
     id: string,
     expectedStatus: ApprovalStatus,

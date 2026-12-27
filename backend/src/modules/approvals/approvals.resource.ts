@@ -27,6 +27,7 @@ export interface ActionDraftResource {
   readonly status: ApprovalStatus;
   readonly duplicate_warning: string | null;
   readonly created_at: string;
+  readonly updated_at: string;
   readonly reviewed_at: string | null;
   readonly executed_at: string | null;
   readonly rejection_reason: string | null;
@@ -224,6 +225,7 @@ export function toApprovalResource(row: ActionDraftRowDto): ActionDraftResource 
     status: row.status,
     duplicate_warning: row.duplicate_warning,
     created_at: row.created_at,
+    updated_at: row.updated_at,
     reviewed_at: row.reviewed_at,
     executed_at: row.executed_at,
     rejection_reason: row.rejection_reason ?? null,

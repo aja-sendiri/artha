@@ -5,6 +5,7 @@ import type {
   ApprovalDecisionDto,
   ApprovalIdParamDto,
   CreateApprovalDto,
+  EditApprovalDto,
   ListApprovalsQueryDto,
 } from './approvals.dto.js';
 
@@ -61,6 +62,69 @@ const createApprovalBodySchema = z.object({
   total_amount: z.number().min(0).nullable().optional(),
   idempotency_key: z.string().trim().min(1, 'Field "idempotency_key" is required').max(200),
   duplicate_warning: z.string().trim().max(500).nullable().optional(),
+});
+
+const MAX_TOTAL_AMOUNT = 9_999_999_999_999;
+const MAX_ITEM_QTY = 9_999_999_999;
+
+function optionalText(label: string, max: number) {
+  return z.string().trim().max(max, `${label} maksimal ${max} karakter.`).nullable().optional();
+}
+
+const itemIndexSchema = z.number().int().min(0).max(999);
+
+const editApprovalBodySchema = z.strictObject({
+  expected_updated_at: z.iso.datetime({ offset: true }),
+  title: z
+    .string()
+    .trim()
+    .min(1, 'Judul draf wajib diisi.')
+    .max(200, 'Judul draf maksimal 200 karakter.')
+    .optional(),
+  summary: optionalText('Ringkasan', 1000),
+  total_amount: z
+    .number('Total harus berupa angka.')
+    .min(0, 'Total tidak boleh kurang dari nol.')
+    .max(MAX_TOTAL_AMOUNT, 'Total terlalu besar.')
+    .nullable()
+    .optional(),
+  reference_no: optionalText('Nomor referensi', 200),
+  due_date: optionalText('Jatuh tempo', 100),
+  message: z
+    .string()
+    .trim()
+    .min(1, 'Isi pesan wajib diisi.')
+    .max(10_000, 'Isi pesan maksimal 10000 karakter.')
+    .optional(),
+  email_subject: optionalText('Subjek email', 200),
+  email_body: optionalText('Isi email', 10_000),
+  items: z
+    .array(
+      z.strictObject({
+        index: itemIndexSchema,
+        name: z
+          .string()
+          .trim()
+          .min(1, 'Nama item wajib diisi.')
+          .max(200, 'Nama item maksimal 200 karakter.')
+          .optional(),
+        qty: z
+          .number('Jumlah item harus berupa angka.')
+          .min(-MAX_ITEM_QTY, 'Jumlah item terlalu besar.')
+          .max(MAX_ITEM_QTY, 'Jumlah item terlalu besar.')
+          .optional(),
+        unit_price: z
+          .number('Harga satuan harus berupa angka.')
+          .min(0, 'Harga satuan tidak boleh kurang dari nol.')
+          .max(MAX_TOTAL_AMOUNT, 'Harga satuan terlalu besar.')
+          .nullable()
+          .optional(),
+        reason: optionalText('Alasan', 300),
+      }),
+    )
+    .max(1000)
+    .optional(),
+  removed_items: z.array(itemIndexSchema).max(1000).optional(),
 });
 
 export const MAX_DECISION_NOTE_LENGTH = 500;
@@ -153,6 +217,14 @@ export async function parseCreateApprovalRequest(c: Context): Promise<CreateAppr
     idempotency_key: parsed.data.idempotency_key,
     duplicate_warning: parsed.data.duplicate_warning ?? null,
   };
+}
+
+export async function parseEditApprovalRequest(c: Context): Promise<EditApprovalDto> {
+  const parsed = editApprovalBodySchema.safeParse(await readJsonBody(c));
+  if (!parsed.success) {
+    throw new AppException(400, formatValidationMessage(parsed.error));
+  }
+  return parsed.data;
 }
 
 export async function parseApprovalDecisionRequest(c: Context): Promise<ApprovalDecisionDto> {
