@@ -65,6 +65,7 @@ export const actionDraftSchema = z.object({
   status: approvalStatusSchema,
   duplicate_warning: z.string().nullable(),
   created_at: z.string(),
+  updated_at: z.string(),
   reviewed_at: z.string().nullable().optional(),
   executed_at: z.string().nullable().optional(),
   rejection_reason: z.string().nullable().optional(),

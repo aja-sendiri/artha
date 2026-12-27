@@ -37,7 +37,7 @@ const numericFieldSchema = z
 
 const stringFieldSchema = z.string().trim().min(1).nullable().optional();
 
-const payloadItemSchema = z.object({
+export const payloadItemSchema = z.object({
   name: stringFieldSchema,
   product_name: stringFieldSchema,
   sku: stringFieldSchema,

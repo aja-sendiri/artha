@@ -58,6 +58,8 @@ export function formatMetricDelta(
 export function formatActivityLabel(entityType: string, event: string): string {
   const key = `${entityType}:${event}`;
   switch (key) {
+    case 'action_draft:approval_edited':
+      return 'Usulan aksi diedit';
     case 'action_draft:approval_approved':
       return 'Usulan aksi disetujui';
     case 'action_draft:approval_rejected':

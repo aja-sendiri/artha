@@ -63,6 +63,7 @@ const SAMPLE_DRAFT: ActionDraft = {
   status: 'pending_review',
   duplicate_warning: null,
   created_at: '2026-12-22T07:00:00.000Z',
+  updated_at: '2026-12-22T07:00:00.000Z',
 };
 
 const SAMPLE_META: ApprovalsMeta = {

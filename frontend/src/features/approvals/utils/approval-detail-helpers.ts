@@ -1,4 +1,5 @@
 const AUDIT_EVENT_LABELS: Record<string, string> = {
+  approval_edited: 'Draf diedit',
   approval_approved: 'Draf disetujui',
   approval_rejected: 'Draf ditolak',
   approval_retried: 'Eksekusi dijadwalkan ulang',
