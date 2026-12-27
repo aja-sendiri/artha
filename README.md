@@ -6,17 +6,20 @@ Proyek ini dikembangkan untuk cabang *Software Development* **Tech League 2026**
 
 ## Fitur Utama (*Key Features*)
 
-### Tersedia di *branch* `main` saat ini
-- **Alur Persetujuan (*Approvals* HITL):** Daftar, detail, pembuatan draf, keputusan *approve*/*reject* atomik (`pending_review` -> `approved` / `rejected`), penghapusan draf, pencegahan duplikasi via `idempotency_key`, dan pencatatan *audit log* (`public.audit_logs`).
-- **Arsitektur *Backend* Modular (6-file):** API server Hono dengan validasi *Zod*, pembatasan *field* respons (`*.resource.ts`), format *envelope* seragam `{ success, message, data }`, dan pola *dependency injection* repositori untuk *unit test*.
-- **Antarmuka *Frontend Feature-Sliced*:** SPA React + Vite+ dengan *design token* `oklch` (*light* dan *dark mode*), validasi *runtime* respons API via `apiRequest<T>()`, dan komponen aksesibel berbasis `shadcn/ui`.
-- **Fondasi Basis Data & *Tooling* CLI:** 9 tabel inti Supabase Postgres, *private Storage bucket* `receipts`, publikasi *Realtime* (`notifications`, `action_drafts`), CLI migrasi (`-- @up` / `-- @down`), dan generator modul untuk *backend* serta *frontend*.
+- **Chat AI (agen):** agen memecah permintaan menjadi beberapa langkah, membaca produk, kontak, riwayat persetujuan, berkas, dan email lewat *tool calling*, bertanya balik saat data kurang, lalu menyusun draf aksi. Jawaban dikirim secara *streaming*.
+- **Persetujuan (*Human-in-the-Loop*):** pengguna meninjau, mengedit, menyetujui, atau menolak draf. Enam jenis aksi didukung: pencatatan pembelian, pencatatan penjualan, penyesuaian stok, *purchase order*, tagihan, dan pesan tindak lanjut.
+- **Empat mode izin agen:** Rencana (tanpa draf), Manual (bawaan, setiap draf menunggu persetujuan), Otomatis (menyetujui jenis aksi yang sudah diizinkan pengguna), dan Izinkan (menyetujui semua draf yang tidak terdeteksi duplikat).
+- **Eksekusi setelah persetujuan:** *worker* mencatat transaksi, mengubah stok, atau mengirim email, dengan percobaan ulang dan pencegahan eksekusi ganda.
+- **Files:** unggah PDF, XLSX, CSV, ZIP, teks, dan gambar dengan pemeriksaan isi serta batas ukuran. Foto nota dibaca oleh model AI bila `AI_VISION_MODEL` diisi.
+- **Gmail:** hubungkan Gmail usaha untuk mengirim email yang disetujui dan menyinkronkan kotak masuk (hanya baca).
+- **Skills:** simpan instruksi kerja sendiri untuk dipakai agen di Chat AI.
+- **Dashboard, Notifikasi, dan Riwayat:** ringkasan yang tata letaknya bisa diatur, notifikasi hasil aksi, dan *audit log* di Pengaturan.
+- ***Workspace*:** pisahkan data setiap usaha atau cabang. Masuk dengan Google atau kode *OTP* email.
 
-### Dalam Pengembangan / Rencana (*Planned*)
-- Integrasi autentikasi penuh (*login*, *OAuth*, *OTP*) dan kewajiban autentikasi pada seluruh *endpoint* terlindungi.
-- Orkestrasi agen AI (*beyond text generation*, *tool calling*, *reasoning & task decomposition*) yang menghasilkan draf tanpa efek samping langsung sebelum disetujui manusia.
-- Eksekusi asinkron idempoten melalui *queue worker* (*BullMQ* + *Redis*) pasca-persetujuan.
-- Pemrosesan dokumen untrusted (PDF/XLSX) dengan batas ukuran, rasio dekompresi, dan isolasi *timeout*.
+### Keterbatasan Saat Ini
+
+- Produk dan kontak belum bisa ditambah atau diubah lewat aplikasi, sehingga harus diisi langsung di basis data.
+- Agen tidak mengubah stok, mencatat transaksi, atau mengirim email secara langsung. Pada mode Otomatis dan Izinkan, draf dapat disetujui sistem tanpa konfirmasi per draf.
 
 ## *Tech Stack*
 
@@ -26,29 +29,36 @@ Versi eksak seluruh dependensi mengacu pada [backend/package.json](backend/packa
 - ***Backend*:** Hono, Zod, `@supabase/supabase-js`, TypeScript (`nodenext`), `bun test`
 - ***Frontend*:** React, React Router, Vite+ (`vite-plus`, *bundler* & *lint-only* Oxlint), Tailwind CSS v4, `shadcn/ui` (`radix-ui`), `lucide-react`, `sonner`, `react-hook-form`, Zod, `bun test`
 - **Basis Data, *Auth* & *Storage*:** Supabase (Postgres, Auth, Storage, Realtime)
-- **Dependensi AI, *Queue* & Dokumen (terpasang, belum di-*wire* di `main`):** `ai`, `@ai-sdk/groq`, `@ai-sdk/react`, `bullmq`, `ioredis`, `unpdf`, `exceljs`, `jszip`
+- **AI & dokumen:** Vercel AI SDK (`ai`) dengan penyedia *OpenAI-compatible*, Google, atau Groq; `unpdf`, `exceljs`, `jszip`
+- **Antrean kerja (*queue*):** tabel `job_queue` di Postgres dan *worker* Bun. `bullmq` dan `ioredis` terpasang tetapi tidak dipakai.
+- **Email:** Gmail API dan `nodemailer`
 
 ## Prasyarat Sistem (*System Prerequisites*)
 
-- **Bun** (runtime yang diuji secara lokal: `1.4.5`; `frontend/package.json` mencantumkan `packageManager: bun@1.4.0`).
-- Proyek **Supabase** aktif (URL proyek, *service-role key*, *anon key*, dan URI *Session pooler* Postgres port `5432` untuk CLI migrasi).
+- **Bun** (diuji secara lokal pada `1.5.0`; `frontend/package.json` mencantumkan `packageManager: bun@1.4.0`).
+- Proyek **Supabase** aktif: URL proyek, *service-role key*, *anon key*, URI *Session pooler* Postgres port `5432`, serta *login* Google dan *OTP* email yang diaktifkan di Supabase Auth.
+- *API key* penyedia AI untuk Chat AI.
+- Opsional: akun Gmail pengirim (*App Password*) dan klien *OAuth* Google untuk fitur Gmail.
 
 ## *Environment Variables*
 
 Salin `.env.example` menjadi `.env` di masing-masing paket. Jangan pernah meng-*commit* berkas `.env` atau nilai rahasia ke repositori.
 
 ### `backend/.env` ([backend/.env.example](backend/.env.example))
-- `PORT` - port HTTP server (default `3000`).
-- `FRONTEND_URL` - *origin* CORS yang diizinkan (default `http://localhost:5173`).
-- `SUPABASE_URL` - URL proyek Supabase.
-- `SUPABASE_SERVICE_ROLE_KEY` - *key* admin khusus server (melewati RLS).
-- `DATABASE_URL` - URI *Session pooler* Postgres (port `5432`), hanya dipakai CLI migrasi.
-- `SUPABASE_ANON_KEY` - disiapkan di `.env.example` (belum dibaca `src/config/env.ts` pada `main`).
+
+Daftar lengkap beserta batas nilainya ada di [docs/backend.md](docs/backend.md#environment-variables).
+
+- **Wajib:** `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` (khusus server, melewati RLS), dan `DATABASE_URL` (dipakai API, *worker*, dan CLI migrasi).
+- **Chat AI:** `AI_PROVIDER` (`openai-compatible`, `google`, atau `groq`), `AI_BASE_URL` (wajib untuk `openai-compatible`), `AI_API_KEY`, dan `AI_MODEL`.
+- **Baca foto nota (opsional):** `AI_VISION_MODEL`, model dari penyedia yang sama yang bisa membaca gambar. Bila kosong, foto nota tidak dibaca.
+- **Email (opsional):** `GMAIL_USER` dan `GMAIL_APP_PASSWORD` untuk akun pengirim bersama.
+- **Hubungkan Gmail (opsional):** `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, dan `APP_ENCRYPTION_KEY`. Daftarkan `<FRONTEND_URL>/settings/gmail` sebagai *redirect URI*.
+- **Punya nilai bawaan:** `PORT` (`3000`), `FRONTEND_URL` (`http://localhost:5173`), `AUTH_VERIFY_MODE`, `AI_MAX_STEPS`, `WORKER_*`, dan `CHAT_*_LIMIT*`.
 
 ### `frontend/.env` ([frontend/.env.example](frontend/.env.example))
-- `VITE_API_URL` - URL dasar API *backend* (fallback `http://localhost:3000`).
-- `VITE_SUPABASE_URL` - disiapkan di `.env.example` (belum dibaca `src/config/env.ts` pada `main`).
-- `VITE_SUPABASE_ANON_KEY` - disiapkan di `.env.example` (belum dibaca `src/config/env.ts` pada `main`).
+
+- `VITE_API_URL` - URL dasar API *backend* (bawaan `http://localhost:3000`).
+- `VITE_SUPABASE_URL` dan `VITE_SUPABASE_ANON_KEY` - wajib untuk *login* dan pembaruan *realtime*.
 
 ## Panduan Memulai (*Getting Started*)
 
@@ -58,11 +68,27 @@ Salin `.env.example` menjadi `.env` di masing-masing paket. Jangan pernah meng-*
 cd backend
 cp .env.example .env
 bun install
-bun run migrate:status
+```
+
+Isi `backend/.env`, lalu terapkan migrasi basis data dan jalankan server:
+
+```bash
+bun run migrate
 bun run dev
 ```
 
-### 2. Jalankan *Frontend* (`:5173`)
+### 2. Jalankan *Worker*
+
+Buka terminal kedua. Tanpa *worker*, Chat AI tidak menjawab dan draf yang disetujui tidak dieksekusi.
+
+```bash
+cd backend
+bun run worker
+```
+
+### 3. Jalankan *Frontend* (`:5173`)
+
+Buka terminal ketiga dan isi `frontend/.env` sebelum menjalankan server.
 
 ```bash
 cd frontend
@@ -71,7 +97,7 @@ bun install
 bun run dev
 ```
 
-### 3. Verifikasi Lokal
+### 4. Verifikasi Lokal
 
 ```bash
 cd backend && bun run test && bun run typecheck && bun run build
@@ -80,28 +106,20 @@ cd frontend && bun run test && bun run lint && bun run build
 
 ## Contoh Penggunaan (*Usage Example*)
 
-Buka `http://localhost:5173/approvals` untuk meninjau draf persetujuan melalui antarmuka web, atau uji API *backend* secara langsung (gunakan data sintetis):
+1. Buka `http://localhost:5173`, lalu masuk dengan Google atau kode *OTP* email.
+2. Buka **Files** dan unggah dokumen fiktif, misalnya daftar harga pemasok.
+3. Buka **Chat AI**, lampirkan dokumen itu, lalu minta "Buatkan draf *purchase order* dari daftar ini".
+4. Buka **Persetujuan** untuk memeriksa, mengedit, lalu menyetujui atau menolak draf. Menyetujui *purchase order* dapat mengirim email ke kontak pada draf, jadi gunakan alamat uji.
+5. Lihat hasilnya di **Notifikasi** dan **Pengaturan > Riwayat**.
+
+Selain `GET /api/health`, API membutuhkan *access token* Supabase. Data yang terikat *workspace* juga membutuhkan `X-Workspace-Id`:
 
 ```bash
-curl -sS "http://localhost:3000/api/approvals"
+curl -sS "http://localhost:3000/api/health"
 
-curl -sS -X POST "http://localhost:3000/api/approvals" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "action_type": "purchase_order_draft",
-    "title": "Contoh Draf PO Biji Kopi (Sintetis)",
-    "summary": "Restok mingguan toko demo",
-    "payload": {
-      "details": [{ "label": "Jumlah", "value": "10 kg", "mono": true }]
-    },
-    "confidence_score": 92,
-    "total_amount": 1500000,
-    "idempotency_key": "demo-po-001"
-  }'
-
-curl -sS -X PATCH "http://localhost:3000/api/approvals/<draft-uuid>/decision" \
-  -H "Content-Type: application/json" \
-  -d '{ "decision": "approve" }'
+curl -sS "http://localhost:3000/api/approvals?status=pending_review" \
+  -H "Authorization: Bearer <access-token>" \
+  -H "X-Workspace-Id: <workspace-uuid>"
 ```
 
 Seluruh *endpoint* mengembalikan *envelope* `{ "success": true, "message": "...", "data": ... }` atau `{ "success": false, "message": "..." }`.
@@ -109,7 +127,7 @@ Seluruh *endpoint* mengembalikan *envelope* `{ "success": true, "message": "..."
 ## Kredensial Demo & *Live Deployment* (*Demo Credentials*)
 
 - ***Live URL*:** `[Akan diperbarui sebelum batas pengumpulan 6 Januari 2027]`
-- **Akun Demo (data sintetis/fiktif saja):** `[Akan diperbarui setelah fitur autentikasi aktif di main; jangan cantumkan kredensial produksi]`
+- **Akun Demo (data sintetis/fiktif saja):** `[Akan diperbarui sebelum batas pengumpulan; jangan cantumkan kredensial produksi]`
 
 ## Lisensi & Atribusi (*License & Acknowledgments*)
 

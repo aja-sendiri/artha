@@ -1,22 +1,23 @@
 # Product & Domain Rules
 
-Domain invariants for **Artha**, a Human-in-the-Loop (HITL) AI operations copilot for Indonesian SMBs (UMKM). Grounded rules reflect live code and schema on `main`; target invariants guide upcoming features without misstating what `main` already enforces.
+Domain invariants for **Artha**, a Human-in-the-Loop (HITL) AI operations copilot for Indonesian SMBs (UMKM). Grounded rules reflect live code and schema.
 
-## Grounded Rules (Live on `main`)
+## Grounded Rules
 
 ### Draft-First Approval Lifecycle (`action_drafts`)
 
 Schema: [0001_initial_schema.sql](../backend/src/db/migrations/0001_initial_schema.sql). Logic: [approvals.service.ts](../backend/src/modules/approvals/approvals.service.ts).
 
 - Supported `action_type` values: `record_purchase`, `record_sale`, `stock_adjustment`, `purchase_order_draft`, `invoice_draft`, `followup_message`.
-- Supported `status` values: `pending_review`, `approved`, `rejected`, `executed`, `failed`.
+- Supported `status` values: `pending_review`, `approved`, `executing`, `rejected`, `executed`, `failed`.
 - Default status on creation is `pending_review`.
 - Decisions (`approve` / `reject`) perform a **conditional transition** strictly from `pending_review` -> `approved` or `rejected`. Non-pending drafts return `409 Conflict`; missing drafts return `404 Not Found`.
-- Every `action_drafts` row requires an `idempotency_key` unique per user (`uq_action_drafts_user_idempotency`). Duplicate keys map Postgres error `23505` to a conflict error.
+- Every `action_drafts` row requires an `idempotency_key` unique per workspace (`uq_action_drafts_workspace_idempotency`). Duplicate keys map Postgres error `23505` to a conflict error.
 
 ### Audit Trail (`audit_logs`)
 
 - Approval decisions record an append-only row in `public.audit_logs` (`entity_type: 'action_draft'`, `event: 'approval_approved' | 'approval_rejected'`, decision metadata).
+- Users can edit numbers and content while a draft is `pending_review`; each edit records `event: 'approval_edited'` with `changed_fields` and the `previous` content, so the original AI proposal stays traceable.
 - Public API resources omit internal fields (`user_id`, `idempotency_key`) via `approvals.resource.ts`.
 
 ### Confidence & Numeric Display
@@ -33,20 +34,19 @@ Schema: [0001_initial_schema.sql](../backend/src/db/migrations/0001_initial_sche
 
 Required criteria from the competition guidebook ([docs/competition.md](competition.md), p. 7 & 15):
 
-| Criterion | Status on `main` | Required Direction Before Freeze (`2027-01-06`) |
-| :--- | :--- | :--- |
-| Beyond text generation | Planned | Deliver end-to-end operational workflows beyond prompt-response chat |
-| Tool calling / action execution | Planned | Execute real API, DB, or file tools with validated schemas |
-| Reasoning & task decomposition | Planned | Break high-level user instructions into sequential or adaptive sub-tasks |
-| Human-in-the-loop (HITL) | Foundation live (`action_drafts` + `approvals`) | Connect agent-generated drafts to post-approval execution jobs |
+| Criterion | Implementation |
+| :--- | :--- |
+| Beyond text generation | Approved drafts run in the worker: ledger rows, stock changes, and email ([execute-approval.ts](../backend/src/jobs/handlers/execute-approval.ts), [send-email.ts](../backend/src/jobs/handlers/send-email.ts)) |
+| Tool calling / action execution | Zod-validated tools read products, contacts, approval history, files, and Gmail, ask the user, and create drafts ([tools/](../backend/src/modules/chat/tools/)) |
+| Reasoning & task decomposition | Bounded multi-step loop, default 6 steps via `AI_MAX_STEPS` ([run-orchestrator.ts](../backend/src/modules/chat/agent/run-orchestrator.ts)) |
+| Human-in-the-loop (HITL) | `manual` mode is the default and every draft waits in `pending_review`; see the agent modes below |
 
-## Target Invariants (Upcoming Features)
+## Agent & Execution Rules
 
-These rules govern new work (auth integration, AI agents, queue workers, document ingestion) and are **not** yet fully enforced across `main`:
-
-- **Mandatory authentication & tenant isolation:** Once auth merges into `main`, every protected read/write/stream endpoint must require a verified user ID and filter every query by that user's ownership (`user_id`). Remove optional-user fallbacks like `findDefaultUserId()` on protected routes.
-- **No silent autonomous side effects:** AI tools for financial mutations, stock changes, PO/invoice creation, or external messages return draft payloads with no ledger or messaging side effects, persist a `pending_review` draft in `action_drafts`, and execute only after explicit human approval.
-- **Idempotent asynchronous execution:** Execute approved drafts through a persistent background worker using deterministic job IDs/deduplication **plus** DB idempotency checks (queues provide at-least-once delivery, not exactly-once).
-- **Hostile document parsing:** Treat all uploaded PDFs, spreadsheets, and images as untrusted inputs (size caps, zip-bomb byte counting, page/image caps, isolated worker timeouts, no user-supplied URL fetching).
-- **AI stack compliance:** Follow [docs/research/agent-stack-best-practices.md](research/agent-stack-best-practices.md) when wiring `ai`, `@ai-sdk/groq`, `@ai-sdk/react`, `bullmq`, `ioredis`, `unpdf`, `exceljs`, or `jszip` (for example: do not combine `Output.object` with function tools in a single Groq request).
-- **Exact monetary handling:** Define consistent rounding and currency precision rules (`numeric(15, 2)` in Postgres, Rupiah display formatting via `id-ID` locale) before implementing transaction execution and ledger writes.
+- **Agent modes:** `plan` creates no drafts. `manual` always waits for the user. `auto` approves only action types the user allowed for the session or workspace. `allow` approves every draft without a duplicate warning. Automatic approvals are logged with `auto_approved: true` in `audit_logs`. In `auto` and `allow`, an approved draft can send email or change stock without a per-draft confirmation, so demo the HITL criterion in `manual`.
+- **Mandatory authentication & tenant isolation:** every route except `/api/health` requires a verified user. Workspace data also requires `X-Workspace-Id`, and every query filters by `user_id` and `workspace_id`.
+- **No direct side effects from tools:** agent tools only read data or persist an `action_drafts` row. Side effects run in the worker after approval.
+- **Idempotent asynchronous execution:** jobs run from the Postgres `job_queue` table with unique idempotency keys **plus** draft status checks (delivery is at-least-once, not exactly-once).
+- **Hostile document parsing:** uploads are untrusted. [contexts.parser.ts](../backend/src/modules/contexts/contexts.parser.ts) checks file signatures and caps archive entries, decompressed size, and PDF pages. Text from files and images reaches the agent as untrusted data. Parsing runs in the API process without an isolated timeout.
+- **AI stack compliance:** follow [docs/research/agent-stack-best-practices.md](research/agent-stack-best-practices.md) when changing `ai`, provider, or document-parsing code (for example: do not combine `Output.object` with function tools in a single Groq request).
+- **Exact monetary handling:** amounts use `numeric(15, 2)` in Postgres and Rupiah formatting via the `id-ID` locale.

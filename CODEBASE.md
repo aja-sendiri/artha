@@ -5,7 +5,7 @@ Compact architecture index for **Artha** (`main` branch). Read the linked doc un
 ## Product & Topology
 
 - **Product:** Human-in-the-Loop (HITL) AI operations copilot for Indonesian SMBs (UMKM), built for **Tech League 2026 - Software Development** (GDGoC IPB University).
-- **Runtime:** Bun (`bun@1.4.0` declared in `frontend/package.json`; local runtime verified on `1.4.5`).
+- **Runtime:** Bun (`bun@1.4.0` declared in `frontend/package.json`; local runtime verified on `1.5.0`).
 - **Packages:** Independent `backend/` (Hono API server on `:3000`) and `frontend/` (React + Vite+ SPA on `:5173`), with no root `package.json` and no cross-package relative imports.
   - Note: Empty/legacy local directories (`apps/`, `packages/`, `research/`) are outside the active source layout.
 
@@ -25,8 +25,8 @@ Compact architecture index for **Artha** (`main` branch). Read the linked doc un
 ## Cross-Package Contracts
 
 - **API envelope:** `{ success: true, message, data }` or `{ success: false, message }` under `/api` ([response.ts](backend/src/helpers/response.ts), [api-client.ts](frontend/src/lib/api-client.ts)).
-- **Active backend modules:** `approvals` (`/api/approvals`), `auth` (`/api/auth`), `chat` (`/api/chat`), `contexts` (`/api/contexts`), `health` (`/api/health`), and `workspaces` (`/api/workspaces`) in [backend/src/routes/index.ts](backend/src/routes/index.ts).
-- **Active frontend modules:** `approvals` (`/approvals`), `settings` (`/settings`, workspace management), and `workspaces` (`WorkspaceProvider`, `WorkspaceSwitcher`, `CreateWorkspaceDialog`, `WorkspaceSettingsSection`).
+- **Active backend modules (each mounted at `/api/<name>`):** `approvals`, `audit-logs`, `auth`, `background-jobs`, `chat`, `contexts`, `dashboard`, `gmail`, `health`, `notifications`, `preferences`, `skills`, and `workspaces` in [backend/src/routes/index.ts](backend/src/routes/index.ts).
+- **Active frontend modules:** `dashboard` (`/`), `chat` (`/chat`), `approvals` (`/approvals`), `files` (`/files`), `skills` (`/skills`), `notifications` (`/notifications`), `settings` (`/settings`, `/settings/gmail`), `auth` (`/auth`, `/auth/callback`), `legal` (`/terms`, `/privacy`), and `workspaces` (provider, switcher, and settings section without its own route).
 - **Entry points:** `backend/src/index.ts` (HTTP), `backend/src/jobs/worker.ts` (persistent worker via `bun run worker`), `backend/src/cli/index.ts` (CLI), `frontend/src/main.tsx` (SPA).
 - **Generators:** `cd backend && bun run make:modules <name...>` and `bun run make:migration <name>`; `cd frontend && bun run make:module`.
 
@@ -45,6 +45,6 @@ Compact architecture index for **Artha** (`main` branch). Read the linked doc un
 
 - **No CI workflow:** `.github/workflows/` does not exist yet; run backend and frontend verification scripts locally.
 - **Frontend toolchain:** `frontend/` runs on `vite-plus` (`vp dev`, `vp build`, `vp preview`, lint-only `vp check` via `check.fmt: false` and `tsc -b` in `build`) plus `bun test` (`bun run test`).
-- **Relative imports in `approvals`:** `frontend/src/features/approvals/` still uses `../` imports instead of `@/` (tracked for a separate refactor).
-- **Waiting on follow-up tasks:** Live Postgres / AI provider smoke tests (`DATABASE_URL` and AI credentials are not configured in this worktree) and applying `2026-12-22_230000_create_workspaces_and_scope_tables.sql` plus `2026-12-23_105000_add_approval_notes_and_execution_error.sql` to remote Supabase.
-- **Language alignment follow-up:** `frontend/src/config/navigation.ts` uses `'Approval'` and incoming auth work uses English UI/email copy; align user-facing text to Bahasa Indonesia per [AGENTS.md](AGENTS.md) when integrating.
+- **Relative imports:** `auth`, `chat`, `files`, `legal`, and `workspaces` under `frontend/src/features/` still contain `../` imports instead of `@/` (tracked for a separate refactor).
+- **No product or contact management:** the agent reads `products` and `contacts`, and approved drafts change stock, but no API or page creates or edits these rows.
+- **Unused dependencies:** `bullmq` and `ioredis` are installed but not imported; jobs run on the Postgres `job_queue` table.
