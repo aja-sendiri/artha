@@ -86,6 +86,14 @@ export function formatActivityLabel(entityType: string, event: string): string {
       return 'Usulan aksi dijadwalkan ulang';
     case 'action_draft:approval_deleted':
       return 'Usulan aksi dihapus';
+    case 'product:product_created':
+      return 'Produk ditambahkan';
+    case 'product:product_updated':
+      return 'Produk diedit';
+    case 'contact:contact_created':
+      return 'Kontak ditambahkan';
+    case 'contact:contact_updated':
+      return 'Kontak diedit';
     case 'gmail:gmail_connected':
       return 'Gmail dihubungkan';
     case 'gmail:gmail_disconnected':

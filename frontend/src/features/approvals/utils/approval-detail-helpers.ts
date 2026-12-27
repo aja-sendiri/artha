@@ -17,6 +17,10 @@ const AUDIT_EVENT_LABELS: Record<string, string> = {
   gmail_connected: 'Gmail dihubungkan',
   gmail_disconnected: 'Gmail diputuskan',
   policy_revoked: 'Izin otomatis dicabut',
+  product_created: 'Produk ditambahkan',
+  product_updated: 'Produk diedit',
+  contact_created: 'Kontak ditambahkan',
+  contact_updated: 'Kontak diedit',
   'profile.updated': 'Profil akun diperbarui',
   'auth.logout': 'Keluar dari akun',
 };
@@ -104,6 +108,10 @@ export function extractAuditNote(metadata: Record<string, unknown>): string | nu
   }
   if (typeof metadata.action_type === 'string') {
     return resolveCanonicalActionLabel(metadata.action_type);
+  }
+  if (typeof metadata.stock_before === 'number' && typeof metadata.stock_after === 'number') {
+    const format = new Intl.NumberFormat('id-ID').format;
+    return `Stok ${format(metadata.stock_before)} menjadi ${format(metadata.stock_after)}`;
   }
   return typeof metadata.email === 'string' ? metadata.email : null;
 }

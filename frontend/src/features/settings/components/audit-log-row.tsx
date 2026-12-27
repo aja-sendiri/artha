@@ -3,6 +3,7 @@ import {
   FileIcon,
   LogOutIcon,
   MailIcon,
+  PackageIcon,
   PencilIcon,
   RotateCcwIcon,
   ShieldOffIcon,
@@ -10,6 +11,7 @@ import {
   TriangleAlertIcon,
   UnplugIcon,
   UserIcon,
+  UsersIcon,
   XIcon,
   type LucideIcon,
 } from 'lucide-react';
@@ -32,11 +34,18 @@ const EVENT_ICONS: Record<string, LucideIcon> = {
   gmail_connected: MailIcon,
   gmail_disconnected: UnplugIcon,
   policy_revoked: ShieldOffIcon,
+  product_created: PackageIcon,
+  product_updated: PackageIcon,
+  contact_created: UsersIcon,
+  contact_updated: UsersIcon,
   'profile.updated': UserIcon,
   'auth.logout': LogOutIcon,
 };
 
 function getAuditSubject(item: AuditLogs['items'][number]): string | null {
+  if (item.entity_type === 'product' || item.entity_type === 'contact') {
+    return typeof item.metadata.name === 'string' ? item.metadata.name : null;
+  }
   if (item.entity_type !== 'action_draft') return null;
   if (item.draft_title !== null) return item.draft_title;
   return typeof item.metadata.title === 'string' ? item.metadata.title : 'Draf sudah dihapus';
