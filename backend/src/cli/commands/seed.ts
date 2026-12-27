@@ -1,6 +1,10 @@
 import { z } from 'zod';
 import { isUniqueViolation } from '../../lib/db-helpers.js';
+import { closeJobQueue } from '../../jobs/job-queue.js';
 import { getSupabaseAdmin } from '../../lib/supabase.js';
+import { supabaseContactsRepository } from '../../modules/contacts/contacts.service.js';
+import { defaultProductsRepository } from '../../modules/products/products.repository.js';
+import { seedDemoInventory } from '../lib/demo-inventory.js';
 
 const DEFAULT_TEST_EMAIL = 'demo@artha.local';
 const DEFAULT_TEST_PASSWORD = 'ArthaDemo123!';
@@ -135,9 +139,22 @@ export async function runSeed(): Promise<void> {
     throw new Error('Seeded workspace row failed validation.');
   }
 
+  let added: Awaited<ReturnType<typeof seedDemoInventory>>;
+  try {
+    added = await seedDemoInventory(
+      userId,
+      parsedWorkspace.data.id,
+      defaultProductsRepository,
+      supabaseContactsRepository,
+    );
+  } finally {
+    await closeJobQueue();
+  }
+
   console.log(`Test user ${action}:`);
   console.log(`  ID:        ${userId}`);
   console.log(`  Email:     ${email}`);
   console.log(`  Password:  ${password}`);
   console.log(`  Workspace: ${parsedWorkspace.data.name} (${parsedWorkspace.data.id})`);
+  console.log(`  Added:     ${added.products} products, ${added.contacts} contacts`);
 }
