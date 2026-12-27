@@ -97,6 +97,11 @@ export interface ContextFileRowDto {
   readonly updated_at: string;
 }
 
+export type ContextAiResultDto = Pick<ContextFileRowDto, 'ai_status'> &
+  Partial<Pick<CreateContextRecordInput, 'ai_extracted_json' | 'ai_confidence' | 'error_message'>>;
+
+export type PendingImageDto = Pick<ContextFileRowDto, 'id' | 'user_id' | 'workspace_id'>;
+
 export interface ContextAuditLogInputDto {
   readonly user_id: string;
   readonly workspace_id: string;
@@ -129,6 +134,13 @@ export interface ContextsRepository {
     scope?: ContextFileScope,
   ): Promise<ContextFileRowDto | null>;
   create(input: CreateContextRecordInput): Promise<ContextFileRowDto>;
+  listPendingImages(limit: number): Promise<PendingImageDto[]>;
+  updateAiResult(
+    id: string,
+    userId: string,
+    workspaceId: string,
+    result: ContextAiResultDto,
+  ): Promise<void>;
   deleteById(id: string, userId: string, workspaceId: string): Promise<boolean>;
   uploadToStorage(path: string, bytes: Uint8Array, mimeType: string): Promise<void>;
   removeFromStorage(path: string): Promise<void>;

@@ -2,12 +2,15 @@ import { randomUUID } from 'node:crypto';
 import { env } from '../config/env.js';
 import { createAgentRunJobHandler } from '../modules/chat/agent/run-orchestrator.js';
 import { createExecuteApprovalJobHandler } from './handlers/execute-approval.js';
+import { supabaseContextsRepository } from '../modules/contexts/contexts.repository.js';
+import { createReadImageJobHandler } from './handlers/read-image.js';
 import { createSendEmailJobHandler } from './handlers/send-email.js';
 import { createSyncGmailJobHandler } from './handlers/sync-gmail.js';
 import { createSupabaseSyncGmailRepository } from './handlers/sync-gmail.repository.js';
 import type { JobQueue } from './job-queue.dto.js';
 import { closeJobQueue, getJobQueue } from './job-queue.js';
 import { sanitizeJobError } from './postgres-job-queue.js';
+import { startReadImageScheduler } from './read-image-scheduler.js';
 import {
   createWorkerRunner,
   type JobHandlerRegistry,
@@ -21,6 +24,7 @@ export function createDefaultHandlers(): JobHandlerRegistry {
     execute_approved_action: createExecuteApprovalJobHandler(),
     send_email: createSendEmailJobHandler(),
     sync_gmail: createSyncGmailJobHandler(),
+    read_image: createReadImageJobHandler(),
   };
 }
 
@@ -102,6 +106,11 @@ export function startWorkerProcess(
     listEligibleUsers: (staleBeforeIso) => syncGmailRepo.listEligibleUsers(staleBeforeIso),
   });
 
+  const imageScheduler =
+    env.aiVisionModel === ''
+      ? null
+      : startReadImageScheduler(queue, supabaseContextsRepository);
+
   let shuttingDown = false;
   const handleShutdown = async (): Promise<void> => {
     if (shuttingDown) {
@@ -109,6 +118,7 @@ export function startWorkerProcess(
     }
     shuttingDown = true;
     gmailScheduler.stop();
+    imageScheduler?.stop();
     try {
       await runner.stop();
     } finally {

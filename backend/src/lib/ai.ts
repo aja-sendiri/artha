@@ -17,6 +17,7 @@ export interface ExtractWithRepairOptions<T> {
   readonly system?: string | undefined;
   readonly instructions?: string | undefined;
   readonly prompt: string;
+  readonly imageUrl?: URL | undefined;
   readonly maxRepairAttempts?: number | undefined;
   readonly abortSignal?: AbortSignal | undefined;
   readonly timeoutMs?: number | undefined;
@@ -283,7 +284,18 @@ export async function extractWithRepair<T>(
       const result = await generateText({
         model,
         instructions,
-        prompt,
+        prompt:
+          options.imageUrl === undefined
+            ? prompt
+            : [
+                {
+                  role: 'user',
+                  content: [
+                    { type: 'text', text: prompt },
+                    { type: 'file', mediaType: 'image', data: options.imageUrl },
+                  ],
+                },
+              ],
         ...(abortSignal !== undefined ? { abortSignal } : {}),
       });
       resultText = result.text;
