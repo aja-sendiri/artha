@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { extractDraftItems } from './execute-draft-actions.js';
 import type { ContactEmailContext } from './send-email.dto.js';
 
@@ -8,6 +9,12 @@ type EmailContentSource = Pick<
   ContactEmailContext,
   'action_type' | 'payload' | 'total_amount' | 'workspace_name' | 'contact_name'
 >;
+
+const emailSchema = z.string().trim().pipe(z.email());
+
+export function parseEmail(value: string | null): string | undefined {
+  return emailSchema.safeParse(value).data;
+}
 
 export interface EmailContent {
   readonly subject: string;

@@ -11,6 +11,7 @@ import {
   type ExecuteApprovalOutcome,
 } from './execute-approval.dto.js';
 import { createPostgresApprovalExecutorRepository } from './execute-approval.repository.js';
+import { parseEmail } from './send-email.content.js';
 import {
   executeFollowupMessage,
   executeInvoiceDraft,
@@ -162,6 +163,26 @@ function isEmailFollowup(channel: unknown): boolean {
   return typeof channel !== 'string' || ['', 'email'].includes(channel.trim().toLowerCase());
 }
 
+async function assertContactHasEmail(
+  tx: ApprovalExecutorTx,
+  draft: ExecutableDraftRow,
+): Promise<void> {
+  const contact =
+    draft.contact_id === null
+      ? null
+      : await tx.getContactForUser(draft.contact_id, draft.user_id, draft.workspace_id);
+  if (contact === null) {
+    throw new DomainExecutionError(
+      'Pesan belum terhubung ke kontak. Tambahkan kontaknya di Stok & Kontak, lalu buat draf baru.',
+    );
+  }
+  if (parseEmail(contact.email) === undefined) {
+    throw new DomainExecutionError(
+      `Kontak "${contact.name}" belum punya alamat email yang valid. Isi emailnya di Stok & Kontak, lalu tekan Coba Lagi.`,
+    );
+  }
+}
+
 async function dispatchByActionType(
   tx: ApprovalExecutorTx,
   draft: ExecutableDraftRow,
@@ -186,10 +207,13 @@ async function dispatchByActionType(
       await tx.enqueueContactEmail(draft);
       return;
     case 'followup_message':
-      await executeFollowupMessage(tx, draft, executedAt);
-      if (isEmailFollowup(draft.payload.channel)) {
-        await tx.enqueueContactEmail(draft);
+      if (!isEmailFollowup(draft.payload.channel)) {
+        await executeFollowupMessage(tx, draft, executedAt);
+        return;
       }
+      await assertContactHasEmail(tx, draft);
+      await executeFollowupMessage(tx, draft, executedAt);
+      await tx.enqueueContactEmail(draft);
       return;
     default: {
       const exhaustiveCheck: never = draft.action_type;

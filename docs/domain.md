@@ -10,6 +10,7 @@ Schema: [0001_initial_schema.sql](../backend/src/db/migrations/0001_initial_sche
 
 - Supported `action_type` values: `record_purchase`, `record_sale`, `stock_adjustment`, `purchase_order_draft`, `invoice_draft`, `followup_message`.
 - The agent cannot create a contact draft whose email would be empty: `purchase_order_draft` needs `name` and `qty` on every `payload.items` entry, `invoice_draft` needs such items or `total_amount`, and `followup_message` needs `payload.message`.
+- An approved email `followup_message` becomes `failed` when its contact has no valid email address; add the address, then retry. Orders and invoices are still recorded, and only their email is skipped. The chat card and approval detail warn about a missing address before approval.
 - Supported `status` values: `pending_review`, `approved`, `executing`, `rejected`, `executed`, `failed`.
 - Default status on creation is `pending_review`.
 - Decisions (`approve` / `reject`) perform a **conditional transition** strictly from `pending_review` -> `approved` or `rejected`. Non-pending drafts return `409 Conflict`; missing drafts return `404 Not Found`.

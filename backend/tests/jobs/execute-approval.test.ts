@@ -19,6 +19,7 @@ const OTHER_ID = '22222222-2222-4222-8222-222222222222';
 const WORKSPACE_A = 'aaaaaaa1-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const WORKSPACE_B = 'bbbbbbb2-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 const PRODUCT_ID = '33333333-3333-4333-8333-333333333333';
+const CONTACT_ID = '55555555-5555-4555-8555-555555555555';
 const DRAFT_ID = '44444444-4444-4444-8444-444444444444';
 
 function makeDraft(overrides: Partial<ExecutableDraftRow> = {}): ExecutableDraftRow {
@@ -54,6 +55,9 @@ function createFakeExecutorRepo(
   const auditLogs: AuditLogInputDto[] = [];
   const notifications: NotificationInsertInput[] = [];
   const queuedEmails: string[] = [];
+  const contacts = new Map<string, { name: string; email: string | null }>([
+    [CONTACT_ID, { name: 'Kedai Contoh', email: 'kedai@example.com' }],
+  ]);
   let failOnTransaction = false;
   let failMidTransaction = false;
   let markFailedCalls = 0;
@@ -110,6 +114,9 @@ function createFakeExecutorRepo(
           const id = existing?.id ?? `tx-${transactions.size + 1}`;
           transactions.set(input.action_draft_id, { ...input, id });
           return { id };
+        },
+        async getContactForUser(contactId) {
+          return contacts.get(contactId) ?? null;
         },
         async getProductForUser(productId, userId, workspaceId) {
           const prod = products.get(productId);
@@ -211,6 +218,7 @@ function createFakeExecutorRepo(
     auditLogs,
     notifications,
     queuedEmails,
+    contacts,
     getMarkFailedCalls: () => markFailedCalls,
     triggerInfraError: () => {
       failOnTransaction = true;
@@ -289,6 +297,7 @@ describe('post-approval executor', () => {
         id: 'd-fu',
         action_type: 'followup_message',
         title: 'Pengingat Tagihan',
+        contact_id: CONTACT_ID,
         payload: { message: 'Halo, mohon konfirmasi pembayaran.' },
       }),
     ]);
@@ -314,6 +323,35 @@ describe('post-approval executor', () => {
     expect(env.notifications[2]?.channel).toBe('in_app');
     expect(env.notifications[2]?.body).toContain('mohon konfirmasi pembayaran');
     expect(env.queuedEmails).toEqual(['d-po', 'd-inv', 'd-fu']);
+  });
+
+  test('fails an email followup without a reachable contact and succeeds after the email is added', async () => {
+    const env = createFakeExecutorRepo([
+      makeDraft({
+        id: 'd-fu',
+        action_type: 'followup_message',
+        contact_id: CONTACT_ID,
+        payload: { channel: 'email', message: 'Halo' },
+      }),
+      makeDraft({ id: 'd-none', action_type: 'followup_message', payload: { message: 'Halo' } }),
+    ]);
+    env.contacts.set(CONTACT_ID, { name: 'Kedai Contoh', email: '' });
+
+    const failed = await executeApprovalDraft('d-fu', OWNER_ID, WORKSPACE_A, env.repo);
+    expect(failed).toMatchObject({ status: 'failed', reason: expect.stringContaining('Coba Lagi') });
+    expect(
+      (await executeApprovalDraft('d-none', OWNER_ID, WORKSPACE_A, env.repo)).status,
+    ).toBe('failed');
+    expect(env.queuedEmails).toEqual([]);
+
+    env.contacts.set(CONTACT_ID, { name: 'Kedai Contoh', email: 'kedai@example.com' });
+    const row = env.drafts.get('d-fu');
+    if (row === undefined) throw new Error('Draft missing');
+    env.drafts.set('d-fu', { ...row, status: 'approved' });
+    expect((await executeApprovalDraft('d-fu', OWNER_ID, WORKSPACE_A, env.repo)).status).toBe(
+      'executed',
+    );
+    expect(env.queuedEmails).toEqual(['d-fu']);
   });
 
   test('does not queue emails for stock records or non-email followups', async () => {
