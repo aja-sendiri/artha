@@ -11,6 +11,7 @@ import { backgroundJobsRoute } from '../modules/background-jobs/background-jobs.
 import { gmailRoute } from '../modules/gmail/gmail.route.js';
 import { skillsRoute } from '../modules/skills/skills.route.js';
 import { preferencesRoute } from '../modules/preferences/preferences.route.js';
+import { dashboardRoute } from '../modules/dashboard/dashboard.route.js';
 
 export const apiRoutes = new Hono();
 
@@ -26,3 +27,4 @@ apiRoutes.route('/background-jobs', backgroundJobsRoute);
 apiRoutes.route('/gmail', gmailRoute);
 apiRoutes.route('/skills', skillsRoute);
 apiRoutes.route('/preferences', preferencesRoute);
+apiRoutes.route('/dashboard', dashboardRoute);
