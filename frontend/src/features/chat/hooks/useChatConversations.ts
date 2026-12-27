@@ -44,7 +44,7 @@ export function useChatConversations(
 ): UseChatConversationsResult {
   const [conversations, setConversations] = useState<readonly ConversationResource[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
-  const [loading, setLoading] = useState<boolean>(activeWorkspaceId !== null);
+  const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [refreshTick, setRefreshTick] = useState(0);
   const [prevWorkspaceId, setPrevWorkspaceId] = useState<string | null>(activeWorkspaceId);
@@ -57,7 +57,7 @@ export function useChatConversations(
     setConversations([]);
     setSearchQuery('');
     setError(null);
-    setLoading(activeWorkspaceId !== null);
+    setLoading(true);
   }
 
   useEffect(() => {
