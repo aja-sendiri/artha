@@ -151,7 +151,7 @@ export async function findContextById(
 ): Promise<ContextFileRowDto> {
   const row = await repo.findById(id, userId, workspaceId);
   if (row === null) {
-    throw new AppException(404, 'Context file not found');
+    throw new AppException(404, 'File tidak ditemukan.');
   }
   return row;
 }
@@ -304,12 +304,12 @@ export async function deleteContextFile(
 ): Promise<void> {
   const existing = await repo.findById(id, userId, workspaceId);
   if (existing === null) {
-    throw new AppException(404, 'Context file not found');
+    throw new AppException(404, 'File tidak ditemukan.');
   }
 
   const deleted = await repo.deleteById(id, userId, workspaceId);
   if (!deleted) {
-    throw new AppException(404, 'Context file not found');
+    throw new AppException(404, 'File tidak ditemukan.');
   }
 
   const allowLegacyDefault = options?.isDefaultWorkspace === true;
