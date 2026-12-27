@@ -186,7 +186,7 @@ function createFakeApprovals() {
       return updated;
     },
     async deleteById() {
-      return false;
+      return null;
     },
     async recordAuditLog(entry) {
       audits.push(entry);
@@ -198,6 +198,7 @@ function createFakeApprovals() {
 
 function createFakePolicyRepo(allowed: ApprovalActionType[] = []): ActionPolicyRepository & {
   items: WorkspaceActionPolicyRecord[];
+  audits: AuditLogInputDto[];
 } {
   const now = new Date().toISOString();
   const items: WorkspaceActionPolicyRecord[] = allowed.map((actionType, i) => ({
@@ -209,8 +210,13 @@ function createFakePolicyRepo(allowed: ApprovalActionType[] = []): ActionPolicyR
     created_at: now,
     updated_at: now,
   }));
+  const audits: AuditLogInputDto[] = [];
   return {
     items,
+    audits,
+    async recordAuditLog(entry) {
+      audits.push(entry);
+    },
     async listWorkspacePolicies(userId, workspaceId) {
       return items.filter((p) => p.user_id === userId && p.workspace_id === workspaceId);
     },
@@ -748,6 +754,9 @@ describe('SSE observer mismatch fixes and draft modes', () => {
 
     const missingDel = await chatApp.request('/api/chat/policies/purchase_order_draft', { method: 'DELETE' });
     expect(missingDel.status).toBe(404);
+    expect(policyRepo.audits.map((a) => [a.event, a.metadata.action_type])).toEqual([
+      ['policy_revoked', 'purchase_order_draft'],
+    ]);
 
     const insertedLinks: string[] = [];
     let insertedMode = '';

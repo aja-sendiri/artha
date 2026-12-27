@@ -329,10 +329,10 @@ function createFakeRepo(
         (row) => row.id === id && row.user_id === userId && row.workspace_id === workspaceId,
       );
       if (index === -1) {
-        return false;
+        return null;
       }
-      rows.splice(index, 1);
-      return true;
+      const [removed] = rows.splice(index, 1);
+      return removed === undefined ? null : { title: removed.title };
     },
     async recordAuditLog(entry) {
       auditLogs.push(entry);
@@ -443,6 +443,9 @@ describe('approvals module', () => {
     await expect(deleteApproval(created.id, OWNER_ID, WORKSPACE_A, repo)).rejects.toMatchObject({
       statusCode: 404,
     });
+    expect(auditLogs.slice(1)).toMatchObject([
+      { event: 'approval_deleted', entity_id: created.id, metadata: { title: 'Tambah stok' } },
+    ]);
   });
 
   test('service enforces reject transition, cross-tenant, and cross-workspace IDOR isolation', async () => {

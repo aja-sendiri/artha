@@ -257,7 +257,7 @@ export const supabaseApprovalsRepository: ApprovalsRepository = {
 
   retryFailedWithOutbox: retryFailedApprovalWithOutbox,
 
-  async deleteById(id: string, userId: string, workspaceId: string): Promise<boolean> {
+  async deleteById(id, userId, workspaceId) {
     const supabase = getSupabaseAdmin();
     const { data, error } = await supabase
       .from('action_drafts')
@@ -265,13 +265,14 @@ export const supabaseApprovalsRepository: ApprovalsRepository = {
       .eq('id', id)
       .eq('user_id', userId)
       .eq('workspace_id', workspaceId)
-      .select('id');
+      .select('title')
+      .maybeSingle();
 
     if (error !== null) {
       throwSanitizedApprovalsDbError('deleteById', error);
     }
 
-    return Array.isArray(data) && data.length > 0;
+    return data === null ? null : { title: String(data.title) };
   },
 
   async recordAuditLog(entry: AuditLogInputDto): Promise<void> {

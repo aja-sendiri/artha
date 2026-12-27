@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { ApprovalActionType } from '../approvals/approvals.dto.js';
+import type { ApprovalActionType, AuditLogInputDto } from '../approvals/approvals.dto.js';
 
 export const AGENT_MODES = ['plan', 'manual', 'auto', 'allow'] as const;
 export type AgentMode = (typeof AGENT_MODES)[number];
@@ -40,4 +40,5 @@ export interface ActionPolicyRepository {
     workspaceId: string,
     actionType: ApprovalActionType,
   ): Promise<boolean>;
+  recordAuditLog(entry: AuditLogInputDto): Promise<void>;
 }

@@ -316,7 +316,7 @@ function createFakeEnvironment(products: ProductSummaryRow[] = []) {
       return null;
     },
     async deleteById() {
-      return false;
+      return null;
     },
     async recordAuditLog() {
       return;

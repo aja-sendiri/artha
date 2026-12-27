@@ -223,6 +223,10 @@ export interface ApprovalsRepository {
     workspaceId: string,
     jobQueue?: JobQueue,
   ): Promise<ActionDraftRowDto | null>;
-  deleteById(id: string, userId: string, workspaceId: string): Promise<boolean>;
+  deleteById(
+    id: string,
+    userId: string,
+    workspaceId: string,
+  ): Promise<{ readonly title: string } | null>;
   recordAuditLog(entry: AuditLogInputDto): Promise<void>;
 }

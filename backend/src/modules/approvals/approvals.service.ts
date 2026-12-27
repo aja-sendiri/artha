@@ -251,7 +251,16 @@ export async function deleteApproval(
   repo: ApprovalsRepository = supabaseApprovalsRepository,
 ): Promise<void> {
   const deleted = await repo.deleteById(id, userId, workspaceId);
-  if (!deleted) {
+  if (deleted === null) {
     throw new AppException(404, 'Approval draft not found');
   }
+
+  await repo.recordAuditLog({
+    user_id: userId,
+    workspace_id: workspaceId,
+    entity_type: 'action_draft',
+    entity_id: id,
+    event: 'approval_deleted',
+    metadata: { title: deleted.title },
+  });
 }

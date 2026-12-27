@@ -13,6 +13,15 @@ export interface AuditLogRowDto {
   readonly created_at: string;
 }
 
+export interface AuditLogEntryDto extends AuditLogRowDto {
+  readonly draft_title: string | null;
+}
+
 export interface AuditLogsRepository {
   list(query: ListAuditLogsQueryDto, userId: string, workspaceId: string): Promise<AuditLogRowDto[]>;
+  findDraftTitles(
+    draftIds: readonly string[],
+    userId: string,
+    workspaceId: string,
+  ): Promise<ReadonlyMap<string, string>>;
 }

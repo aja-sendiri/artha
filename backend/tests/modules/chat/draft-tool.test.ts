@@ -127,7 +127,7 @@ function createFakeDraftDeps() {
       return null;
     },
     async deleteById() {
-      return false;
+      return null;
     },
     async recordAuditLog() {
       return;
