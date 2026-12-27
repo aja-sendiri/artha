@@ -139,12 +139,12 @@ export function createPostgresJobQueue(executor: SqlQueryExecutor): JobQueue {
   ): Promise<JobRecord> {
     const target = options?.tx ?? executor;
     const maxAttempts = clampMaxAttempts(options?.maxAttempts);
-    const runAfterIso = (options?.runAfter ?? new Date()).toISOString();
+    const runAfterIso = options?.runAfter?.toISOString() ?? null;
     const serializedPayload = JSON.stringify(payload);
 
     const inserted = await target.query(
       `insert into public.job_queue (job_type, workspace_id, payload, idempotency_key, status, attempts, max_attempts, run_after, user_id, ref_id)
-       values ($1, $2, $3::jsonb, $4, 'queued', 0, $5, $6::timestamptz, $7, $8)
+       values ($1, $2, $3::jsonb, $4, 'queued', 0, $5, coalesce($6::timestamptz, now()), $7, $8)
        on conflict (idempotency_key) do nothing
        returning ${JOB_COLUMNS}`,
       [
