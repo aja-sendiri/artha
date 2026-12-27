@@ -107,7 +107,7 @@ export function NotificationBellPopover({ notifications }: NotificationBellPopov
             size="sm"
             disabled={disableMarkAll}
             onClick={handleMarkAllClick}
-            className="h-7 shrink-0 cursor-pointer px-2 text-xs disabled:cursor-not-allowed"
+            className="h-11 shrink-0 cursor-pointer px-2 text-xs disabled:cursor-not-allowed sm:h-7"
           >
             <CheckCheckIcon data-icon="inline-start" />
             Tandai semua dibaca
@@ -139,7 +139,7 @@ export function NotificationBellPopover({ notifications }: NotificationBellPopov
                 variant="outline"
                 size="sm"
                 onClick={refresh}
-                className="min-h-10 cursor-pointer sm:min-h-8"
+                className="min-h-11 cursor-pointer sm:min-h-8"
               >
                 <RefreshCwIcon data-icon="inline-start" />
                 Coba lagi
@@ -180,7 +180,7 @@ export function NotificationBellPopover({ notifications }: NotificationBellPopov
                       >
                         {item.title}
                       </span>
-                      <span className="line-clamp-2 text-[11px] text-muted-foreground">
+                      <span className="line-clamp-2 text-xs text-muted-foreground">
                         {item.body}
                       </span>
                       <span className="mt-0.5 text-[11px] text-muted-foreground tabular-nums">
@@ -199,7 +199,7 @@ export function NotificationBellPopover({ notifications }: NotificationBellPopov
             asChild
             variant="ghost"
             size="sm"
-            className="min-h-10 w-full cursor-pointer justify-center text-xs font-medium sm:min-h-7"
+            className="min-h-11 w-full cursor-pointer justify-center text-xs font-medium sm:min-h-7"
           >
             <Link to="/notifications" onClick={() => setOpen(false)}>
               Lihat semua notifikasi
