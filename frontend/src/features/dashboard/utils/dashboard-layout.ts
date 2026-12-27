@@ -1,9 +1,24 @@
 import {
+  horizontalCompactor,
+  verticalCompactor,
+  type Compactor,
+} from 'react-grid-layout';
+import {
   DASHBOARD_WIDGET_IDS,
   type DashboardLayoutItem,
   type DashboardLayoutState,
   type DashboardWidgetId,
 } from '@/features/dashboard/types/schema';
+
+export const waterflowCompactor: Compactor = {
+  type: 'horizontal',
+  allowOverlap: false,
+  compact(layout, cols) {
+    const vertically = verticalCompactor.compact(layout, cols);
+    const horizontally = horizontalCompactor.compact(vertically, cols);
+    return verticalCompactor.compact(horizontally, cols);
+  },
+};
 
 export interface DashboardWidgetConstraints {
   readonly minW: number;
@@ -132,6 +147,7 @@ export function mergeVisibleUpdates(
     readonly h: number;
   }[],
 ): DashboardLayoutState {
+  const hiddenSet = new Set<DashboardWidgetId>(current.hidden);
   const updateMap = new Map<DashboardWidgetId, DashboardLayoutItem>();
   for (const item of updatedVisible) {
     if (!isWidgetId(item.i)) {
@@ -139,7 +155,20 @@ export function mergeVisibleUpdates(
     }
     updateMap.set(item.i, clampItem({ i: item.i, x: item.x, y: item.y, w: item.w, h: item.h }, breakpoint));
   }
-  const nextList = current[breakpoint].map((item) => updateMap.get(item.i) ?? item);
+  const merged = current[breakpoint].map((item) => updateMap.get(item.i) ?? item);
+  const visibleMerged = merged.filter((item) => !hiddenSet.has(item.i));
+  const maxCols = breakpoint === 'lg' ? 4 : 2;
+  const compacted = waterflowCompactor.compact(
+    visibleMerged.map((item) => ({ ...item })),
+    maxCols,
+  );
+  const compactedMap = new Map<DashboardWidgetId, DashboardLayoutItem>();
+  for (const item of compacted) {
+    if (isWidgetId(item.i)) {
+      compactedMap.set(item.i, clampItem({ i: item.i, x: item.x, y: item.y, w: item.w, h: item.h }, breakpoint));
+    }
+  }
+  const nextList = merged.map((item) => compactedMap.get(item.i) ?? item);
   return {
     ...current,
     [breakpoint]: nextList,

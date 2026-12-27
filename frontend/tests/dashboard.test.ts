@@ -30,6 +30,7 @@ import {
   getWidgetConstraints,
   resolveDashboardLayoutState,
   toggleWidgetVisibility,
+  waterflowCompactor,
 } from '@/features/dashboard/utils/dashboard-layout';
 
 const SAMPLE_SNAPSHOT: DashboardSnapshot = {
@@ -189,6 +190,40 @@ describe('dashboard layout helpers', () => {
     const afterHide = toggleWidgetVisibility(afterShow, 'kpi-files', false);
     expect(afterHide.hidden).toEqual(['kpi-files']);
   });
+
+  test('waterflowCompactor flows bottom-right items tightly to top-left without gaps', () => {
+    const compacted = waterflowCompactor.compact(
+      [
+        { i: '1', x: 0, y: 0, w: 1, h: 2 },
+        { i: '2', x: 1, y: 0, w: 1, h: 2 },
+        { i: '3', x: 3, y: 8, w: 1, h: 2 },
+        { i: '4', x: 1, y: 2, w: 1, h: 2 },
+      ],
+      4,
+    );
+    expect(compacted.map((item) => ({ i: item.i, x: item.x, y: item.y }))).toEqual([
+      { i: '1', x: 0, y: 0 },
+      { i: '2', x: 1, y: 0 },
+      { i: '3', x: 2, y: 0 },
+      { i: '4', x: 0, y: 2 },
+    ]);
+
+    const swapped = waterflowCompactor.compact(
+      [
+        { i: '1', x: 0, y: 0, w: 1, h: 2 },
+        { i: '2', x: 1, y: 0, w: 1, h: 2 },
+        { i: '4', x: 0, y: 2, w: 1, h: 2 },
+        { i: '3', x: 1, y: 2, w: 1, h: 2 },
+      ],
+      4,
+    );
+    expect(swapped.map((item) => ({ i: item.i, x: item.x, y: item.y }))).toEqual([
+      { i: '1', x: 0, y: 0 },
+      { i: '2', x: 1, y: 0 },
+      { i: '4', x: 0, y: 2 },
+      { i: '3', x: 1, y: 2 },
+    ]);
+  });
 });
 
 describe('dashboard formatters', () => {
@@ -342,11 +377,11 @@ describe('dashboard components', () => {
 
     const skeletonHtml = renderWithRouter(createElement(DashboardLoadingSkeleton));
     expect(skeletonHtml).toContain('aria-busy="true"');
-    expect(skeletonHtml).toContain('Menunggu Persetujuan');
-    expect(skeletonHtml).toContain('Aksi Cepat');
-    expect(skeletonHtml).toContain('Perlu Persetujuan');
-    expect(skeletonHtml).toContain('Aktivitas Terbaru');
     expect(skeletonHtml).toContain('data-slot="skeleton"');
+    expect(skeletonHtml).not.toContain('Menunggu Persetujuan');
+    expect(skeletonHtml).not.toContain('Aksi Cepat');
+    expect(skeletonHtml).not.toContain('Perlu Persetujuan');
+    expect(skeletonHtml).not.toContain('Aktivitas Terbaru');
 
     const errorHtml = renderToStaticMarkup(
       createElement(DashboardErrorAlert, {

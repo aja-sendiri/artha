@@ -44,6 +44,7 @@ export function DashboardPage({ approvalsPendingCount }: DashboardPageProps = {}
 
   const [manageOpen, setManageOpen] = useState(false);
   const [detailKey, setDetailKey] = useState<DashboardKpiMetricKey | null>(null);
+  const showDataSkeleton = isStaleRange || isRefreshing;
 
   const handleHideWidget = useCallback(
     (widgetId: DashboardWidgetId) => {
@@ -134,7 +135,7 @@ export function DashboardPage({ approvalsPendingCount }: DashboardPageProps = {}
           <DashboardMobileView
             snapshot={snapshot}
             range={range}
-            isStaleRange={isStaleRange}
+            isStaleRange={showDataSkeleton}
             onRangeChange={setRange}
             onRefresh={refresh}
             onOpenDetail={setDetailKey}
@@ -143,7 +144,7 @@ export function DashboardPage({ approvalsPendingCount }: DashboardPageProps = {}
             snapshot={snapshot}
             layout={layout}
             range={range}
-            isStaleRange={isStaleRange}
+            isStaleRange={showDataSkeleton}
             onCommitLayout={commitLayout}
             onHideWidget={handleHideWidget}
             onRefresh={refresh}
@@ -156,7 +157,7 @@ export function DashboardPage({ approvalsPendingCount }: DashboardPageProps = {}
       <DashboardMetricDetailDialog
         detail={activeDetail}
         range={snapshot?.range ?? range}
-        isLoadingData={isStaleRange}
+        isLoadingData={showDataSkeleton}
         onOpenChange={(open) => {
           if (!open) {
             setDetailKey(null);

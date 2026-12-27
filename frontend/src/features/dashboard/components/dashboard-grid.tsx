@@ -22,6 +22,7 @@ import {
   areLayoutsEqual,
   getWidgetConstraints,
   mergeVisibleUpdates,
+  waterflowCompactor,
 } from '@/features/dashboard/utils/dashboard-layout';
 
 export interface DashboardGridProps {
@@ -223,6 +224,7 @@ export function DashboardGrid({
           rowHeight={GRID_ROW_HEIGHT}
           margin={[14, 14]}
           containerPadding={[0, 0]}
+          compactor={waterflowCompactor}
           dragConfig={{
             enabled: true,
             bounded: true,
