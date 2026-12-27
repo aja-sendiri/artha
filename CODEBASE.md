@@ -25,8 +25,8 @@ Compact architecture index for **Artha** (`main` branch). Read the linked doc un
 ## Cross-Package Contracts
 
 - **API envelope:** `{ success: true, message, data }` or `{ success: false, message }` under `/api` ([response.ts](backend/src/helpers/response.ts), [api-client.ts](frontend/src/lib/api-client.ts)).
-- **Active backend modules (each mounted at `/api/<name>`):** `approvals`, `audit-logs`, `auth`, `background-jobs`, `chat`, `contexts`, `dashboard`, `gmail`, `health`, `notifications`, `preferences`, `skills`, and `workspaces` in [backend/src/routes/index.ts](backend/src/routes/index.ts).
-- **Active frontend modules:** `dashboard` (`/`), `chat` (`/chat`), `approvals` (`/approvals`), `files` (`/files`), `skills` (`/skills`), `notifications` (`/notifications`), `settings` (`/settings`, `/settings/gmail`), `auth` (`/auth`, `/auth/callback`), `legal` (`/terms`, `/privacy`), and `workspaces` (provider, switcher, and settings section without its own route).
+- **Active backend modules (each mounted at `/api/<name>`):** `approvals`, `audit-logs`, `auth`, `background-jobs`, `chat`, `contacts`, `contexts`, `dashboard`, `gmail`, `health`, `notifications`, `preferences`, `products`, `skills`, and `workspaces` in [backend/src/routes/index.ts](backend/src/routes/index.ts).
+- **Active frontend modules:** `dashboard` (`/`), `chat` (`/chat`), `approvals` (`/approvals`), `inventory` (`/inventory`), `files` (`/files`), `skills` (`/skills`), `notifications` (`/notifications`), `settings` (`/settings`, `/settings/gmail`), `auth` (`/auth`, `/auth/callback`), `legal` (`/terms`, `/privacy`), and `workspaces` (provider, switcher, and settings section without its own route).
 - **Entry points:** `backend/src/index.ts` (HTTP), `backend/src/jobs/worker.ts` (persistent worker via `bun run worker`), `backend/src/cli/index.ts` (CLI), `frontend/src/main.tsx` (SPA).
 - **Generators:** `cd backend && bun run make:modules <name...>` and `bun run make:migration <name>`; `cd frontend && bun run make:module`.
 

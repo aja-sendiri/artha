@@ -20,6 +20,7 @@ Schema: [0001_initial_schema.sql](../backend/src/db/migrations/0001_initial_sche
 - Users can edit numbers and content while a draft is `pending_review`; each edit records `event: 'approval_edited'` with `changed_fields` and the `previous` content, so the original AI proposal stays traceable.
 - Deleting a draft records `approval_deleted` with its title. Automatic approvals carry `auto_approved: true` and `mode`, and the UI labels them separately from decisions by the user.
 - Other audited events: file changes, email results, `policy_revoked`, and account events (`gmail_connected`, `gmail_disconnected`, `profile.updated`, `auth.logout`). Account events have no workspace of their own, so they are stored in the default workspace.
+- Manual stock edits write a `stock_movements` row in the same SQL statement as the product change. Products and contacts are audited as `product_created`, `product_updated` (with `stock_before` and `stock_after`), `contact_created`, and `contact_updated`.
 - Public API resources omit internal fields (`user_id`, `idempotency_key`) via `approvals.resource.ts`.
 
 ### Confidence & Numeric Display

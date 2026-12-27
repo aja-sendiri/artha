@@ -10,6 +10,7 @@ Proyek ini dikembangkan untuk cabang *Software Development* **Tech League 2026**
 - **Persetujuan (*Human-in-the-Loop*):** pengguna meninjau, mengedit, menyetujui, atau menolak draf. Enam jenis aksi didukung: pencatatan pembelian, pencatatan penjualan, penyesuaian stok, *purchase order*, tagihan, dan pesan tindak lanjut.
 - **Empat mode izin agen:** Rencana (tanpa draf), Manual (bawaan, setiap draf menunggu persetujuan), Otomatis (menyetujui jenis aksi yang sudah diizinkan pengguna), dan Izinkan (menyetujui semua draf yang tidak terdeteksi duplikat).
 - **Eksekusi setelah persetujuan:** *worker* mencatat transaksi, mengubah stok, atau mengirim email, dengan percobaan ulang dan pencegahan eksekusi ganda.
+- **Stok & Kontak:** tambah dan edit produk, stok, harga, pemasok, dan pelanggan yang dibaca agen. Setiap perubahan stok tercatat.
 - **Files:** unggah PDF, XLSX, CSV, ZIP, teks, dan gambar dengan pemeriksaan isi serta batas ukuran. Foto nota dibaca oleh model AI bila `AI_VISION_MODEL` diisi.
 - **Gmail:** hubungkan Gmail usaha untuk mengirim email yang disetujui dan menyinkronkan kotak masuk (hanya baca).
 - **Skills:** simpan instruksi kerja sendiri untuk dipakai agen di Chat AI.
@@ -18,7 +19,7 @@ Proyek ini dikembangkan untuk cabang *Software Development* **Tech League 2026**
 
 ### Keterbatasan Saat Ini
 
-- Produk dan kontak belum bisa ditambah atau diubah lewat aplikasi, sehingga harus diisi langsung di basis data.
+- Produk dan kontak bisa ditambah dan diedit, tetapi belum bisa dihapus atau diimpor sekaligus.
 - Agen tidak mengubah stok, mencatat transaksi, atau mengirim email secara langsung. Pada mode Otomatis dan Izinkan, draf dapat disetujui sistem tanpa konfirmasi per draf.
 
 ## *Tech Stack*

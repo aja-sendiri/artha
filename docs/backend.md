@@ -83,6 +83,8 @@ Routes mount under `/api` in [backend/src/app.ts](../backend/src/app.ts) (`corsM
   - `DELETE /api/contexts/:id`
 - `/api/notifications`: `GET /`, `PATCH /read-all`, `PATCH /:id/read` (`requireAuth` + `requireWorkspace`)
 - `/api/audit-logs`: `GET /` (`requireAuth` + `requireWorkspace`; draft entries include `draft_title`, `null` when the draft was deleted)
+- `/api/products`: `GET /`, `POST /`, `PUT /:id` (`requireAuth` + `requireWorkspace`; lists at most 1000. `PUT` needs `expected_stock_qty` and returns `409` when the stock changed meanwhile or the SKU is taken)
+- `/api/contacts`: `GET /`, `POST /`, `PUT /:id` (`requireAuth` + `requireWorkspace`; lists at most 1000)
 - `/api/skills`: `GET /`, `GET /:id`, `POST /`, `PATCH /:id`, `DELETE /:id` (`requireAuth` + `requireWorkspace`)
 - `/api/preferences`: `GET` and `PUT` on `/` (user) and `/workspace` (active workspace)
 - `/api/dashboard`: `GET /`, `PUT /layout`
