@@ -131,6 +131,12 @@ export async function executeChatSend(deps: ExecuteChatSendDeps): Promise<void> 
     return;
   }
 
+  deps.setMessages((prev) =>
+    prev.map((message) =>
+      message.id === optimisticId ? { ...message, id: enqueued.message_id } : message,
+    ),
+  );
+
   const updatedConv: ConversationResource = {
     ...targetConversation,
     mode: enqueued.mode ?? deps.mode,

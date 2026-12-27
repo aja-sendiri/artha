@@ -18,7 +18,7 @@ import {
 } from '@/features/chat/hooks/chat-state';
 import { createConversationWithGuard } from '@/features/chat/hooks/useChatConversations';
 import { executeChatSend } from '@/features/chat/hooks/useChatSend';
-import { extractAskUserFromMetadata } from '@/features/chat/types/schema';
+import { extractAskUserFromMetadata, type ChatMessageResource } from '@/features/chat/types/schema';
 import { AGENT_MODE_OPTIONS, formatFileSize } from '@/features/chat/utils/chat-commands';
 import { resolveFullChatTitle } from '@/features/chat/utils/chat-formatters';
 
@@ -305,6 +305,57 @@ describe('chat integration contracts, modes, and cards', () => {
       created_at: '2026-12-24T10:00:03.000Z',
     });
     expect(overlong.conversationUpdatedTitle?.length).toBe(MAX_CONVERSATION_TITLE_CHARS);
+  });
+
+  test('executeChatSend confirms the sent answer so the old question does not come back', async () => {
+    const conversation = {
+      id: 'conv-1',
+      title: 'Uji',
+      mode: 'manual' as const,
+      created_at: '2026-12-24T10:00:00.000Z',
+      updated_at: '2026-12-24T10:00:00.000Z',
+    };
+    let messages: readonly ChatMessageResource[] = [
+      {
+        id: 'assistant-1',
+        conversation_id: 'conv-1',
+        role: 'assistant',
+        content: 'Pilih pemasok?',
+        created_at: '2026-12-24T10:00:00.000Z',
+      },
+    ];
+    await executeChatSend({
+      originWorkspaceId: 'ws-1',
+      mode: 'manual',
+      conversationId: 'conv-1',
+      activeConversation: conversation,
+      conversations: [conversation],
+      content: 'Koperasi Tani',
+      idempotencyKey: 'ask-1',
+      contextFiles: [],
+      guard: { isStale: () => false },
+      resetStream: () => undefined,
+      setDetailError: () => undefined,
+      setActiveConversation: () => undefined,
+      setMessages: (updater) => {
+        messages = updater(messages);
+      },
+      skipNextLoadFor: () => undefined,
+      selectConversationId: () => undefined,
+      upsertItem: () => undefined,
+      createNew: async () => conversation,
+      enqueue: async () => ({
+        conversation_id: 'conv-1',
+        message_id: 'server-user-1',
+        run_id: 'run-1',
+        status: 'queued',
+        mode: 'manual',
+      }),
+      startStream: () => undefined,
+    });
+
+    expect(messages.map((message) => message.id)).toEqual(['assistant-1', 'server-user-1']);
+    expect(findLastConfirmedMessage(messages)?.role).toBe('user');
   });
 
   test('executeChatSend aborts cleanly when workspace switches during createNew', async () => {
