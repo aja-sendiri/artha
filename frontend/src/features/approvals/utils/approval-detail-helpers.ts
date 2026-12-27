@@ -1,3 +1,4 @@
+import type { ActionDraftDetail } from '@/features/approvals/types/schema';
 import { resolveCanonicalActionLabel } from './approval-formatters';
 
 const AUDIT_EVENT_LABELS: Record<string, string> = {
@@ -114,4 +115,22 @@ export function extractAuditNote(metadata: Record<string, unknown>): string | nu
     return `Stok ${format(metadata.stock_before)} menjadi ${format(metadata.stock_after)}`;
   }
   return typeof metadata.email === 'string' ? metadata.email : null;
+}
+
+export function getMissingEmailWarning(draft: ActionDraftDetail): string | null {
+  const channel = draft.payload?.channel;
+  const sendsEmail =
+    draft.action_type === 'purchase_order_draft' ||
+    draft.action_type === 'invoice_draft' ||
+    (draft.action_type === 'followup_message' &&
+      (typeof channel !== 'string' || ['', 'email'].includes(channel.trim().toLowerCase())));
+  if (draft.status !== 'pending_review' || !sendsEmail || draft.contact === undefined) {
+    return null;
+  }
+  if (draft.contact === null) {
+    return 'Draf ini belum terhubung ke kontak, jadi emailnya tidak akan terkirim. Tambahkan kontaknya di Stok & Kontak, lalu minta Artha membuat draf baru.';
+  }
+  return (draft.contact.email ?? '').trim() === ''
+    ? `Kontak "${draft.contact.name}" belum punya alamat email, jadi emailnya tidak akan terkirim. Isi emailnya di Stok & Kontak sebelum menyetujui.`
+    : null;
 }

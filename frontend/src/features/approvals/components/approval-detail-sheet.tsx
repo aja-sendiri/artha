@@ -31,6 +31,7 @@ import {
   resolveCanonicalActionLabel,
   resolveDraftRiskLevel,
 } from '@/features/approvals/utils/approval-formatters';
+import { getMissingEmailWarning } from '@/features/approvals/utils/approval-detail-helpers';
 import { ApprovalDetailContext } from './approval-detail-context';
 import { ApprovalEditForm } from './approval-edit-form';
 import { RiskLevelBadge } from './approval-meta-badges';
@@ -77,6 +78,7 @@ export function ApprovalDetailSheet({
   const isFailed = draft?.status === 'failed';
   const isExecuting = draft?.status === 'executing';
   const [editingDraftId, setEditingDraftId] = useState<string | null>(null);
+  const emailWarning = draft === null ? null : getMissingEmailWarning(draft);
   const isEditing = open && isPending && draft.id === editingDraftId;
 
   return (
@@ -182,6 +184,14 @@ export function ApprovalDetailSheet({
                   <TriangleAlertIcon />
                   <AlertTitle>Potensi duplikat</AlertTitle>
                   <AlertDescription>{draft.duplicate_warning}</AlertDescription>
+                </Alert>
+              )}
+
+              {emailWarning !== null && (
+                <Alert variant="warning">
+                  <TriangleAlertIcon />
+                  <AlertTitle>Email tidak akan terkirim</AlertTitle>
+                  <AlertDescription>{emailWarning}</AlertDescription>
                 </Alert>
               )}
 

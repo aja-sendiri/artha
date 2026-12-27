@@ -23,6 +23,7 @@ import {
 } from '@/features/approvals/api/decideApproval';
 import { getApprovalById } from '@/features/approvals/api/getApprovalById';
 import { APPROVALS_FALLBACK_POLL_MS } from '@/features/approvals/hooks/useApprovalsRealtime';
+import { getMissingEmailWarning } from '@/features/approvals/utils/approval-detail-helpers';
 import { ApiError } from '@/lib/api-client';
 import type { ChatDraftSummary } from '../types/schema';
 import { formatActionTypeLabel } from '../utils/chat-part-mapper';
@@ -80,6 +81,8 @@ export function ChatDraftCard({
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
+  const [notice, setNotice] = useState<string | null>(null);
+
   const refreshStatus = useCallback(
     async (signal?: AbortSignal): Promise<boolean> => {
       try {
@@ -90,6 +93,11 @@ export function ChatDraftCard({
           return false;
         }
         setStatus(latest.status);
+        setNotice(
+          latest.status === 'failed'
+            ? (latest.execution_error ?? null)
+            : getMissingEmailWarning(latest),
+        );
         return true;
       } catch {
         return false;
@@ -155,6 +163,7 @@ export function ChatDraftCard({
         scope,
       );
       setStatus(updated.status);
+      setNotice(null);
       onDecisionComplete?.();
     } catch (err: unknown) {
       if (err instanceof ApiError && err.status === 401) {
@@ -221,6 +230,13 @@ export function ChatDraftCard({
         <Alert variant="destructive" className="py-2">
           <AlertTriangleIcon className="size-4" aria-hidden="true" />
           <AlertDescription className="text-xs">{draft.duplicateWarning}</AlertDescription>
+        </Alert>
+      ) : null}
+
+      {notice !== null ? (
+        <Alert variant="warning" className="py-2">
+          <AlertTriangleIcon className="size-4" aria-hidden="true" />
+          <AlertDescription className="text-xs">{notice}</AlertDescription>
         </Alert>
       ) : null}
 
