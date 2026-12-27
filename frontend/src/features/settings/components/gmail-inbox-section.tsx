@@ -115,11 +115,22 @@ export function GmailInboxSection({ messages }: GmailInboxSectionProps) {
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       ) : loading ? (
-        <div aria-busy="true" className="flex flex-col gap-2">
-          <Skeleton className="h-14 w-full rounded-md" />
-          <Skeleton className="h-14 w-full rounded-md" />
-          <Skeleton className="h-14 w-full rounded-md" />
-        </div>
+        <ul
+          aria-busy="true"
+          aria-label="Memuat kotak masuk Gmail"
+          className="divide-y divide-border rounded-md border border-border"
+        >
+          {[0, 1, 2].map((index) => (
+            <li key={index} className="flex flex-col gap-1.5 px-3 py-3">
+              <div className="flex items-center justify-between gap-2">
+                <Skeleton className="h-4 w-1/2 rounded-sm motion-reduce:animate-none" />
+                <Skeleton className="h-3 w-20 shrink-0 rounded-sm motion-reduce:animate-none" />
+              </div>
+              <Skeleton className="h-3 w-1/3 rounded-sm motion-reduce:animate-none" />
+              <Skeleton className="h-3 w-4/5 rounded-sm motion-reduce:animate-none" />
+            </li>
+          ))}
+        </ul>
       ) : items.length === 0 ? (
         <p className="rounded-md border border-dashed border-border px-4 py-6 text-center text-sm text-muted-foreground">
           {search.trim() !== '' || hasAttachmentsOnly

@@ -93,8 +93,21 @@ export function GmailSettingsSection() {
               </AlertDescription>
             </Alert>
           ) : status === null ? (
-            <div aria-busy="true">
-              <Skeleton className="h-16 w-full rounded-lg" />
+            <div
+              aria-busy="true"
+              className="flex flex-col gap-3 rounded-lg border border-border p-4 sm:flex-row sm:items-center sm:justify-between"
+            >
+              <div className="flex min-w-0 items-center gap-3">
+                <MailIcon className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                <div className="flex min-w-0 flex-col gap-1.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-sm font-medium">Gmail</span>
+                    <Skeleton className="h-5 w-24 rounded-full motion-reduce:animate-none" />
+                  </div>
+                  <Skeleton className="h-3.5 w-48 max-w-full rounded-sm motion-reduce:animate-none" />
+                </div>
+              </div>
+              <Skeleton className="h-11 w-full rounded-md motion-reduce:animate-none sm:h-9 sm:w-36" />
             </div>
           ) : (
             <>

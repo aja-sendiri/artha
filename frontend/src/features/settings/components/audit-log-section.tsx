@@ -10,10 +10,20 @@ import { useWorkspace } from '@/features/workspaces';
 
 function AuditLogSkeleton() {
   return (
-    <div className="flex flex-col gap-3" aria-busy="true">
-      <Skeleton className="h-14 w-full rounded-lg" />
-      <Skeleton className="h-14 w-full rounded-lg" />
-    </div>
+    <ul
+      className="divide-y divide-border rounded-lg border border-border"
+      aria-busy="true"
+      aria-label="Memuat audit log"
+    >
+      {[0, 1, 2].map((index) => (
+        <li key={index} className="flex items-center justify-between gap-4 px-4 py-3">
+          <div className="flex flex-1 flex-col gap-1.5">
+            <Skeleton className="h-4 w-2/5 rounded-sm motion-reduce:animate-none" />
+            <Skeleton className="h-3 w-28 rounded-sm motion-reduce:animate-none" />
+          </div>
+        </li>
+      ))}
+    </ul>
   );
 }
 

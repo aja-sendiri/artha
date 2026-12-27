@@ -45,8 +45,20 @@ export function NotificationSettingsSection() {
             </AlertDescription>
           </Alert>
         ) : enabled === null ? (
-          <div aria-busy="true">
-            <Skeleton className="h-20 w-full rounded-lg" />
+          <div
+            aria-busy="true"
+            className="flex items-center justify-between gap-4 rounded-lg border border-border p-4"
+          >
+            <div className="flex flex-col gap-1">
+              <span className="text-sm font-medium">Email</span>
+              <p className="text-sm text-muted-foreground">
+                Kirim kabar ke email akun Anda saat email ke pemasok atau pelanggan terkirim.
+              </p>
+            </div>
+            <Skeleton
+              aria-hidden="true"
+              className="h-6 w-10 shrink-0 rounded-full motion-reduce:animate-none"
+            />
           </div>
         ) : (
           <div className="flex items-center justify-between gap-4 rounded-lg border border-border p-4">

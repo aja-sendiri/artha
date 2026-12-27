@@ -116,12 +116,16 @@ export function NotificationBellPopover({ notifications }: NotificationBellPopov
 
         <div className="min-h-0 flex-1 overflow-y-auto">
           {status === 'loading' ? (
-            <div className="flex flex-col divide-y divide-border" aria-label="Memuat notifikasi">
+            <div
+              aria-busy="true"
+              aria-label="Memuat notifikasi"
+              className="flex flex-col divide-y divide-border"
+            >
               {SKELETON_ROWS.map((row) => (
                 <div key={row} className="flex flex-col gap-1.5 px-3 py-2.5">
-                  <Skeleton className="h-3.5 w-2/3" />
-                  <Skeleton className="h-3 w-full" />
-                  <Skeleton className="h-2.5 w-16" />
+                  <Skeleton className="h-3.5 w-2/3 rounded-sm motion-reduce:animate-none" />
+                  <Skeleton className="h-3 w-full rounded-sm motion-reduce:animate-none" />
+                  <Skeleton className="h-2.5 w-16 rounded-sm motion-reduce:animate-none" />
                 </div>
               ))}
             </div>

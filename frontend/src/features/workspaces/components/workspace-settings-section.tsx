@@ -84,9 +84,22 @@ export function WorkspaceSettingsSection() {
           ) : null}
 
           {loading && workspaces.length === 0 ? (
-            <div className="flex flex-col gap-3" aria-busy="true">
-              <Skeleton className="h-16 w-full rounded-lg" />
-              <Skeleton className="h-16 w-full rounded-lg" />
+            <div className="flex flex-col gap-3" aria-busy="true" aria-label="Memuat daftar workspace">
+              {[0, 1].map((index) => (
+                <div
+                  key={index}
+                  className="flex items-center justify-between gap-3 rounded-lg border border-border p-4"
+                >
+                  <div className="flex min-w-0 flex-1 items-center gap-3">
+                    <Skeleton className="size-9 shrink-0 rounded-lg motion-reduce:animate-none" />
+                    <div className="flex flex-1 flex-col gap-1.5">
+                      <Skeleton className="h-4 w-36 rounded-sm motion-reduce:animate-none" />
+                      <Skeleton className="h-3 w-24 rounded-sm motion-reduce:animate-none" />
+                    </div>
+                  </div>
+                  <Skeleton className="h-8 w-20 shrink-0 rounded-md motion-reduce:animate-none" />
+                </div>
+              ))}
             </div>
           ) : null}
 

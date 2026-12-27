@@ -49,7 +49,10 @@ export function GmailMessageDialog({
                   <span className="tabular-nums">{formatGmailTimestamp(detail.received_at)}</span>
                 </>
               ) : (
-                <span>Memuat informasi email tersinkron.</span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span>Dari:</span>
+                  <Skeleton className="inline-block h-3.5 w-36 rounded-sm motion-reduce:animate-none" />
+                </div>
               )}
             </div>
           </DialogDescription>
@@ -62,9 +65,13 @@ export function GmailMessageDialog({
               <AlertDescription>{error}</AlertDescription>
             </Alert>
           ) : loading || detail === null ? (
-            <div aria-busy="true" className="flex flex-col gap-2">
-              <Skeleton className="h-4 w-2/3" />
-              <Skeleton className="h-24 w-full" />
+            <div
+              aria-busy="true"
+              className="flex flex-col gap-2 rounded-lg border border-border bg-muted/30 p-3.5"
+            >
+              <Skeleton className="h-3.5 w-11/12 rounded-sm motion-reduce:animate-none" />
+              <Skeleton className="h-3.5 w-4/5 rounded-sm motion-reduce:animate-none" />
+              <Skeleton className="h-3.5 w-2/3 rounded-sm motion-reduce:animate-none" />
             </div>
           ) : (
             <>
