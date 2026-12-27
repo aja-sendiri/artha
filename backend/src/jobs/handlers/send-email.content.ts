@@ -4,6 +4,11 @@ import type { ContactEmailContext } from './send-email.dto.js';
 const MAX_SUBJECT_LENGTH = 200;
 const MAX_BODY_LENGTH = 10_000;
 
+type EmailContentSource = Pick<
+  ContactEmailContext,
+  'action_type' | 'payload' | 'total_amount' | 'workspace_name' | 'contact_name'
+>;
+
 export interface EmailContent {
   readonly subject: string;
   readonly text: string;
@@ -44,7 +49,7 @@ function formatItemLines(payload: Record<string, unknown>): string[] {
   });
 }
 
-function buildTemplate(context: ContactEmailContext): EmailContent | null {
+function buildTemplate(context: EmailContentSource): EmailContent | null {
   const { payload, workspace_name: shop, total_amount: total } = context;
   const greeting = `Halo ${context.contact_name ?? 'Bapak/Ibu'},`;
   const closing = `Terima kasih,\n${shop}`;
@@ -80,7 +85,7 @@ function buildTemplate(context: ContactEmailContext): EmailContent | null {
       };
 }
 
-export function buildContactEmail(context: ContactEmailContext): EmailContent | null {
+export function buildContactEmail(context: EmailContentSource): EmailContent | null {
   const customText = readText(context.payload, 'email_body');
   const template = buildTemplate(context);
   const text = customText ?? template?.text;

@@ -1,6 +1,7 @@
 import { tool } from 'ai';
 import { z } from 'zod';
 import { AppException } from '../../../exceptions/app-exception.js';
+import { buildContactEmail } from '../../../jobs/handlers/send-email.content.js';
 import type { JobQueue } from '../../../jobs/job-queue.dto.js';
 import { validateStockActionPayload } from '../../approvals/approvals-payload.js';
 import type {
@@ -61,7 +62,7 @@ export function createActionDraftTool(context: DraftToolContext) {
 
   return tool({
     description:
-      'Membuat draf aksi untuk ditinjau pengguna atau diproses sesuai mode izin aktif (dinonaktifkan pada mode plan). Untuk stock_adjustment wajib payload.items: [{ product_id, delta_qty, reason? }] dengan product_id UUID valid dari read_products dan delta_qty bukan nol. Untuk record_purchase/record_sale gunakan payload.items: [{ product_id?, qty?, reason? }] (bila product_id diisi, wajib UUID valid dan qty > 0).',
+      'Membuat draf aksi untuk ditinjau pengguna atau diproses sesuai mode izin aktif (dinonaktifkan pada mode plan). Untuk stock_adjustment wajib payload.items: [{ product_id, delta_qty, reason? }] dengan product_id UUID valid dari read_products dan delta_qty bukan nol. Untuk record_purchase/record_sale gunakan payload.items: [{ product_id?, qty?, reason? }] (bila product_id diisi, wajib UUID valid dan qty > 0). Untuk purchase_order_draft dan invoice_draft gunakan payload.items: [{ product_id?, name, qty, unit?, unit_price? }] dan payload.due_date bila ada. Untuk followup_message wajib payload.message berisi teks lengkap untuk penerima, serta payload.channel "email" bila dikirim lewat email. Isi contact_id dari read_contacts bila aksi terkait pemasok atau pelanggan, dan total_amount bila nominalnya diketahui.',
     inputSchema: createActionDraftInputSchema,
     execute: async (input, options) => {
       if (mode === 'plan') {
@@ -112,6 +113,29 @@ export function createActionDraftTool(context: DraftToolContext) {
         return {
           ok: false,
           error: stockValidation.agentError,
+        };
+      }
+
+      const sendsToContact =
+        data.action_type === 'purchase_order_draft' ||
+        data.action_type === 'invoice_draft' ||
+        data.action_type === 'followup_message';
+      if (
+        sendsToContact &&
+        buildContactEmail({
+          action_type: data.action_type,
+          payload: sanitizedPayload,
+          total_amount: data.total_amount ?? null,
+          contact_name: null,
+          workspace_name: '',
+        }) === null
+      ) {
+        return {
+          ok: false,
+          error:
+            data.action_type === 'followup_message'
+              ? 'payload.message wajib berisi teks pesan lengkap untuk penerima.'
+              : 'Setiap item pada payload.items wajib memiliki name dan qty. Tanyakan ke pengguna bila barang atau jumlahnya belum jelas.',
         };
       }
 

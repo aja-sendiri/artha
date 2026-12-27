@@ -9,6 +9,7 @@ Domain invariants for **Artha**, a Human-in-the-Loop (HITL) AI operations copilo
 Schema: [0001_initial_schema.sql](../backend/src/db/migrations/0001_initial_schema.sql). Logic: [approvals.service.ts](../backend/src/modules/approvals/approvals.service.ts).
 
 - Supported `action_type` values: `record_purchase`, `record_sale`, `stock_adjustment`, `purchase_order_draft`, `invoice_draft`, `followup_message`.
+- The agent cannot create a contact draft whose email would be empty: `purchase_order_draft` needs `name` and `qty` on every `payload.items` entry, `invoice_draft` needs such items or `total_amount`, and `followup_message` needs `payload.message`.
 - Supported `status` values: `pending_review`, `approved`, `executing`, `rejected`, `executed`, `failed`.
 - Default status on creation is `pending_review`.
 - Decisions (`approve` / `reject`) perform a **conditional transition** strictly from `pending_review` -> `approved` or `rejected`. Non-pending drafts return `409 Conflict`; missing drafts return `404 Not Found`.

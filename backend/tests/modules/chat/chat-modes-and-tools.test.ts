@@ -369,7 +369,7 @@ describe('SSE observer mismatch fixes and draft modes', () => {
       jobQueue: planEnv.jobQueue,
     });
     const planRes = await planTool.execute(
-      { action_type: 'purchase_order_draft', title: 'PO Plan', total_amount: 100000, payload: {} },
+      { action_type: 'purchase_order_draft', title: 'PO Plan', total_amount: 100000, payload: { items: [{ name: 'Kopi Arabika', qty: 20 }] } },
       { toolCallId: 'p1', messages: [] },
     );
     expect(planRes.ok).toBe(false);
@@ -388,7 +388,7 @@ describe('SSE observer mismatch fixes and draft modes', () => {
       jobQueue: manualEnv.jobQueue,
     });
     const manualRes = await manualTool.execute(
-      { action_type: 'purchase_order_draft', title: 'PO Manual', summary: 'Ringkas', total_amount: 200000, payload: {} },
+      { action_type: 'purchase_order_draft', title: 'PO Manual', summary: 'Ringkas', total_amount: 200000, payload: { items: [{ name: 'Kopi Arabika', qty: 20 }] } },
       { toolCallId: 'm1', messages: [] },
     );
     expect(manualRes.ok).toBe(true);
@@ -413,7 +413,7 @@ describe('SSE observer mismatch fixes and draft modes', () => {
       jobQueue: autoEnv.jobQueue,
     });
     const allowedAuto = await autoTool.execute(
-      { action_type: 'purchase_order_draft', title: 'PO Auto Allowed', total_amount: 300000, payload: {} },
+      { action_type: 'purchase_order_draft', title: 'PO Auto Allowed', total_amount: 300000, payload: { items: [{ name: 'Kopi Arabika', qty: 20 }] } },
       { toolCallId: 'a1', messages: [] },
     );
     expect(allowedAuto.status).toBe('approved');
