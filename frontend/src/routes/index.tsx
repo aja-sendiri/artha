@@ -31,7 +31,10 @@ export function AppRoutes({ approvals, notifications }: AppRoutesProps) {
 
   return (
     <Routes>
-      <Route path="/" element={<DashboardPage />} />
+      <Route
+        path="/"
+        element={<DashboardPage approvalsPendingCount={approvals.pendingCount} />}
+      />
       <Route path="/approvals" element={<ApprovalsPage approvals={approvals} />} />
       <Route
         path="/notifications"

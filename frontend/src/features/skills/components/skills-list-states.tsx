@@ -12,16 +12,16 @@ import { Skeleton } from '@/components/ui/skeleton';
 
 export function SkillsLoadingSkeleton() {
   return (
-    <>
+    <div aria-busy="true" aria-label="Memuat daftar skill">
       <div className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card md:hidden">
         {[0, 1, 2, 3].map((index) => (
           <div key={index} className="flex min-h-16 items-center gap-3 px-4 py-3.5">
-            <Skeleton className="size-10 shrink-0 rounded-lg" />
+            <Skeleton className="size-10 shrink-0 rounded-lg motion-reduce:animate-none" />
             <div className="flex flex-1 flex-col gap-2">
-              <Skeleton className="h-4 w-2/5" />
-              <Skeleton className="h-3 w-3/4" />
+              <Skeleton className="h-4 w-2/5 rounded-sm motion-reduce:animate-none" />
+              <Skeleton className="h-3 w-3/4 rounded-sm motion-reduce:animate-none" />
             </div>
-            <Skeleton className="h-6 w-10 shrink-0 rounded-full" />
+            <Skeleton className="h-6 w-10 shrink-0 rounded-full motion-reduce:animate-none" />
           </div>
         ))}
       </div>
@@ -32,17 +32,18 @@ export function SkillsLoadingSkeleton() {
             className="flex flex-col gap-4 rounded-xl border border-border bg-card p-5"
           >
             <div className="flex items-center gap-3">
-              <Skeleton className="size-10 shrink-0 rounded-lg" />
+              <Skeleton className="size-10 shrink-0 rounded-lg motion-reduce:animate-none" />
               <div className="flex flex-1 flex-col gap-1.5">
-                <Skeleton className="h-4 w-1/2" />
-                <Skeleton className="h-3 w-1/4" />
+                <Skeleton className="h-4 w-1/2 rounded-sm motion-reduce:animate-none" />
+                <Skeleton className="h-3 w-1/4 rounded-sm motion-reduce:animate-none" />
               </div>
+              <Skeleton className="h-6 w-10 shrink-0 rounded-full motion-reduce:animate-none" />
             </div>
-            <Skeleton className="h-10 w-full" />
+            <Skeleton className="h-3.5 w-full rounded-sm motion-reduce:animate-none" />
           </div>
         ))}
       </div>
-    </>
+    </div>
   );
 }
 

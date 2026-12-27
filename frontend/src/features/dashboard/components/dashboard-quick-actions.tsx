@@ -1,74 +1,109 @@
-import { ArrowRightIcon, CheckSquareIcon, FolderIcon, MessageSquareIcon, type LucideIcon } from 'lucide-react';
+import { ArrowRightIcon, CheckSquareIcon, FolderIcon, MessageSquareIcon } from 'lucide-react';
 import { Link } from 'react-router';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import type {
-  DashboardQuickAction,
-  DashboardQuickActionIcon,
-} from '@/features/dashboard/types/dashboard';
+import { DashboardWidgetFrame } from '@/features/dashboard/components/dashboard-widget-frame';
+import { DashboardWidgetMenu } from '@/features/dashboard/components/dashboard-widget-menu';
+import type { DashboardRange } from '@/features/dashboard/types/schema';
 import { cn } from '@/lib/utils';
 
+const QUICK_ACTION_ITEMS = [
+  {
+    id: 'chat',
+    label: 'Chat AI',
+    description: 'Minta bantuan analisis atau susun usulan aksi.',
+    path: '/chat',
+    icon: MessageSquareIcon,
+    primary: true,
+  },
+  {
+    id: 'files',
+    label: 'Files',
+    description: 'Unggah dan kelola dokumen konteks workspace.',
+    path: '/files',
+    icon: FolderIcon,
+    primary: false,
+  },
+  {
+    id: 'approvals',
+    label: 'Persetujuan',
+    description: 'Tinjau usulan aksi yang menunggu keputusan.',
+    path: '/approvals',
+    icon: CheckSquareIcon,
+    primary: false,
+  },
+] as const;
+
 export interface DashboardQuickActionsProps {
-  readonly actions: readonly DashboardQuickAction[];
+  readonly interactive?: boolean | undefined;
+  readonly compact?: boolean | undefined;
+  readonly range?: DashboardRange | undefined;
+  readonly onRefresh?: (() => void) | undefined;
+  readonly onRangeChange?: ((nextRange: DashboardRange) => void) | undefined;
+  readonly onHideWidget?: (() => void) | undefined;
 }
 
-const ACTION_ICON_MAP: Record<DashboardQuickActionIcon, LucideIcon> = {
-  'message-square': MessageSquareIcon,
-  folder: FolderIcon,
-  'check-square': CheckSquareIcon,
-};
-
-export function DashboardQuickActions({ actions }: DashboardQuickActionsProps) {
+export function DashboardQuickActions({
+  interactive = false,
+  compact = false,
+  range,
+  onRefresh,
+  onRangeChange,
+  onHideWidget,
+}: DashboardQuickActionsProps) {
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Aksi Cepat</CardTitle>
-        <CardDescription>
-          Pintasan menuju ruang <em>chat</em>, pengelolaan berkas, dan antrean persetujuan.
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <div className="grid items-stretch gap-3 xl:grid-cols-3">
-          {actions.map((action) => {
-            const Icon = ACTION_ICON_MAP[action.icon];
-            const isPrimary = action.primary === true;
+    <DashboardWidgetFrame interactive={interactive}>
+      <div className={cn('@container flex h-full min-h-0 flex-col justify-center', compact ? 'gap-2.5 p-3' : 'gap-2 px-4 py-3')}>
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="truncate text-xs font-medium text-muted-foreground">Aksi Cepat</h2>
+          <DashboardWidgetMenu
+            label="Aksi Cepat"
+            range={range}
+            onRefresh={onRefresh}
+            onRangeChange={onRangeChange}
+            onHideWidget={onHideWidget}
+            alwaysVisible={compact}
+          />
+        </div>
+        <div className={cn('grid gap-2.5', compact ? 'grid-cols-1' : 'grid-cols-1 @md:grid-cols-3')}>
+          {QUICK_ACTION_ITEMS.map((item) => {
+            const Icon = item.icon;
             return (
               <Link
-                key={action.id}
-                to={action.path}
+                key={item.id}
+                to={item.path}
                 className={cn(
-                  'group flex h-full min-h-11 cursor-pointer items-start justify-between gap-3 rounded-xl border p-4 transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50',
-                  isPrimary
+                  'dashboard-no-drag group flex min-h-14 cursor-pointer items-center justify-between gap-3 rounded-lg border px-3 py-2.5 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                  item.primary
                     ? 'border-primary/25 bg-accent/60 hover:bg-accent'
-                    : 'border-border bg-card hover:bg-muted/60',
+                    : 'border-border bg-background/50 hover:bg-muted/60',
                 )}
               >
-                <div className="flex min-w-0 items-start gap-3">
+                <div className="flex min-w-0 items-center gap-2.5">
                   <span
                     className={cn(
-                      'flex size-9 shrink-0 items-center justify-center rounded-lg',
-                      isPrimary
+                      'flex size-8 shrink-0 items-center justify-center rounded-md',
+                      item.primary
                         ? 'bg-primary text-primary-foreground'
                         : 'bg-muted text-foreground',
                     )}
                   >
-                    <Icon className="size-4" />
+                    <Icon className="size-4" aria-hidden="true" />
                   </span>
                   <div className="min-w-0">
-                    <p className="text-sm font-medium text-foreground">{action.label}</p>
-                    <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
-                      {action.description}
+                    <p className="truncate text-sm font-medium text-foreground">{item.label}</p>
+                    <p className="truncate text-[11px] text-muted-foreground">
+                      {item.description}
                     </p>
                   </div>
                 </div>
                 <ArrowRightIcon
                   aria-hidden="true"
-                  className="mt-1 size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-foreground"
+                  className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-foreground motion-reduce:transition-none"
                 />
               </Link>
             );
           })}
         </div>
-      </CardContent>
-    </Card>
+      </div>
+    </DashboardWidgetFrame>
   );
 }

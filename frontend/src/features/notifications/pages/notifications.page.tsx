@@ -134,15 +134,16 @@ export function NotificationsPage({ notifications }: NotificationsPageProps) {
 
       <DataTabs value={filter} onValueChange={setFilter} tabs={tabs}>
         {feed.status === 'loading' ? (
-          <div className="flex flex-col gap-3" aria-label="Memuat daftar notifikasi">
+          <div
+            aria-busy="true"
+            aria-label="Memuat daftar notifikasi"
+            className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card"
+          >
             {SKELETON_ITEMS.map((index) => (
-              <div
-                key={index}
-                className="flex flex-col gap-2 rounded-lg border border-border bg-card p-4"
-              >
-                <Skeleton className="h-4 w-1/3" />
-                <Skeleton className="h-4 w-4/5" />
-                <Skeleton className="h-3 w-24" />
+              <div key={index} className="flex flex-col gap-2 px-4 py-3.5">
+                <Skeleton className="h-4 w-1/3 rounded-sm motion-reduce:animate-none" />
+                <Skeleton className="h-3.5 w-4/5 rounded-sm motion-reduce:animate-none" />
+                <Skeleton className="h-3 w-24 rounded-sm motion-reduce:animate-none" />
               </div>
             ))}
           </div>

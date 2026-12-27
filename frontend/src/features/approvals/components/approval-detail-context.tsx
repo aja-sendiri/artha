@@ -31,10 +31,40 @@ export function ApprovalDetailContext({
       <h3 className="text-sm font-medium text-foreground">Tautan &amp; Jejak Audit</h3>
 
       {isDetailLoading ? (
-        <div className="flex flex-col gap-2" role="status" aria-live="polite">
+        <div className="flex flex-col gap-4" role="status" aria-live="polite" aria-busy="true">
           <span className="sr-only">Memuat relasi dan riwayat audit</span>
-          <Skeleton className="h-14 w-full" />
-          <Skeleton className="h-16 w-full" />
+          <div className="rounded-lg border border-border p-3">
+            <div className="mb-2 flex items-center gap-2 text-xs font-medium text-muted-foreground">
+              <UserIcon className="size-3.5" aria-hidden="true" />
+              <span>Kontak</span>
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Skeleton className="h-4 w-2/5 rounded-sm motion-reduce:animate-none" />
+              <Skeleton className="h-3 w-3/5 rounded-sm motion-reduce:animate-none" />
+            </div>
+          </div>
+
+          <div className="rounded-lg border border-border p-3">
+            <div className="mb-2 flex items-center gap-2 text-xs font-medium text-muted-foreground">
+              <FileTextIcon className="size-3.5" aria-hidden="true" />
+              <span>Berkas Konteks</span>
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Skeleton className="h-4 w-3/5 rounded-sm motion-reduce:animate-none" />
+              <Skeleton className="h-3 w-1/3 rounded-sm motion-reduce:animate-none" />
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-2">
+            <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+              <HistoryIcon className="size-3.5" aria-hidden="true" />
+              <span>Jejak Audit</span>
+            </div>
+            <div className="flex flex-col gap-2">
+              <Skeleton className="h-3.5 w-3/4 rounded-sm motion-reduce:animate-none" />
+              <Skeleton className="h-3.5 w-1/2 rounded-sm motion-reduce:animate-none" />
+            </div>
+          </div>
         </div>
       ) : (
         <>

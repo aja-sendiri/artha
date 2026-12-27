@@ -190,14 +190,21 @@ export function FilesPage() {
           />
 
           {feed.status === 'loading' ? (
-            <div className="flex flex-col gap-3" aria-label="Memuat daftar file">
+            <div
+              aria-busy="true"
+              aria-label="Memuat daftar file"
+              className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card"
+            >
               {SKELETON_ROWS.map((index) => (
-                <div
-                  key={index}
-                  className="flex flex-col gap-2 rounded-lg border border-border bg-card p-4"
-                >
-                  <Skeleton className="h-4 w-1/3" />
-                  <Skeleton className="h-4 w-2/3" />
+                <div key={index} className="flex items-center justify-between gap-3 px-4 py-3.5">
+                  <div className="flex min-w-0 flex-1 items-center gap-3">
+                    <Skeleton className="size-9 shrink-0 rounded-lg motion-reduce:animate-none" />
+                    <div className="flex flex-1 flex-col gap-1.5">
+                      <Skeleton className="h-4 w-2/5 rounded-sm motion-reduce:animate-none" />
+                      <Skeleton className="h-3 w-1/4 rounded-sm motion-reduce:animate-none" />
+                    </div>
+                  </div>
+                  <Skeleton className="h-8 w-20 shrink-0 rounded-md motion-reduce:animate-none" />
                 </div>
               ))}
             </div>

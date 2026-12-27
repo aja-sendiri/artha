@@ -118,5 +118,6 @@ export {
   formatTimestampId,
   isValidDraftUuid,
   parsePayloadPreview,
+  resolveCanonicalActionLabel,
   resolveDraftRiskLevel,
 } from './utils/approval-formatters';

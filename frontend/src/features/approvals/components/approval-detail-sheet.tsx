@@ -124,11 +124,18 @@ export function ApprovalDetailSheet({
 
         <div className="flex-1 overflow-y-auto p-4">
           {isLoading && (
-            <div className="flex flex-col gap-3" role="status" aria-live="polite">
+            <div className="flex flex-col gap-5" role="status" aria-live="polite" aria-busy="true">
               <span className="sr-only">Memuat detail persetujuan</span>
-              <Skeleton className="h-5 w-32" />
-              <Skeleton className="h-24 w-full" />
-              <Skeleton className="h-16 w-full" />
+              <div className="flex flex-col gap-2">
+                <span className="text-xs font-medium text-muted-foreground">Ringkasan</span>
+                <Skeleton className="h-4 w-full rounded-sm motion-reduce:animate-none" />
+                <Skeleton className="h-4 w-4/5 rounded-sm motion-reduce:animate-none" />
+              </div>
+              <div className="flex flex-col gap-2 rounded-lg border border-border p-3">
+                <span className="text-xs font-medium text-muted-foreground">Rincian Usulan</span>
+                <Skeleton className="h-3.5 w-3/5 rounded-sm motion-reduce:animate-none" />
+                <Skeleton className="h-3.5 w-2/5 rounded-sm motion-reduce:animate-none" />
+              </div>
             </div>
           )}
 

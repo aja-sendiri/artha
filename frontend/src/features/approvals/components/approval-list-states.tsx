@@ -61,13 +61,26 @@ export function ApprovalListLoading() {
         <Card key={item} className="overflow-hidden py-0 shadow-none">
           <CardContent className="flex flex-col gap-3 p-4 md:flex-row md:items-center md:justify-between md:px-5">
             <div className="flex flex-1 flex-col gap-2">
-              <Skeleton className="h-4 w-3/5 max-w-xs" />
-              <Skeleton className="h-3.5 w-2/5 max-w-[200px]" />
+              <Skeleton className="h-4 w-3/5 max-w-xs motion-reduce:animate-none" />
+              <Skeleton className="h-3.5 w-2/5 max-w-[200px] motion-reduce:animate-none" />
             </div>
             <div className="flex items-center gap-2 md:gap-3">
-              <Skeleton className="hidden h-4 w-24 md:block" />
-              <Skeleton className="h-11 flex-1 md:h-9 md:w-20 md:flex-none" />
-              <Skeleton className="h-11 flex-1 md:h-9 md:w-24 md:flex-none" />
+              <Skeleton className="hidden h-4 w-24 motion-reduce:animate-none md:block" />
+              <Button
+                type="button"
+                variant="outline"
+                disabled
+                className="min-h-11 flex-1 cursor-not-allowed md:min-h-9 md:w-20 md:flex-none"
+              >
+                Tolak
+              </Button>
+              <Button
+                type="button"
+                disabled
+                className="min-h-11 flex-1 cursor-not-allowed md:min-h-9 md:w-24 md:flex-none"
+              >
+                Setujui
+              </Button>
             </div>
           </CardContent>
         </Card>
