@@ -82,6 +82,16 @@ export function formatActivityLabel(entityType: string, event: string): string {
       return 'Berkas baru diunggah';
     case 'context_file:context_file_deleted':
       return 'Berkas dihapus dari pustaka';
+    case 'action_draft:approval_retried':
+      return 'Usulan aksi dijadwalkan ulang';
+    case 'action_draft:approval_deleted':
+      return 'Usulan aksi dihapus';
+    case 'gmail:gmail_connected':
+      return 'Gmail dihubungkan';
+    case 'gmail:gmail_disconnected':
+      return 'Gmail diputuskan';
+    case 'workspace:policy_revoked':
+      return 'Izin otomatis dicabut';
     case 'profile:profile.updated':
       return 'Profil akun diperbarui';
     case 'profile:auth.logout':

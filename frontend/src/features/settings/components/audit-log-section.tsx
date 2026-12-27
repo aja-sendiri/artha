@@ -97,7 +97,7 @@ export function AuditLogSection() {
           <em>Audit Log</em>
         </CardTitle>
         <CardDescription>
-          Keputusan Anda, hasil pengiriman email, dan aktivitas berkas di <em>workspace</em> aktif.
+          Persetujuan draf, pengiriman email, berkas, dan koneksi akun di <em>workspace</em> aktif.
           Menampilkan hingga 100 aktivitas terbaru.
         </CardDescription>
       </CardHeader>

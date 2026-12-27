@@ -1,3 +1,5 @@
+import { resolveCanonicalActionLabel } from './approval-formatters';
+
 const AUDIT_EVENT_LABELS: Record<string, string> = {
   approval_edited: 'Draf diedit',
   approval_approved: 'Draf disetujui',
@@ -11,6 +13,24 @@ const AUDIT_EVENT_LABELS: Record<string, string> = {
   context_file_registered: 'Berkas didaftarkan',
   context_file_uploaded: 'Berkas diunggah',
   context_file_deleted: 'Berkas dihapus',
+  approval_deleted: 'Draf dihapus',
+  gmail_connected: 'Gmail dihubungkan',
+  gmail_disconnected: 'Gmail diputuskan',
+  policy_revoked: 'Izin otomatis dicabut',
+  'profile.updated': 'Profil akun diperbarui',
+  'auth.logout': 'Keluar dari akun',
+};
+
+const DRAFT_FIELD_LABELS: Record<string, string> = {
+  title: 'judul',
+  summary: 'ringkasan',
+  items: 'item',
+  total_amount: 'total',
+  reference_no: 'no. referensi',
+  due_date: 'jatuh tempo',
+  message: 'isi pesan',
+  email_subject: 'subjek email',
+  email_body: 'isi email',
 };
 
 export function getSafeSignedFileUrl(rawUrl: string | null | undefined): string | null {
@@ -48,7 +68,13 @@ export function formatFileSizeId(bytes: number | null | undefined): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-export function formatAuditEventLabel(event: string): string {
+export function formatAuditEventLabel(
+  event: string,
+  metadata: Record<string, unknown> = {},
+): string {
+  if (event === 'approval_approved' && metadata.auto_approved === true) {
+    return 'Draf disetujui otomatis';
+  }
   return AUDIT_EVENT_LABELS[event] ?? event.replace(/_/g, ' ');
 }
 
@@ -61,5 +87,23 @@ export function extractAuditNote(metadata: Record<string, unknown>): string | nu
   if (typeof reason === 'string' && reason.trim() !== '') {
     return reason.trim();
   }
-  return null;
+  if (metadata.auto_approved === true) {
+    return metadata.mode === 'allow'
+      ? 'Tanpa konfirmasi, mode Izinkan sedang aktif'
+      : 'Tanpa konfirmasi, jenis aksi ini sudah Anda izinkan';
+  }
+  if (metadata.permission_scope === 'session') {
+    return 'Aksi serupa diizinkan otomatis di percakapan ini';
+  }
+  if (metadata.permission_scope === 'always') {
+    return 'Aksi serupa selalu diizinkan otomatis';
+  }
+  if (Array.isArray(metadata.changed_fields)) {
+    const labels = metadata.changed_fields.flatMap((field) => DRAFT_FIELD_LABELS[String(field)] ?? []);
+    return labels.length === 0 ? null : `Yang diubah: ${labels.join(', ')}`;
+  }
+  if (typeof metadata.action_type === 'string') {
+    return resolveCanonicalActionLabel(metadata.action_type);
+  }
+  return typeof metadata.email === 'string' ? metadata.email : null;
 }

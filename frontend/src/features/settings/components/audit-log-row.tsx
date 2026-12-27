@@ -1,10 +1,15 @@
 import {
   CheckIcon,
   FileIcon,
+  LogOutIcon,
   MailIcon,
   PencilIcon,
   RotateCcwIcon,
+  ShieldOffIcon,
+  Trash2Icon,
   TriangleAlertIcon,
+  UnplugIcon,
+  UserIcon,
   XIcon,
   type LucideIcon,
 } from 'lucide-react';
@@ -23,7 +28,19 @@ const EVENT_ICONS: Record<string, LucideIcon> = {
   email_sent: MailIcon,
   email_skipped: TriangleAlertIcon,
   email_failed: TriangleAlertIcon,
+  approval_deleted: Trash2Icon,
+  gmail_connected: MailIcon,
+  gmail_disconnected: UnplugIcon,
+  policy_revoked: ShieldOffIcon,
+  'profile.updated': UserIcon,
+  'auth.logout': LogOutIcon,
 };
+
+function getAuditSubject(item: AuditLogs['items'][number]): string | null {
+  if (item.entity_type !== 'action_draft') return null;
+  if (item.draft_title !== null) return item.draft_title;
+  return typeof item.metadata.title === 'string' ? item.metadata.title : 'Draf sudah dihapus';
+}
 
 function getAuditDetail(metadata: Record<string, unknown>): string | null {
   return typeof metadata.file_name === 'string' ? metadata.file_name : extractAuditNote(metadata);
@@ -31,8 +48,9 @@ function getAuditDetail(metadata: Record<string, unknown>): string | null {
 
 export function AuditLogRow({ item }: { readonly item: AuditLogs['items'][number] }) {
   const Icon = EVENT_ICONS[item.event] ?? FileIcon;
+  const subject = getAuditSubject(item);
   const detail = getAuditDetail(item.metadata);
-  const label = formatAuditEventLabel(item.event);
+  const label = formatAuditEventLabel(item.event, item.metadata);
   const isProblem = Icon === TriangleAlertIcon;
 
   return (
@@ -47,7 +65,7 @@ export function AuditLogRow({ item }: { readonly item: AuditLogs['items'][number
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-0.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
         <div className="flex min-w-0 flex-col gap-0.5">
-          {item.entity_type === 'action_draft' && item.entity_id !== null ? (
+          {item.draft_title !== null && item.entity_id !== null ? (
             <Link
               to={`/approvals?draft=${encodeURIComponent(item.entity_id)}`}
               className="text-sm font-medium outline-none after:absolute after:inset-0 after:content-[''] focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset"
@@ -58,6 +76,9 @@ export function AuditLogRow({ item }: { readonly item: AuditLogs['items'][number
           ) : (
             <span className="text-sm font-medium">{label}</span>
           )}
+          {subject !== null ? (
+            <span className="line-clamp-2 text-sm break-words">{subject}</span>
+          ) : null}
           {detail !== null ? (
             <span className="line-clamp-2 text-xs break-words text-muted-foreground">{detail}</span>
           ) : null}
