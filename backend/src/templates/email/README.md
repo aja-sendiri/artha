@@ -2,6 +2,12 @@
 
 These Bahasa Indonesia HTML templates ensure `signInWithOtp` sends a 6-digit OTP code (`{{ .Token }}`) with a fallback sign-in link (`{{ .ConfirmationURL }}`).
 
+## Brand Asset
+
+`artha-logo.png` is generated from `frontend/public/favicon.svg` (`128x128` PNG) and served publicly from the Supabase Storage bucket `brand-assets`:
+
+`https://mptklzwbekayskonfnpx.supabase.co/storage/v1/object/public/brand-assets/artha-logo.png`
+
 ## Manual Setup via Supabase Dashboard
 
 1. Open **Authentication -> Providers -> Email** and ensure **Email OTP Length** is set to `6`.
