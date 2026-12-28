@@ -34,7 +34,7 @@ See [../docs/backend.md](../docs/backend.md#environment-variables) for every key
 
 - Dev server with route watcher: `bun run dev`
 - Job worker: `bun run worker`
-- Demo user, workspace, and fictional products and contacts: `bun run seed` (needs `DATABASE_URL`; adds only missing demo rows, but resets the demo user's name and password)
+- Demo user, workspace, and fictional products and contacts: `bun run seed` (needs `DATABASE_URL`; adds only missing demo rows, but resets the demo user's name and password). Requires `SEED_TEST_EMAIL` and `SEED_TEST_PASSWORD` (at least 6 characters) in `backend/.env`; there are no defaults
 - Scaffold module(s): `bun run make:modules <name...> [--minimal] [--no-route] [--force]`
 - Sync routes: `bun run routes:sync`
 - Migrations: `bun run make:migration <name> [--create=<table>]`, `bun run migrate`, `bun run migrate:status`, `bun run migrate:rollback [--step=<n>]`, `bun run migrate:fresh [--force]`

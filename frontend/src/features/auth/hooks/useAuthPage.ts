@@ -3,7 +3,12 @@ import { useLocation, useNavigate } from 'react-router';
 import { useQueryState } from 'nuqs';
 import { useOptimisticSearchParams } from 'nuqs/adapters/react-router/v8';
 import { useAuth } from '@/context/auth-context';
-import { sendEmailOtp, signInWithGoogle, verifyEmailOtp } from '@/lib/auth-actions';
+import {
+  sendEmailOtp,
+  signInWithGoogle,
+  signInWithPassword,
+  verifyEmailOtp,
+} from '@/lib/auth-actions';
 import { getSafeRedirectPath, resolvePublicRedirectTarget } from '@/lib/auth-redirect';
 import { supabase } from '@/lib/supabase';
 import {
@@ -17,7 +22,7 @@ import {
   type PendingOtpEntry,
 } from '@/lib/url-state/pending-otp-storage';
 
-export type PendingAuthAction = 'idle' | 'google' | 'email' | 'otp';
+export type PendingAuthAction = 'idle' | 'google' | 'email' | 'password' | 'otp';
 
 export interface UseAuthPageResult {
   readonly isSupabaseReady: boolean;
@@ -25,11 +30,15 @@ export interface UseAuthPageResult {
   readonly activeEmail: string;
   readonly email: string;
   readonly setEmail: (value: string) => void;
+  readonly password: string | null;
+  readonly setPassword: (value: string) => void;
   readonly pendingAction: PendingAuthAction;
   readonly isSubmitting: boolean;
   readonly errorMessage: string | null;
   readonly displayedNotice: string | null;
   readonly handleSendOtp: (event: FormEvent<HTMLFormElement>) => Promise<void>;
+  readonly handlePasswordSignIn: (event: FormEvent<HTMLFormElement>) => Promise<void>;
+  readonly handleTogglePassword: () => void;
   readonly handleResendOtp: () => Promise<boolean>;
   readonly handleVerifyOtp: (token: string) => Promise<void>;
   readonly handleGoogleSignIn: () => Promise<void>;
@@ -46,6 +55,7 @@ export function useAuthPage(): UseAuthPageResult {
 
   const [pendingOtp, setPendingOtp] = useState<PendingOtpEntry | null>(() => readPendingOtp());
   const [email, setEmail] = useState('');
+  const [password, setPassword] = useState<string | null>(null);
   const [pendingAction, setPendingAction] = useState<PendingAuthAction>('idle');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [noticeMessage, setNoticeMessage] = useState<string | null>(null);
@@ -121,6 +131,34 @@ export function useAuthPage(): UseAuthPageResult {
     } finally {
       setPendingAction('idle');
     }
+  };
+
+  const handlePasswordSignIn = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setPendingAction('password');
+    setExpiredNoticeActive(false);
+    setErrorMessage(null);
+    setNoticeMessage(null);
+
+    try {
+      const signInError = await signInWithPassword(normalizedEmail, password ?? '');
+      if (signInError !== null) {
+        setErrorMessage(signInError);
+        return;
+      }
+
+      clearPendingOtp();
+      navigate(safeNext, { replace: true });
+    } catch {
+      setErrorMessage('Gagal masuk dengan kata sandi. Coba lagi.');
+    } finally {
+      setPendingAction('idle');
+    }
+  };
+
+  const handleTogglePassword = () => {
+    setPassword((current) => (current === null ? '' : null));
+    setErrorMessage(null);
   };
 
   const handleResendOtp = async (): Promise<boolean> => {
@@ -224,11 +262,15 @@ export function useAuthPage(): UseAuthPageResult {
     activeEmail,
     email,
     setEmail,
+    password,
+    setPassword,
     pendingAction,
     isSubmitting,
     errorMessage,
     displayedNotice,
     handleSendOtp,
+    handlePasswordSignIn,
+    handleTogglePassword,
     handleResendOtp,
     handleVerifyOtp,
     handleGoogleSignIn,

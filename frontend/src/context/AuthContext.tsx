@@ -66,16 +66,8 @@ export function AuthProvider({ children }: AuthProviderProps) {
       return;
     }
 
-    try {
-      const { error } = await client.auth.signOut();
-      if (error !== null) {
-        await client.auth.signOut({ scope: 'local' }).catch(() => undefined);
-        setSession(null);
-      }
-    } catch {
-      await client.auth.signOut({ scope: 'local' }).catch(() => undefined);
-      setSession(null);
-    }
+    await client.auth.signOut({ scope: 'local' }).catch(() => undefined);
+    setSession(null);
   }, []);
 
   const value = useMemo<AuthContextValue>(

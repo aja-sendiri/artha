@@ -20,11 +20,15 @@ export function AuthPage() {
     activeEmail,
     email,
     setEmail,
+    password,
+    setPassword,
     pendingAction,
     isSubmitting,
     errorMessage,
     displayedNotice,
     handleSendOtp,
+    handlePasswordSignIn,
+    handleTogglePassword,
     handleResendOtp,
     handleVerifyOtp,
     handleGoogleSignIn,
@@ -126,7 +130,7 @@ export function AuthPage() {
                   <form
                     className="flex flex-col gap-3.5"
                     onSubmit={(event) => {
-                      void handleSendOtp(event);
+                      void (password === null ? handleSendOtp(event) : handlePasswordSignIn(event));
                     }}
                   >
                     <div className="flex flex-col gap-1.5">
@@ -146,13 +150,48 @@ export function AuthPage() {
                       />
                     </div>
 
+                    {password !== null ? (
+                      <div className="flex flex-col gap-1.5">
+                        <label htmlFor="auth-password" className="sr-only">
+                          Kata sandi
+                        </label>
+                        <Input
+                          id="auth-password"
+                          type="password"
+                          autoComplete="current-password"
+                          placeholder="Masukkan kata sandi"
+                          value={password}
+                          onChange={(event) => setPassword(event.target.value)}
+                          disabled={isSubmitting}
+                          className="h-11"
+                          required
+                        />
+                      </div>
+                    ) : null}
+
                     <Button
                       type="submit"
                       size="lg"
                       className="mt-1 h-11 w-full"
                       disabled={isSubmitting}
                     >
-                      {pendingAction === 'email' ? 'Mengirim kode...' : 'Masuk dengan email'}
+                      {pendingAction === 'email'
+                        ? 'Mengirim kode...'
+                        : pendingAction === 'password'
+                          ? 'Memproses...'
+                          : password === null
+                            ? 'Masuk dengan email'
+                            : 'Masuk'}
+                    </Button>
+
+                    <Button
+                      type="button"
+                      variant="link"
+                      className="h-11 w-full"
+                      disabled={isSubmitting}
+                      onClick={handleTogglePassword}
+                    >
+                      {password === null ? 'Masuk dengan kata sandi' : 'Masuk dengan kode email'}
                     </Button>
                   </form>
                 </div>
