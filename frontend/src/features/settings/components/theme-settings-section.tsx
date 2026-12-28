@@ -39,7 +39,7 @@ export function ThemeSettingsSection() {
         <div
           role="radiogroup"
           aria-label="Pilihan tema"
-          className="grid grid-cols-3 gap-2 sm:gap-3"
+          className="grid grid-cols-3 items-stretch gap-2 sm:gap-2.5"
         >
           {THEME_OPTIONS.map((option) => {
             const Icon = option.icon;
@@ -60,27 +60,27 @@ export function ThemeSettingsSection() {
                 aria-checked={selected}
                 onClick={() => setThemePreference(option.value)}
                 className={cn(
-                  'h-auto min-h-11 w-full cursor-pointer flex-col justify-start gap-2 rounded-lg border p-3 text-center sm:flex-row sm:gap-3 sm:p-4 sm:text-left whitespace-normal transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                  'h-auto min-h-11 w-full cursor-pointer flex-col items-center justify-center gap-1.5 rounded-lg border px-2 py-2.5 text-center whitespace-normal transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:flex-row sm:justify-start sm:gap-2.5 sm:px-3 sm:py-2.5 sm:text-left',
                   selected
-                    ? 'border-primary bg-primary/10 ring-1 ring-primary hover:bg-primary/10 dark:border-primary dark:bg-primary/15 dark:hover:bg-primary/15'
+                    ? 'border-ring bg-primary/10 ring-1 ring-ring/40 hover:bg-primary/10 dark:border-ring dark:bg-primary/15 dark:hover:bg-primary/15'
                     : 'border-border bg-card hover:bg-muted/60 dark:border-border dark:bg-card dark:hover:bg-muted/60',
                 )}
               >
                 <span
                   className={cn(
-                    'flex size-9 shrink-0 items-center justify-center rounded-md border',
+                    'flex size-8 shrink-0 items-center justify-center rounded-md border',
                     selected
                       ? 'border-primary/30 bg-primary text-primary-foreground'
                       : 'border-border bg-muted text-muted-foreground',
                   )}
                 >
-                  <Icon className="size-4" aria-hidden="true" />
+                  <Icon className="size-3.5 sm:size-4" aria-hidden="true" />
                 </span>
                 <span className="flex min-w-0 flex-col gap-0.5">
-                  <span className="text-sm font-medium text-foreground">
+                  <span className="text-xs leading-tight font-medium text-foreground sm:text-sm">
                     {option.label}
                   </span>
-                  <span className="hidden text-xs text-muted-foreground sm:block">
+                  <span className="hidden text-xs leading-tight text-muted-foreground sm:block">
                     {helperText}
                   </span>
                 </span>

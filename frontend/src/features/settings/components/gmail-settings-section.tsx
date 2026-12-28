@@ -105,7 +105,7 @@ export function GmailSettingsSection() {
                   <Skeleton className="h-3.5 w-48 max-w-full rounded-sm motion-reduce:animate-none" />
                 </div>
               </div>
-              <Skeleton className="h-11 w-full rounded-md motion-reduce:animate-none sm:h-9 sm:w-36" />
+              <Skeleton className="h-8 w-full rounded-md motion-reduce:animate-none sm:w-36" />
             </div>
           ) : (
             <>
@@ -135,7 +135,7 @@ export function GmailSettingsSection() {
                     variant={connected ? 'outline' : 'default'}
                     disabled={busy || !status.available}
                     onClick={connect}
-                    className="min-h-11 sm:min-h-9"
+                    className="relative cursor-pointer text-xs before:absolute before:inset-x-0 before:-inset-y-1.5 sm:text-sm sm:before:hidden"
                   >
                     {connected ? 'Hubungkan ulang' : 'Hubungkan Gmail'}
                   </Button>

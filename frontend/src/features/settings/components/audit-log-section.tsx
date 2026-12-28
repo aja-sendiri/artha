@@ -1,5 +1,4 @@
 import { RefreshCwIcon } from 'lucide-react';
-import { Link } from 'react-router';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -56,11 +55,8 @@ function AuditLogList({ workspaceId }: { readonly workspaceId: string }) {
 
   if (items.length === 0) {
     return (
-      <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
-        <p>Belum ada riwayat. Keputusan Anda atas draf Artha akan tercatat di sini.</p>
-        <Button asChild variant="outline" className="min-h-11 sm:min-h-9">
-          <Link to="/approvals">Buka Persetujuan</Link>
-        </Button>
+      <div className="rounded-lg border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
+        Belum ada aktivitas tercatat di workspace ini.
       </div>
     );
   }
@@ -93,12 +89,9 @@ export function AuditLogSection() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>
-          <em>Audit Log</em>
-        </CardTitle>
+        <CardTitle>Audit Log</CardTitle>
         <CardDescription>
-          Persetujuan draf, pengiriman email, stok, kontak, berkas, dan koneksi akun di <em>workspace</em> aktif.
-          Menampilkan hingga 100 aktivitas terbaru.
+          Catatan seluruh aktivitas di workspace aktif, hingga 100 kejadian terbaru.
         </CardDescription>
       </CardHeader>
       <CardContent>
