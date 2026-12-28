@@ -23,7 +23,8 @@ export function playNotificationAlert(): void {
     const oscillator = audioContext.createOscillator();
     const gain = audioContext.createGain();
     oscillator.frequency.value = frequency;
-    gain.gain.setValueAtTime(0.4, start);
+    oscillator.type = 'triangle';
+    gain.gain.setValueAtTime(0.9, start);
     gain.gain.exponentialRampToValueAtTime(0.001, start + NOTE_SECONDS);
     oscillator.connect(gain).connect(audioContext.destination);
     oscillator.start(start);
