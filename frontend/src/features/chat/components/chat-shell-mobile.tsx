@@ -153,7 +153,6 @@ export function ChatShellMobile({ chat }: ChatShellMobileProps) {
         duplicateWarning={composer.duplicateWarning}
         mode={chat.mode}
         onModeChange={chat.setMode}
-        policiesState={chat.policiesState}
         charCount={composer.charCount}
         isOverLimit={composer.isOverLimit}
         isSubmitting={composer.isSubmitting}
