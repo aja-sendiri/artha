@@ -666,6 +666,10 @@ describe('agent run orchestrator', () => {
 
   test('marks run waiting_input and emits run_waiting_input when ask_user is called', async () => {
     const askEnv = createFakeEnvironment();
+    const notified: string[][] = [];
+    askEnv.agentRepo.notifyWaitingInput = async (...args) => {
+      notified.push(args);
+    };
     const model = new MockLanguageModelV4({
       doGenerate: [
         makeToolCallStep('tc-ask-1', 'ask_user', {
@@ -693,6 +697,7 @@ describe('agent run orchestrator', () => {
     );
 
     expect(outcome.status).toBe('waiting_input');
+    expect(notified).toEqual([[OWNER_ID, WORKSPACE_A, 'Pilih pemasok?']]);
     expect(askEnv.getRun().status).toBe('waiting_input');
     expect(askEnv.getRun().completed_at).toBeNull();
     const waitingEvent = askEnv.events.find((ev) => ev.event_type === 'run_waiting_input');

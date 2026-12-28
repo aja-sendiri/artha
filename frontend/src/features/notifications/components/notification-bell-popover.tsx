@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { BellIcon, CheckCheckIcon, RefreshCwIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -9,13 +9,16 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover';
 import { Skeleton } from '@/components/ui/skeleton';
+import { NotificationKindIcon } from '@/features/notifications/components/notification-kind-icon';
 import type { UseNotificationsResult } from '@/features/notifications/hooks/useNotifications';
 import type { NotificationItem } from '@/features/notifications/types/schema';
 import {
   buildNotificationBellAriaLabel,
   formatNotificationRelativeTime,
   formatUnreadBadge,
+  groupNotificationsByDay,
   resolveNotificationHighlightPath,
+  resolveNotificationKind,
 } from '@/features/notifications/utils/notification-formatters';
 
 export interface NotificationBellPopoverProps {
@@ -27,6 +30,7 @@ const SKELETON_ROWS = [0, 1, 2] as const;
 export function NotificationBellPopover({ notifications }: NotificationBellPopoverProps) {
   const [open, setOpen] = useState(false);
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const {
     items,
     unreadCount,
@@ -50,7 +54,13 @@ export function NotificationBellPopover({ notifications }: NotificationBellPopov
         }
       });
     }
-    void navigate(resolveNotificationHighlightPath(item.id));
+    const path =
+      resolveNotificationKind(item.title) === 'question'
+        ? '/chat'
+        : resolveNotificationHighlightPath(item.id);
+    if (path !== pathname) {
+      void navigate(path);
+    }
   }
 
   function handleMarkAllClick(): void {
@@ -146,52 +156,55 @@ export function NotificationBellPopover({ notifications }: NotificationBellPopov
               <BellIcon className="mb-1 size-5 text-muted-foreground/70" aria-hidden="true" />
               <p className="text-xs font-medium text-foreground">Belum ada notifikasi</p>
               <p className="text-[11px] text-muted-foreground">
-                Notifikasi muncul saat draf menunggu persetujuan atau selesai dijalankan.
+                Notifikasi muncul saat AI bertanya, atau saat draf menunggu persetujuan dan selesai dijalankan.
               </p>
             </div>
           ) : (
-            <ul className="divide-y divide-border" aria-label="Daftar notifikasi terbaru">
-              {items.map((item) => (
-                <li key={item.id}>
-                  <button
-                    type="button"
-                    onClick={() => handleItemClick(item)}
-                    className={
-                      item.is_read
-                        ? 'flex min-h-11 w-full cursor-pointer items-start gap-2.5 border-l-2 border-l-transparent bg-card px-3 py-2.5 text-left transition-colors hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring'
-                        : 'flex min-h-11 w-full cursor-pointer items-start gap-2.5 border-l-2 border-l-primary bg-accent/60 px-3 py-2.5 text-left transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring dark:bg-accent/40 dark:hover:bg-accent/60'
-                    }
-                  >
-                    {!item.is_read ? (
-                      <span
-                        aria-hidden="true"
-                        className="mt-1.5 size-2 shrink-0 rounded-full bg-primary"
-                      />
-                    ) : null}
-                    <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                      <span
+            groupNotificationsByDay(items).map((group) => (
+              <section key={group.label}>
+                <h3 className="sticky top-0 z-10 border-b border-border bg-muted px-3 py-1.5 text-[11px] font-semibold text-muted-foreground">
+                  {group.label}
+                </h3>
+                <ul className="divide-y divide-border" aria-label={group.label}>
+                  {group.items.map((item) => (
+                    <li key={item.id}>
+                      <button
+                        type="button"
+                        onClick={() => handleItemClick(item)}
                         className={
                           item.is_read
-                            ? 'line-clamp-2 text-xs leading-snug font-medium text-foreground/85'
-                            : 'line-clamp-2 text-xs leading-snug font-semibold text-foreground'
+                            ? 'flex min-h-11 w-full cursor-pointer items-start gap-2.5 border-l-2 border-l-transparent bg-card px-3 py-2.5 text-left transition-colors hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring'
+                            : 'flex min-h-11 w-full cursor-pointer items-start gap-2.5 border-l-2 border-l-primary bg-accent/60 px-3 py-2.5 text-left transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring dark:bg-accent/40 dark:hover:bg-accent/60'
                         }
                       >
-                        {item.title}
-                      </span>
-                      <span
-                        className={
-                          item.is_read
-                            ? 'mt-0.5 text-[11px] text-muted-foreground tabular-nums'
-                            : 'mt-0.5 text-[11px] font-medium text-accent-foreground tabular-nums'
-                        }
-                      >
-                        {formatNotificationRelativeTime(item.created_at)}
-                      </span>
-                    </div>
-                  </button>
-                </li>
-              ))}
-            </ul>
+                        <NotificationKindIcon item={item} />
+                        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                          <span
+                            className={
+                              item.is_read
+                                ? 'line-clamp-2 text-xs leading-snug font-medium text-foreground/85'
+                                : 'line-clamp-2 text-xs leading-snug font-semibold text-foreground'
+                            }
+                          >
+                            {item.title}
+                            {!item.is_read ? <span className="sr-only"> (belum dibaca)</span> : null}
+                          </span>
+                          <span
+                            className={
+                              item.is_read
+                                ? 'mt-0.5 text-[11px] text-muted-foreground tabular-nums'
+                                : 'mt-0.5 text-[11px] font-medium text-accent-foreground tabular-nums'
+                            }
+                          >
+                            {formatNotificationRelativeTime(item.created_at)}
+                          </span>
+                        </div>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ))
           )}
         </div>
 

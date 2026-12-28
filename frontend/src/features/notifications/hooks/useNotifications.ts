@@ -6,6 +6,11 @@ import {
   markNotificationRead,
 } from '@/features/notifications/api/notifications-api';
 import type { NotificationItem } from '@/features/notifications/types/schema';
+import {
+  playNotificationAlert,
+  trackLatestNotification,
+  unlockNotificationSound,
+} from '@/features/notifications/utils/notification-alert';
 
 export const HEADER_NOTIFICATIONS_LIMIT = 10;
 
@@ -67,6 +72,16 @@ export function useNotifications(
   const activeWorkspaceIdRef = useRef<string | null>(activeWorkspaceId);
   const requestSeqRef = useRef(0);
   const silentNextRef = useRef(true);
+  const latestSeenRef = useRef<{ readonly workspaceId: string; readonly ms: number } | null>(null);
+
+  useEffect(() => {
+    window.addEventListener('pointerdown', unlockNotificationSound, { passive: true });
+    window.addEventListener('keydown', unlockNotificationSound);
+    return () => {
+      window.removeEventListener('pointerdown', unlockNotificationSound);
+      window.removeEventListener('keydown', unlockNotificationSound);
+    };
+  }, []);
 
   useEffect(() => {
     activeWorkspaceIdRef.current = activeWorkspaceId;
@@ -99,6 +114,13 @@ export function useNotifications(
         ) {
           return;
         }
+        const seen = latestSeenRef.current;
+        const { latestMs, hasNew } = trackLatestNotification(
+          data.items,
+          seen?.workspaceId === targetWorkspaceId ? seen.ms : null,
+        );
+        latestSeenRef.current = { workspaceId: targetWorkspaceId, ms: latestMs };
+        if (hasNew) playNotificationAlert();
         setSnapshot({
           workspaceId: targetWorkspaceId,
           status: 'ready',

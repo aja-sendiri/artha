@@ -1,9 +1,10 @@
 import { CheckIcon, ChevronRightIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { NotificationKindIcon } from '@/features/notifications/components/notification-kind-icon';
 import type { NotificationItem } from '@/features/notifications/types/schema';
 import {
   formatNotificationRelativeTime,
-  resolveNotificationDraftPath,
+  resolveNotificationPath,
 } from '@/features/notifications/utils/notification-formatters';
 import { cn } from '@/lib/utils';
 
@@ -22,8 +23,8 @@ export function NotificationItemCard({
   onOpen,
   onMarkRead,
 }: NotificationItemCardProps) {
-  const hasDraft = resolveNotificationDraftPath(item.action_draft_id) !== null;
-  const isInteractive = hasDraft || !item.is_read;
+  const hasTarget = resolveNotificationPath(item) !== null;
+  const isInteractive = hasTarget || !item.is_read;
 
   return (
     <article
@@ -44,12 +45,7 @@ export function NotificationItemCard({
               : 'hover:bg-accent/90 active:bg-accent dark:hover:bg-accent/55'),
       )}
     >
-      {!item.is_read ? (
-        <span
-          aria-hidden="true"
-          className="mt-1.5 size-2 shrink-0 rounded-full bg-primary"
-        />
-      ) : null}
+      <NotificationKindIcon item={item} />
 
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <div className="flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-3">
@@ -101,7 +97,7 @@ export function NotificationItemCard({
           <CheckIcon />
         </Button>
       ) : null}
-      {hasDraft ? (
+      {hasTarget ? (
         <ChevronRightIcon
           aria-hidden="true"
           className="size-4 shrink-0 self-center text-muted-foreground"

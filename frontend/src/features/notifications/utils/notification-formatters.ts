@@ -1,3 +1,4 @@
+import type { NotificationItem } from '@/features/notifications/types/schema';
 import { normalizeUuidParam } from '@/lib/url-state';
 
 const SHORT_DATE_FORMATTER = new Intl.DateTimeFormat('id-ID', {
@@ -5,6 +6,34 @@ const SHORT_DATE_FORMATTER = new Intl.DateTimeFormat('id-ID', {
   month: 'short',
   year: 'numeric',
 });
+
+export type NotificationKind = 'question' | 'pending' | 'sent' | 'recorded' | 'failed' | 'other';
+
+export function resolveNotificationKind(title: string): NotificationKind {
+  if (title === 'AI menunggu jawaban Anda') return 'question';
+  if (title === 'Draf menunggu persetujuan') return 'pending';
+  if (title === 'Email terkirim') return 'sent';
+  if (/gagal|tidak terkirim/i.test(title)) return 'failed';
+  return title.endsWith(' dicatat') ? 'recorded' : 'other';
+}
+
+export interface NotificationGroup {
+  readonly label: 'Hari ini' | 'Sebelumnya';
+  readonly items: readonly NotificationItem[];
+}
+
+export function groupNotificationsByDay(
+  items: readonly NotificationItem[],
+  nowMs: number = Date.now(),
+): NotificationGroup[] {
+  const startOfToday = new Date(nowMs).setHours(0, 0, 0, 0);
+  const isToday = (item: NotificationItem) => Date.parse(item.created_at) >= startOfToday;
+  const groups: NotificationGroup[] = [
+    { label: 'Hari ini', items: items.filter(isToday) },
+    { label: 'Sebelumnya', items: items.filter((item) => !isToday(item)) },
+  ];
+  return groups.filter((group) => group.items.length > 0);
+}
 
 export function formatUnreadBadge(count: number): string | null {
   if (!Number.isFinite(count) || count <= 0) {
@@ -31,6 +60,12 @@ export function resolveNotificationDraftPath(actionDraftId: string | null): stri
     return null;
   }
   return `/approvals?draft=${encodeURIComponent(normalized)}`;
+}
+
+export function resolveNotificationPath(item: NotificationItem): string | null {
+  return resolveNotificationKind(item.title) === 'question'
+    ? '/chat'
+    : resolveNotificationDraftPath(item.action_draft_id);
 }
 
 export function resolveNotificationHighlightPath(notificationId: string): string {
