@@ -16,6 +16,7 @@ import { useChatConversationDetail } from './useChatConversationDetail';
 import { useChatConversations } from './useChatConversations';
 import { useChatLastConversationSync } from './useChatLastConversationSync';
 import { useChatPolicies } from './useChatPolicies';
+import { useChatRewind } from './useChatRewind';
 import { useChatSend } from './useChatSend';
 import { useChatStream } from './useChatStream';
 import { useChatUrlState } from './useChatUrlState';
@@ -281,6 +282,14 @@ export function useChat({
     void refreshPolicies();
   }, [onDraftCreated, refreshPolicies]);
 
+  const rewind = useChatRewind({
+    activeWorkspaceId,
+    composer,
+    detail,
+    resetStream,
+    onRewound: notifyDraftDecision,
+  });
+
   return {
     activeWorkspaceId,
     conversationsState,
@@ -319,5 +328,6 @@ export function useChat({
     retryStream: stream.retryStream,
     stopRun: stream.stopRun,
     notifyDraftDecision,
+    rewind,
   };
 }
