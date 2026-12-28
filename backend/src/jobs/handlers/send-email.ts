@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { GmailReconnectError } from '../../lib/google-oauth.js';
+import { renderEmailHtml } from '../../lib/email-layout.js';
 import { sendEmail, type OutgoingEmail, type SendEmail } from '../../lib/mailer.js';
 import type { SendEmailJobPayload } from '../job-queue.dto.js';
 import { sanitizeJobError } from '../postgres-job-queue.js';
@@ -107,6 +108,12 @@ async function sendOwnerEmail(
     fromName: 'Artha',
     subject: context.title,
     text: context.body,
+    html: renderEmailHtml({
+      sender: 'Artha',
+      title: context.title,
+      text: context.body,
+      art: 'message',
+    }),
     messageKey: job.id,
   });
   await recordAfterSend(() => repo.recordOwnerEmailSent(payload, messageId));

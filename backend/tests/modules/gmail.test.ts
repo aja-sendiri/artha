@@ -284,6 +284,7 @@ describe('google client', () => {
       fromName: 'Toko Contoh',
       subject: 'Pesanan',
       text: 'Halo',
+      html: '<p>Halo</p>',
       messageKey: 'job-1',
       gmail: { email: 'toko@example.com', refreshTokenEncrypted: encryptSecret('refresh-1') },
     });
@@ -302,6 +303,7 @@ describe('google client', () => {
         fromName: 'Toko Contoh',
         subject: 'Pesanan',
         text: 'Halo',
+        html: '<p>Halo</p>',
         messageKey: 'job-1',
         gmail: { email: 'toko@example.com', refreshTokenEncrypted: encryptSecret('refresh-1') },
       }),
