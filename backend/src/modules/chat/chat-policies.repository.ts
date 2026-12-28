@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { AppException } from '../../exceptions/app-exception.js';
 import { timestampSchema } from '../../lib/db-helpers.js';
 import { getSupabaseAdmin } from '../../lib/supabase.js';
+import { supabaseApprovalsRepository } from '../approvals/approvals.repository.js';
 import { approvalActionTypeSchema } from '../approvals/approvals.request.js';
 import type {
   ActionPolicyRepository,
@@ -114,6 +115,8 @@ export function createSupabaseActionPolicyRepository(): ActionPolicyRepository {
 
       return Array.isArray(data) && data.length > 0;
     },
+
+    recordAuditLog: (entry) => supabaseApprovalsRepository.recordAuditLog(entry),
   };
 }
 

@@ -127,7 +127,7 @@ function createFakeDraftDeps() {
       return null;
     },
     async deleteById() {
-      return false;
+      return null;
     },
     async recordAuditLog() {
       return;
@@ -193,7 +193,7 @@ describe('create_action_draft tool', () => {
         confidence_score: 92,
         contact_id: OWNER_CONTACT_ID,
         payload: {
-          qty: 20,
+          items: [{ name: 'Kopi Arabika', qty: 20 }],
           status: 'executed',
           user_id: OTHER_ID,
           workspace_id: WORKSPACE_B,
@@ -209,14 +209,16 @@ describe('create_action_draft tool', () => {
     expect(deps.drafts.length).toBe(1);
     expect(deps.drafts[0]?.workspace_id).toBe(WORKSPACE_A);
     expect(deps.drafts[0]?.idempotency_key).toBe(`${RUN_ID}:tc-create-1`);
-    expect(deps.drafts[0]?.payload).toEqual({ qty: 20 });
+    expect(deps.drafts[0]?.payload).toEqual({
+      items: [{ name: 'Kopi Arabika', qty: 20 }],
+    });
 
     const replay = await draftTool.execute(
       {
         action_type: 'purchase_order_draft',
         title: 'PO Arabika 20 kg',
         total_amount: 2000000,
-        payload: {},
+        payload: { items: [{ name: 'Kopi Arabika', qty: 20 }] },
       },
       { toolCallId: 'tc-create-1', messages: [] },
     );
@@ -230,7 +232,7 @@ describe('create_action_draft tool', () => {
         action_type: 'purchase_order_draft',
         title: 'PO Arabika 20 kg',
         total_amount: 2000000,
-        payload: {},
+        payload: { items: [{ name: 'Kopi Arabika', qty: 20 }] },
       },
       { toolCallId: 'tc-create-2', messages: [] },
     );
@@ -268,7 +270,7 @@ describe('create_action_draft tool', () => {
         title: 'PO lintas tenant',
         contact_id: OTHER_CONTACT_ID,
         total_amount: 100000,
-        payload: {},
+        payload: { items: [{ name: 'Kopi Arabika', qty: 20 }] },
       },
       { toolCallId: 'tc-cross', messages: [] },
     );
@@ -281,7 +283,7 @@ describe('create_action_draft tool', () => {
         title: 'PO kontak outlet lain',
         contact_id: WS_B_CONTACT_ID,
         total_amount: 100000,
-        payload: {},
+        payload: { items: [{ name: 'Kopi Arabika', qty: 20 }] },
       },
       { toolCallId: 'tc-cross-ws-contact', messages: [] },
     );
@@ -293,12 +295,40 @@ describe('create_action_draft tool', () => {
         title: 'PO file outlet lain',
         context_file_id: WS_B_FILE_ID,
         total_amount: 100000,
-        payload: {},
+        payload: { items: [{ name: 'Kopi Arabika', qty: 20 }] },
       },
       { toolCallId: 'tc-cross-ws-file', messages: [] },
     );
     expect(crossWorkspaceFile.ok).toBe(false);
     expect(deps.drafts.length).toBe(0);
+  });
+
+  test('rejects contact drafts whose email would be empty', async () => {
+    const deps = createFakeDraftDeps();
+    const draftTool = createActionDraftTool({
+      userId: OWNER_ID,
+      workspaceId: WORKSPACE_A,
+      sessionId: SESSION_ID,
+      messageId: MESSAGE_ID,
+      runId: RUN_ID,
+      approvalsRepo: deps.approvalsRepo,
+      contactsRepo: deps.contactsRepo,
+    });
+    const run = (
+      action_type: 'followup_message' | 'purchase_order_draft',
+      payload: Record<string, unknown>,
+      toolCallId: string,
+    ) =>
+      draftTool.execute({ action_type, title: 'Draf email', payload }, { toolCallId, messages: [] });
+
+    const noMessage = await run('followup_message', { body: 'Halo' }, 'tc-body');
+    expect(noMessage.error).toContain('payload.message');
+    const noName = await run('purchase_order_draft', { items: [{ qty: 10 }] }, 'tc-no-name');
+    expect(noName.error).toContain('name dan qty');
+    expect(deps.drafts.length).toBe(0);
+
+    const valid = await run('followup_message', { message: 'Halo' }, 'tc-message');
+    expect(valid.ok).toBe(true);
   });
 
   test('handles concurrent 409 unique conflict idempotently', async () => {

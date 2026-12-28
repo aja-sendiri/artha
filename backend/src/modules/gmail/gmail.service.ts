@@ -9,6 +9,8 @@ import {
   isGoogleConfigured,
   revokeGoogleToken,
 } from '../../lib/google-oauth.js';
+import type { AuthRepository } from '../auth/auth.dto.js';
+import { supabaseAuthRepository } from '../auth/auth.service.js';
 import type {
   ConnectGmailDto,
   GmailConnectionDto,
@@ -29,6 +31,8 @@ import {
 } from './gmail.repository.js';
 
 export { supabaseGmailMessagesRepository, supabaseGmailRepository };
+
+type AuditRecorder = Pick<AuthRepository, 'recordAuditLog'>;
 
 const STATE_TTL_MS = 10 * 60 * 1000;
 const stateSchema = z.object({ user_id: z.string(), expires_at: z.number() });
@@ -84,6 +88,7 @@ export async function connectGmail(
   input: ConnectGmailDto,
   repo: GmailRepository = supabaseGmailRepository,
   google: GoogleClient = googleClient,
+  audit: AuditRecorder = supabaseAuthRepository,
 ): Promise<GmailConnectionDto> {
   assertConfigured();
   if (!isValidState(input.state, userId)) {
@@ -114,6 +119,13 @@ export async function connectGmail(
     needs_reconnect: !canReadInbox,
   };
   await repo.save(userId, connection);
+  await audit.recordAuditLog({
+    user_id: userId,
+    entity_type: 'gmail',
+    entity_id: userId,
+    event: 'gmail_connected',
+    metadata: { email: connection.email },
+  });
   return connection;
 }
 
@@ -121,11 +133,19 @@ export async function disconnectGmail(
   userId: string,
   repo: GmailRepository = supabaseGmailRepository,
   google: GoogleClient = googleClient,
+  audit: AuditRecorder = supabaseAuthRepository,
 ): Promise<void> {
   const connection = await repo.find(userId);
   if (connection === null) return;
 
   await repo.remove(userId);
+  await audit.recordAuditLog({
+    user_id: userId,
+    entity_type: 'gmail',
+    entity_id: userId,
+    event: 'gmail_disconnected',
+    metadata: { email: connection.email },
+  });
   try {
     await google.revokeToken(decryptSecret(connection.refresh_token_encrypted));
   } catch (error: unknown) {

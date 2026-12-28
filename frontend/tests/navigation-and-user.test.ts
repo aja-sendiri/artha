@@ -13,13 +13,14 @@ import {
 } from '../src/lib/user-display';
 
 describe('navigation config', () => {
-  test('exposes the 5 approved sidebar items in order', () => {
+  test('exposes the 6 approved sidebar items in order', () => {
     const items = getOrderedSidebarItems();
-    expect(SIDEBAR_NAV_ITEMS).toHaveLength(5);
+    expect(SIDEBAR_NAV_ITEMS).toHaveLength(6);
     expect(items.map((item) => item.id)).toEqual([
       'dashboard',
       'chat',
       'approvals',
+      'inventory',
       'files',
       'skills',
     ]);
@@ -27,6 +28,7 @@ describe('navigation config', () => {
       'Dashboard',
       'Chat AI',
       'Persetujuan',
+      'Stok & Kontak',
       'Files',
       'Skills',
     ]);

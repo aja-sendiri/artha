@@ -4,7 +4,7 @@ import { sendEmail, type OutgoingEmail, type SendEmail } from '../../lib/mailer.
 import type { SendEmailJobPayload } from '../job-queue.dto.js';
 import { sanitizeJobError } from '../postgres-job-queue.js';
 import type { JobHandler, JobHandlerContext } from '../worker-runner.js';
-import { buildContactEmail } from './send-email.content.js';
+import { buildContactEmail, parseEmail } from './send-email.content.js';
 import type { SendEmailRepository } from './send-email.dto.js';
 import { createPostgresSendEmailRepository } from './send-email.repository.js';
 
@@ -14,12 +14,6 @@ const payloadSchema = z.object({
   workspace_id: z.uuid(),
   notification_id: z.uuid().optional(),
 });
-
-const emailSchema = z.string().trim().pipe(z.email());
-
-function parseEmail(value: string | null): string | undefined {
-  return emailSchema.safeParse(value).data;
-}
 
 async function recordAfterSend(record: () => Promise<void>): Promise<void> {
   try {

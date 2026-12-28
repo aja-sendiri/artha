@@ -116,7 +116,7 @@ export function NotificationsPage({ notifications }: NotificationsPageProps) {
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Notifikasi"
-        description="Pantau hasil eksekusi draf persetujuan dan pembaruan operasional workspace aktif."
+        description="Kabar terbaru tentang draf yang Anda setujui dan email yang dikirim."
         trailing={
           <Button
             type="button"
@@ -157,7 +157,7 @@ export function NotificationsPage({ notifications }: NotificationsPageProps) {
                 variant="outline"
                 size="sm"
                 onClick={feed.retry}
-                className="min-h-10 shrink-0 cursor-pointer sm:min-h-8"
+                className="min-h-11 shrink-0 cursor-pointer sm:min-h-8"
               >
                 <RefreshCwIcon data-icon="inline-start" />
                 Coba lagi
@@ -218,7 +218,7 @@ export function NotificationsPage({ notifications }: NotificationsPageProps) {
           </Empty>
         ) : (
           <div className="flex flex-col gap-4">
-            <div className="flex flex-col gap-3">
+            <div className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
               {feed.items.map((item) => (
                 <NotificationItemCard
                   key={item.id}

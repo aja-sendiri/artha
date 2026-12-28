@@ -20,7 +20,7 @@ Before writing code against installed libraries or external SDKs:
 
 - Read installed TypeScript declarations/source under `node_modules/` and check current official documentation for the exact version in `package.json`.
 - For AI, streaming, queue, and document-parsing dependencies, consult [docs/research/agent-stack-best-practices.md](research/agent-stack-best-practices.md) first and flag anything untested on the current Bun runtime.
-- Avoid relying on memory for rapidly changing APIs (`ai` v7, `@ai-sdk/groq`, `@ai-sdk/react`, `hono` v5, `react-router` v8, `tailwindcss` v4, `zod` v4, `bullmq` v6).
+- Avoid relying on memory for rapidly changing APIs (`ai` v7, `@ai-sdk/groq`, `hono` v5, `react-router` v8, `tailwindcss` v4, `zod` v4).
 
 ## 3. Verification Matrix & CI Status
 

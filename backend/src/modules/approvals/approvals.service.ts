@@ -1,5 +1,6 @@
 import { AppException } from '../../exceptions/app-exception.js';
 import type { JobQueue } from '../../jobs/job-queue.dto.js';
+import { applyDraftEdit } from './approvals-edit.js';
 import type {
   ActionDraftRowDto,
   ApprovalDecisionDto,
@@ -7,6 +8,7 @@ import type {
   ApprovalsRepository,
   AuditLogInputDto,
   CreateApprovalDto,
+  EditApprovalDto,
   ListApprovalsQueryDto,
 } from './approvals.dto.js';
 import {
@@ -99,6 +101,57 @@ export async function createApproval(
   }
 
   return repo.create(input, userId, workspaceId);
+}
+
+export async function editApproval(
+  id: string,
+  input: EditApprovalDto,
+  userId: string,
+  workspaceId: string,
+  repo: ApprovalsRepository = supabaseApprovalsRepository,
+): Promise<ActionDraftRowDto> {
+  const row = await findApprovalById(id, userId, workspaceId, repo);
+  const conflict = new AppException(
+    409,
+    'Draf sudah berubah atau sudah diputuskan. Tutup draf ini, lalu buka lagi untuk melihat versi terbaru.',
+  );
+  if (row.status !== 'pending_review' || row.updated_at !== input.expected_updated_at) {
+    throw conflict;
+  }
+
+  const { content, changedFields } = applyDraftEdit(row, input);
+  if (changedFields.length === 0) {
+    return row;
+  }
+
+  const updated = await repo.updatePendingContent(
+    id,
+    input.expected_updated_at,
+    content,
+    userId,
+    workspaceId,
+  );
+  if (updated === null) {
+    throw conflict;
+  }
+
+  await repo.recordAuditLog({
+    user_id: userId,
+    workspace_id: workspaceId,
+    entity_type: 'action_draft',
+    entity_id: id,
+    event: 'approval_edited',
+    metadata: {
+      changed_fields: changedFields,
+      previous: {
+        title: row.title,
+        summary: row.summary,
+        total_amount: row.total_amount,
+        payload: row.payload,
+      },
+    },
+  });
+  return updated;
 }
 
 export async function decideApproval(
@@ -198,7 +251,16 @@ export async function deleteApproval(
   repo: ApprovalsRepository = supabaseApprovalsRepository,
 ): Promise<void> {
   const deleted = await repo.deleteById(id, userId, workspaceId);
-  if (!deleted) {
+  if (deleted === null) {
     throw new AppException(404, 'Approval draft not found');
   }
+
+  await repo.recordAuditLog({
+    user_id: userId,
+    workspace_id: workspaceId,
+    entity_type: 'action_draft',
+    entity_id: id,
+    event: 'approval_deleted',
+    metadata: { title: deleted.title },
+  });
 }

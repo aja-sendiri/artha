@@ -9,6 +9,7 @@ export type { ApprovalCardProps } from './components/approval-card';
 export { ApprovalDetailContext } from './components/approval-detail-context';
 export type { ApprovalDetailContextProps } from './components/approval-detail-context';
 export {
+  extractAuditNote,
   formatAuditEventLabel,
   formatFileSizeId,
   getSafeSignedFileUrl,

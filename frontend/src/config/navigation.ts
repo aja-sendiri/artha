@@ -81,18 +81,25 @@ export const SIDEBAR_NAV_ITEMS: readonly SidebarNavItem[] = [
     badgeKey: 'pendingApprovals',
   },
   {
+    id: 'inventory',
+    label: 'Stok & Kontak',
+    path: '/inventory',
+    icon: 'package',
+    order: 4,
+  },
+  {
     id: 'files',
     label: 'Files',
     path: '/files',
     icon: 'folder',
-    order: 4,
+    order: 5,
   },
   {
     id: 'skills',
     label: 'Skills',
     path: '/skills',
     icon: 'wrench',
-    order: 5,
+    order: 6,
   },
 ];
 

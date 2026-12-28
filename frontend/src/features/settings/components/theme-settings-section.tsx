@@ -39,7 +39,7 @@ export function ThemeSettingsSection() {
         <div
           role="radiogroup"
           aria-label="Pilihan tema"
-          className="grid grid-cols-1 gap-3 sm:grid-cols-3"
+          className="grid grid-cols-3 gap-2 sm:gap-3"
         >
           {THEME_OPTIONS.map((option) => {
             const Icon = option.icon;
@@ -60,7 +60,7 @@ export function ThemeSettingsSection() {
                 aria-checked={selected}
                 onClick={() => setThemePreference(option.value)}
                 className={cn(
-                  'h-auto min-h-11 w-full cursor-pointer justify-start gap-3 rounded-lg border p-4 text-left whitespace-normal transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                  'h-auto min-h-11 w-full cursor-pointer flex-col justify-start gap-2 rounded-lg border p-3 text-center sm:flex-row sm:gap-3 sm:p-4 sm:text-left whitespace-normal transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                   selected
                     ? 'border-primary bg-primary/10 ring-1 ring-primary hover:bg-primary/10 dark:border-primary dark:bg-primary/15 dark:hover:bg-primary/15'
                     : 'border-border bg-card hover:bg-muted/60 dark:border-border dark:bg-card dark:hover:bg-muted/60',
@@ -80,7 +80,7 @@ export function ThemeSettingsSection() {
                   <span className="text-sm font-medium text-foreground">
                     {option.label}
                   </span>
-                  <span className="text-xs text-muted-foreground">
+                  <span className="hidden text-xs text-muted-foreground sm:block">
                     {helperText}
                   </span>
                 </span>

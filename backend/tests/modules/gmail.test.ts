@@ -9,6 +9,7 @@ import {
   GmailReconnectError,
 } from '../../src/lib/google-oauth.js';
 import { sendEmail } from '../../src/lib/mailer.js';
+import type { AuthRepository } from '../../src/modules/auth/auth.dto.js';
 import type {
   GmailConnectionDto,
   GmailRepository,
@@ -46,6 +47,7 @@ function setup(
 ) {
   const rows = new Map<string, GmailConnectionDto>();
   const revoked: string[] = [];
+  const events: string[] = [];
   const repo: GmailRepository = {
     find: async (userId) => rows.get(userId) ?? null,
     async save(userId, connection) {
@@ -84,7 +86,12 @@ function setup(
       revoked.push(token);
     },
   };
-  return { rows, revoked, repo, google };
+  const audit: Pick<AuthRepository, 'recordAuditLog'> = {
+    async recordAuditLog(entry) {
+      events.push(entry.event);
+    },
+  };
+  return { rows, revoked, events, repo, google, audit };
 }
 
 function stubFetch(responses: readonly Response[]) {
@@ -118,13 +125,15 @@ describe('gmail connection', () => {
   });
 
   test('stores the refresh token encrypted and never returns it', async () => {
-    const { rows, repo, google } = setup();
+    const { rows, events, repo, google, audit } = setup();
     const connection = await connectGmail(
       USER_ID,
       { code: 'code', state: createGmailState(USER_ID) },
       repo,
       google,
+      audit,
     );
+    expect(events).toEqual(['gmail_connected']);
     const stored = rows.get(USER_ID)?.refresh_token_encrypted ?? '';
     expect(stored).not.toContain('refresh-1');
     expect(decryptSecret(stored)).toBe('refresh-1');
@@ -142,12 +151,13 @@ describe('gmail connection', () => {
   });
 
   test('marks legacy send-only connection as needs_reconnect and can_read_inbox false', async () => {
-    const { repo, google } = setup({ grantedScopes: [GMAIL_SEND_SCOPE] });
+    const { repo, google, audit } = setup({ grantedScopes: [GMAIL_SEND_SCOPE] });
     const connection = await connectGmail(
       USER_ID,
       { code: 'code', state: createGmailState(USER_ID) },
       repo,
       google,
+      audit,
     );
     expect(toGmailStatusResource(connection, true)).toMatchObject({
       email: 'toko@example.com',
@@ -157,7 +167,7 @@ describe('gmail connection', () => {
   });
 
   test('resets sync cursors when reconnecting with a different Google account', async () => {
-    const { rows, repo, google } = setup();
+    const { rows, repo, google, audit } = setup();
     rows.set(USER_ID, {
       email: 'akun-lama@example.com',
       refresh_token_encrypted: encryptSecret('old-token'),
@@ -174,6 +184,7 @@ describe('gmail connection', () => {
       { code: 'code', state: createGmailState(USER_ID) },
       repo,
       google,
+      audit,
     );
     expect(reconnected.email).toBe('toko@example.com');
     expect(reconnected.last_synced_at).toBeNull();
@@ -184,13 +195,13 @@ describe('gmail connection', () => {
   });
 
   test('rejects forged, expired, and other users state', async () => {
-    const { rows, repo, google } = setup();
+    const { rows, repo, google, audit } = setup();
     for (const state of [
       'forged',
       createGmailState(OTHER_USER_ID),
       createGmailState(USER_ID, Date.now() - 1),
     ]) {
-      await expect(connectGmail(USER_ID, { code: 'code', state }, repo, google)).rejects.toThrow(
+      await expect(connectGmail(USER_ID, { code: 'code', state }, repo, google, audit)).rejects.toThrow(
         'tidak valid atau kedaluwarsa',
       );
     }
@@ -198,16 +209,16 @@ describe('gmail connection', () => {
   });
 
   test('saves nothing when the send permission was not granted', async () => {
-    const { rows, repo, google } = setup({ grant: null });
+    const { rows, repo, google, audit } = setup({ grant: null });
     await expect(
-      connectGmail(USER_ID, { code: 'code', state: createGmailState(USER_ID) }, repo, google),
+      connectGmail(USER_ID, { code: 'code', state: createGmailState(USER_ID) }, repo, google, audit),
     ).rejects.toThrow('izin mengirim serta membaca kotak masuk');
     expect(rows.size).toBe(0);
   });
 
   test('disconnects even when Google fails to revoke the token', async () => {
     for (const revokeError of [undefined, new Error('offline')]) {
-      const { rows, revoked, repo, google } = setup(
+      const { rows, revoked, events, repo, google, audit } = setup(
         revokeError === undefined ? {} : { revokeError },
       );
       rows.set(USER_ID, {
@@ -221,8 +232,9 @@ describe('gmail connection', () => {
         last_sync_error: null,
         needs_reconnect: false,
       });
-      await disconnectGmail(USER_ID, repo, google);
+      await disconnectGmail(USER_ID, repo, google, audit);
       expect(rows.size).toBe(0);
+      expect(events).toEqual(['gmail_disconnected']);
       expect(revoked).toEqual(revokeError === undefined ? ['refresh-1'] : []);
     }
   });

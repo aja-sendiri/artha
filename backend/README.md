@@ -7,9 +7,11 @@ Hono API server on Bun using the modular 6-file pattern and Supabase Postgres. C
 ```bash
 cp .env.example .env
 bun install
-bun run migrate:status
+bun run migrate
 bun run dev
 ```
+
+Fill `backend/.env` before `bun run migrate`. Run `bun run worker` in a second terminal; without it, chat replies and approved drafts are not processed.
 
 Default URL: `http://localhost:3000` (configurable via `PORT`).
 
@@ -17,18 +19,22 @@ Default URL: `http://localhost:3000` (configurable via `PORT`).
 
 Copy values into `backend/.env` (never commit `.env`):
 
-| Key | Read By | Notes |
-| :--- | :--- | :--- |
-| `PORT` | `src/config/env.ts` | Optional, default `3000` |
-| `FRONTEND_URL` | `src/config/env.ts` | Allowed CORS origin, default `http://localhost:5173` |
-| `SUPABASE_URL` | `src/config/env.ts` | Supabase project URL |
-| `SUPABASE_SERVICE_ROLE_KEY` | `src/config/env.ts` | Server-only admin key (bypasses RLS) |
-| `DATABASE_URL` | `src/cli/lib/db.ts` | Session pooler URI (port `5432`), migration CLI only |
-| `SUPABASE_ANON_KEY` | Reserved in `.env.example` | Not read by `src/config/env.ts` on `main` yet |
+| Key | Notes |
+| :--- | :--- |
+| `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` | Required. The service role key is server-only and bypasses RLS |
+| `DATABASE_URL` | Required. Session pooler URI (port `5432`) for migrations, the job queue, and the worker |
+| `AI_PROVIDER`, `AI_BASE_URL`, `AI_API_KEY`, `AI_MODEL` | Required for Chat AI (`AI_BASE_URL` only for `openai-compatible`) |
+| `AI_VISION_MODEL` | Optional, enables reading receipt images |
+| `GMAIL_USER`, `GMAIL_APP_PASSWORD` | Optional, shared sender account for email jobs |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `APP_ENCRYPTION_KEY` | Optional, needed to connect an owner's Gmail |
+
+See [../docs/backend.md](../docs/backend.md#environment-variables) for every key, default, and range.
 
 ## Common Scripts
 
 - Dev server with route watcher: `bun run dev`
+- Job worker: `bun run worker`
+- Demo user, workspace, and fictional products and contacts: `bun run seed` (needs `DATABASE_URL`; adds only missing demo rows, but resets the demo user's name and password)
 - Scaffold module(s): `bun run make:modules <name...> [--minimal] [--no-route] [--force]`
 - Sync routes: `bun run routes:sync`
 - Migrations: `bun run make:migration <name> [--create=<table>]`, `bun run migrate`, `bun run migrate:status`, `bun run migrate:rollback [--step=<n>]`, `bun run migrate:fresh [--force]`

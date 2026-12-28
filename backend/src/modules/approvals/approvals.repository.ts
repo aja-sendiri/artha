@@ -3,6 +3,7 @@ import { isUniqueViolation } from '../../lib/db-helpers.js';
 import { getSupabaseAdmin } from '../../lib/supabase.js';
 import type {
   ActionDraftRowDto,
+  ApprovalDraftContentDto,
   ApprovalStatus,
   ApprovalsRepository,
   AuditLogInputDto,
@@ -200,6 +201,32 @@ export const supabaseApprovalsRepository: ApprovalsRepository = {
     return parseActionDraftRow(data);
   },
 
+  async updatePendingContent(
+    id: string,
+    expectedUpdatedAt: string,
+    content: ApprovalDraftContentDto,
+    userId: string,
+    workspaceId: string,
+  ): Promise<ActionDraftRowDto | null> {
+    const supabase = getSupabaseAdmin();
+    const { data, error } = await supabase
+      .from('action_drafts')
+      .update(content)
+      .eq('id', id)
+      .eq('status', 'pending_review')
+      .eq('updated_at', expectedUpdatedAt)
+      .eq('user_id', userId)
+      .eq('workspace_id', workspaceId)
+      .select(ACTION_DRAFT_COLUMNS)
+      .maybeSingle();
+
+    if (error !== null) {
+      throwSanitizedApprovalsDbError('updatePendingContent', error);
+    }
+
+    return data === null ? null : parseActionDraftRow(data);
+  },
+
   async transitionStatus(
     id: string,
     expectedStatus: ApprovalStatus,
@@ -230,7 +257,7 @@ export const supabaseApprovalsRepository: ApprovalsRepository = {
 
   retryFailedWithOutbox: retryFailedApprovalWithOutbox,
 
-  async deleteById(id: string, userId: string, workspaceId: string): Promise<boolean> {
+  async deleteById(id, userId, workspaceId) {
     const supabase = getSupabaseAdmin();
     const { data, error } = await supabase
       .from('action_drafts')
@@ -238,13 +265,14 @@ export const supabaseApprovalsRepository: ApprovalsRepository = {
       .eq('id', id)
       .eq('user_id', userId)
       .eq('workspace_id', workspaceId)
-      .select('id');
+      .select('title')
+      .maybeSingle();
 
     if (error !== null) {
       throwSanitizedApprovalsDbError('deleteById', error);
     }
 
-    return Array.isArray(data) && data.length > 0;
+    return data === null ? null : { title: String(data.title) };
   },
 
   async recordAuditLog(entry: AuditLogInputDto): Promise<void> {

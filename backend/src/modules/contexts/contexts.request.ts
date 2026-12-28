@@ -279,7 +279,7 @@ export async function parseUploadContextRequest(c: Context): Promise<UploadConte
   }
 
   if (rawFile.size === 0) {
-    throw new AppException(400, 'Uploaded file cannot be empty');
+    throw new AppException(400, 'File kosong tidak bisa diunggah.');
   }
 
   if (rawFile.size > MAX_UPLOAD_BYTES) {

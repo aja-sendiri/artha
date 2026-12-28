@@ -260,4 +260,13 @@ export async function deleteWorkspaceActionPolicy(
   if (!deleted) {
     throw new AppException(404, 'Kebijakan izin aksi tidak ditemukan.');
   }
+
+  await policyRepo.recordAuditLog({
+    user_id: userId,
+    workspace_id: workspaceId,
+    entity_type: 'workspace',
+    entity_id: workspaceId,
+    event: 'policy_revoked',
+    metadata: { action_type: actionType },
+  });
 }

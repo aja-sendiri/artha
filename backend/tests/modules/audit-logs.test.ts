@@ -12,6 +12,8 @@ import { listAuditLogs } from '../../src/modules/audit-logs/audit-logs.service.j
 const USER_A = '00000000-0000-4000-8000-00000000000a';
 const USER_B = '00000000-0000-4000-8000-00000000000b';
 
+const DRAFT_ID = '40000000-0000-4000-8000-000000000001';
+
 const WS_1 = '30000000-0000-4000-8000-000000000001';
 const WS_2 = '30000000-0000-4000-8000-000000000002';
 
@@ -42,6 +44,10 @@ const repo: AuditLogsRepository = {
       .filter((row) => query.entity_type === undefined || row.entity_type === query.entity_type)
       .slice(0, query.limit);
   },
+  async findDraftTitles(draftIds, userId, workspaceId) {
+    expect([userId, workspaceId]).toEqual([USER_A, WS_1]);
+    return new Map(draftIds.filter((id) => id === DRAFT_ID).map((id) => [id, 'PO Kopi Fiktif']));
+  },
 };
 
 describe('audit-logs.service', () => {
@@ -49,6 +55,27 @@ describe('audit-logs.service', () => {
     const resource = toAuditLogsListResource(await listAuditLogs({ limit: 50 }, USER_A, WS_1, repo));
     expect(resource.items).toHaveLength(2);
     expect(resource.items[0]).not.toHaveProperty('user_id');
+  });
+
+  test('strips internal metadata but keeps the file name', () => {
+    const row = {
+      ...makeRow('20000000-0000-4000-8000-000000000005', USER_A, 'context_file'),
+      metadata: { file_name: 'nota.pdf', storage_path: `${USER_A}/${WS_1}/nota.pdf` },
+    };
+    expect(toAuditLogsListResource([{ ...row, draft_title: null }]).items[0]?.metadata).toEqual({ file_name: 'nota.pdf' });
+  });
+
+  test('adds the draft title and leaves it empty for deleted drafts', async () => {
+    const deletedId = '40000000-0000-4000-8000-000000000002';
+    const rows = [DRAFT_ID, deletedId].map((entityId, index) => ({
+      ...makeRow(`20000000-0000-4000-8000-00000000001${index}`, USER_A, 'action_draft'),
+      entity_id: entityId,
+    }));
+    const result = await listAuditLogs({ limit: 50 }, USER_A, WS_1, {
+      ...repo,
+      list: async () => rows,
+    });
+    expect(result.map((row) => row.draft_title)).toEqual(['PO Kopi Fiktif', null]);
   });
 
   test('filters by entity_type', async () => {

@@ -69,9 +69,7 @@ export function GmailSettingsSection() {
         <CardHeader>
           <CardTitle>Email Usaha</CardTitle>
           <CardDescription>
-            Hubungkan Gmail agar email pesanan, tagihan, dan tindak lanjut yang Anda setujui dikirim
-            dari alamat Anda sendiri, serta menyinkronkan kotak masuk (hanya-baca) dan mengekstrak
-            lampiran ke <em>workspace</em> pilihan Anda.
+            Kirim email yang Anda setujui dari Gmail sendiri dan baca kotak masuk langsung di Artha.
           </CardDescription>
         </CardHeader>
 

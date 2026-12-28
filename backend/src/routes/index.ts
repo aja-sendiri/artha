@@ -12,6 +12,8 @@ import { gmailRoute } from '../modules/gmail/gmail.route.js';
 import { skillsRoute } from '../modules/skills/skills.route.js';
 import { preferencesRoute } from '../modules/preferences/preferences.route.js';
 import { dashboardRoute } from '../modules/dashboard/dashboard.route.js';
+import { productsRoute } from '../modules/products/products.route.js';
+import { contactsRoute } from '../modules/contacts/contacts.route.js';
 
 export const apiRoutes = new Hono();
 
@@ -28,3 +30,5 @@ apiRoutes.route('/gmail', gmailRoute);
 apiRoutes.route('/skills', skillsRoute);
 apiRoutes.route('/preferences', preferencesRoute);
 apiRoutes.route('/dashboard', dashboardRoute);
+apiRoutes.route('/products', productsRoute);
+apiRoutes.route('/contacts', contactsRoute);

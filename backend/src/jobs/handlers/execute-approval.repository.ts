@@ -29,6 +29,8 @@ const productRowSchema = z.object({
   stock_qty: z.union([z.number(), z.string()]).transform(Number),
 });
 
+const contactRowSchema = z.object({ name: z.string(), email: z.string().nullable() });
+
 const idRowSchema = z.object({
   id: z.string(),
 });
@@ -107,6 +109,18 @@ export function buildExecutorTx(
         throw new Error('Product row failed validation.');
       }
       return parsed.data;
+    },
+
+    async getContactForUser(contactId, userId, workspaceId) {
+      const rows = await txExecutor.query(
+        `select name, email
+         from public.contacts
+         where id = $1
+           and user_id = $2
+           and workspace_id = $3`,
+        [contactId, userId, workspaceId],
+      );
+      return rows[0] === undefined ? null : contactRowSchema.parse(rows[0]);
     },
 
     async adjustProductStock(productId, userId, workspaceId, deltaQty) {

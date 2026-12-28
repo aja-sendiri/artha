@@ -40,12 +40,14 @@ import {
   formatAuditEventLabel,
   formatFileSizeId,
   getSafeSignedFileUrl,
+  getMissingEmailWarning,
 } from '../src/features/approvals/utils/approval-detail-helpers';
 import {
   actionDraftDetailSchema,
   approvalsResponseSchema,
   type ActionDraft,
   type ApprovalsMeta,
+  type ActionDraftDetail,
 } from '../src/features/approvals/types/schema';
 
 const WS_A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
@@ -63,6 +65,7 @@ const SAMPLE_DRAFT: ActionDraft = {
   status: 'pending_review',
   duplicate_warning: null,
   created_at: '2026-12-22T07:00:00.000Z',
+  updated_at: '2026-12-22T07:00:00.000Z',
 };
 
 const SAMPLE_META: ApprovalsMeta = {
@@ -393,6 +396,34 @@ describe('approvals workspace scoping', () => {
     const fetched = await getApprovalById(SAMPLE_DRAFT.id, undefined, WS_B);
     expect(fetched.id).toBe(SAMPLE_DRAFT.id);
     expect(capturedWs).toBe(WS_B);
+  });
+
+  test('warns before approval when the contact cannot receive the email', () => {
+    const contact = { id: 'c1', name: 'Kedai Contoh', phone: null, email: null, type: 'customer' as const };
+    const draft: ActionDraftDetail = {
+      id: 'd1',
+      action_type: 'followup_message',
+      action_label: 'Pesan',
+      title: 'Pengingat',
+      summary: null,
+      confidence_score: 90,
+      total_amount: null,
+      details: [],
+      status: 'pending_review',
+      duplicate_warning: null,
+      created_at: '2026-12-28T00:00:00.000Z',
+      updated_at: '2026-12-28T00:00:00.000Z',
+      contact,
+    };
+    expect(getMissingEmailWarning(draft)).toContain('Kedai Contoh');
+    expect(getMissingEmailWarning({ ...draft, contact: null })).toContain('belum terhubung');
+    expect(getMissingEmailWarning({ ...draft, contact: undefined })).toBeNull();
+    expect(getMissingEmailWarning({ ...draft, payload: { channel: 'whatsapp' } })).toBeNull();
+    expect(getMissingEmailWarning({ ...draft, action_type: 'record_sale' })).toBeNull();
+    expect(getMissingEmailWarning({ ...draft, status: 'executed' })).toBeNull();
+    expect(
+      getMissingEmailWarning({ ...draft, contact: { ...contact, email: 'kedai@example.com' } }),
+    ).toBeNull();
   });
 
   test('detail context helpers sanitize signed URLs, format sizes/events, and validate detail schema', () => {

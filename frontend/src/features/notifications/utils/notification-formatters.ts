@@ -1,17 +1,10 @@
 import { normalizeUuidParam } from '@/lib/url-state';
-import type { NotificationChannel } from '@/features/notifications/types/schema';
 
 const SHORT_DATE_FORMATTER = new Intl.DateTimeFormat('id-ID', {
   day: 'numeric',
   month: 'short',
   year: 'numeric',
 });
-
-const CHANNEL_LABELS: Record<NotificationChannel, string> = {
-  in_app: 'Dalam aplikasi',
-  email: 'Email',
-  both: 'Aplikasi & email',
-};
 
 export function formatUnreadBadge(count: number): string | null {
   if (!Number.isFinite(count) || count <= 0) {
@@ -30,10 +23,6 @@ export function buildNotificationBellAriaLabel(unreadCount: number): string {
     return 'Notifikasi';
   }
   return `Notifikasi, ${safeCount} belum dibaca`;
-}
-
-export function getNotificationChannelLabel(channel: NotificationChannel): string {
-  return CHANNEL_LABELS[channel];
 }
 
 export function resolveNotificationDraftPath(actionDraftId: string | null): string | null {

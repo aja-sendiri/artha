@@ -186,7 +186,7 @@ function createFakeApprovals() {
       return updated;
     },
     async deleteById() {
-      return false;
+      return null;
     },
     async recordAuditLog(entry) {
       audits.push(entry);
@@ -198,6 +198,7 @@ function createFakeApprovals() {
 
 function createFakePolicyRepo(allowed: ApprovalActionType[] = []): ActionPolicyRepository & {
   items: WorkspaceActionPolicyRecord[];
+  audits: AuditLogInputDto[];
 } {
   const now = new Date().toISOString();
   const items: WorkspaceActionPolicyRecord[] = allowed.map((actionType, i) => ({
@@ -209,8 +210,13 @@ function createFakePolicyRepo(allowed: ApprovalActionType[] = []): ActionPolicyR
     created_at: now,
     updated_at: now,
   }));
+  const audits: AuditLogInputDto[] = [];
   return {
     items,
+    audits,
+    async recordAuditLog(entry) {
+      audits.push(entry);
+    },
     async listWorkspacePolicies(userId, workspaceId) {
       return items.filter((p) => p.user_id === userId && p.workspace_id === workspaceId);
     },
@@ -363,7 +369,7 @@ describe('SSE observer mismatch fixes and draft modes', () => {
       jobQueue: planEnv.jobQueue,
     });
     const planRes = await planTool.execute(
-      { action_type: 'purchase_order_draft', title: 'PO Plan', total_amount: 100000, payload: {} },
+      { action_type: 'purchase_order_draft', title: 'PO Plan', total_amount: 100000, payload: { items: [{ name: 'Kopi Arabika', qty: 20 }] } },
       { toolCallId: 'p1', messages: [] },
     );
     expect(planRes.ok).toBe(false);
@@ -382,7 +388,7 @@ describe('SSE observer mismatch fixes and draft modes', () => {
       jobQueue: manualEnv.jobQueue,
     });
     const manualRes = await manualTool.execute(
-      { action_type: 'purchase_order_draft', title: 'PO Manual', summary: 'Ringkas', total_amount: 200000, payload: {} },
+      { action_type: 'purchase_order_draft', title: 'PO Manual', summary: 'Ringkas', total_amount: 200000, payload: { items: [{ name: 'Kopi Arabika', qty: 20 }] } },
       { toolCallId: 'm1', messages: [] },
     );
     expect(manualRes.ok).toBe(true);
@@ -407,7 +413,7 @@ describe('SSE observer mismatch fixes and draft modes', () => {
       jobQueue: autoEnv.jobQueue,
     });
     const allowedAuto = await autoTool.execute(
-      { action_type: 'purchase_order_draft', title: 'PO Auto Allowed', total_amount: 300000, payload: {} },
+      { action_type: 'purchase_order_draft', title: 'PO Auto Allowed', total_amount: 300000, payload: { items: [{ name: 'Kopi Arabika', qty: 20 }] } },
       { toolCallId: 'a1', messages: [] },
     );
     expect(allowedAuto.status).toBe('approved');
@@ -748,6 +754,9 @@ describe('SSE observer mismatch fixes and draft modes', () => {
 
     const missingDel = await chatApp.request('/api/chat/policies/purchase_order_draft', { method: 'DELETE' });
     expect(missingDel.status).toBe(404);
+    expect(policyRepo.audits.map((a) => [a.event, a.metadata.action_type])).toEqual([
+      ['policy_revoked', 'purchase_order_draft'],
+    ]);
 
     const insertedLinks: string[] = [];
     let insertedMode = '';

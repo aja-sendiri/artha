@@ -27,7 +27,7 @@ function createFakeJobStore() {
         const payload = JSON.parse(String(values[2] ?? '{}')) as Record<string, unknown>;
         const idempotencyKey = String(values[3]);
         const maxAttempts = Number(values[4]);
-        const runAfter = String(values[5]);
+        const runAfter = String(values[5] ?? new Date().toISOString());
 
         if (jobs.some((job) => job.idempotency_key === idempotencyKey)) {
           return [];
@@ -248,6 +248,8 @@ describe('postgres job queue adapter', () => {
 
     expect(primary.queries.length).toBe(0);
     expect(txStore.jobs.length).toBe(1);
+    expect(txStore.queries[0]?.text).toContain('coalesce($6::timestamptz, now())');
+    expect(txStore.queries[0]?.values[5]).toBeNull();
     expect(duplicate.id).toBe(first.id);
     expect(first.workspace_id).toBe(payload.workspace_id);
     expect(first.idempotency_key).toBe(`agent_run:${payload.run_id}`);

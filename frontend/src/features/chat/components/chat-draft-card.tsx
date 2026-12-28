@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   AlertTriangleIcon,
   ArrowRightIcon,
@@ -21,6 +21,9 @@ import {
   decideApproval,
   type ApprovalPermissionScope,
 } from '@/features/approvals/api/decideApproval';
+import { getApprovalById } from '@/features/approvals/api/getApprovalById';
+import { APPROVALS_FALLBACK_POLL_MS } from '@/features/approvals/hooks/useApprovalsRealtime';
+import { getMissingEmailWarning } from '@/features/approvals/utils/approval-detail-helpers';
 import { ApiError } from '@/lib/api-client';
 import type { ChatDraftSummary } from '../types/schema';
 import { formatActionTypeLabel } from '../utils/chat-part-mapper';
@@ -78,6 +81,63 @@ export function ChatDraftCard({
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const refreshStatus = useCallback(
+    async (signal?: AbortSignal): Promise<boolean> => {
+      try {
+        const latest = await getApprovalById(draft.draftId, signal, workspaceId, {
+          silent: true,
+        });
+        if (signal?.aborted === true) {
+          return false;
+        }
+        setStatus(latest.status);
+        setNotice(
+          latest.status === 'failed'
+            ? (latest.execution_error ?? null)
+            : getMissingEmailWarning(latest),
+        );
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    [draft.draftId, workspaceId],
+  );
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === 'visible') {
+        void refreshStatus(controller.signal);
+      }
+    };
+    refreshWhenVisible();
+    document.addEventListener('visibilitychange', refreshWhenVisible);
+    return () => {
+      controller.abort();
+      document.removeEventListener('visibilitychange', refreshWhenVisible);
+    };
+  }, [refreshStatus]);
+
+  const isRunning = status === 'approved' || status === 'executing';
+  useEffect(() => {
+    if (!isRunning) {
+      return;
+    }
+    const controller = new AbortController();
+    const interval = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        void refreshStatus(controller.signal);
+      }
+    }, APPROVALS_FALLBACK_POLL_MS);
+    return () => {
+      controller.abort();
+      clearInterval(interval);
+    };
+  }, [isRunning, refreshStatus]);
+
   const title = draft.title ?? formatActionTypeLabel(draft.actionType);
   const description =
     draft.summary ?? 'Draf aksi siap ditinjau sebelum dijalankan oleh sistem.';
@@ -103,12 +163,15 @@ export function ChatDraftCard({
         scope,
       );
       setStatus(updated.status);
+      setNotice(null);
       onDecisionComplete?.();
     } catch (err: unknown) {
       if (err instanceof ApiError && err.status === 401) {
         setErrorMessage('Sesi Anda telah berakhir. Silakan masuk kembali untuk memberi keputusan.');
       } else if (err instanceof ApiError && err.status === 409) {
-        setErrorMessage('Status draf ini sudah berubah. Buka halaman Approval untuk melihat status terbaru.');
+        if (!(await refreshStatus())) {
+          setErrorMessage('Status draf ini sudah berubah. Buka halaman Approval untuk melihat status terbaru.');
+        }
       } else {
         setErrorMessage(
           err instanceof Error ? err.message : 'Gagal mengirim keputusan persetujuan.',
@@ -167,6 +230,13 @@ export function ChatDraftCard({
         <Alert variant="destructive" className="py-2">
           <AlertTriangleIcon className="size-4" aria-hidden="true" />
           <AlertDescription className="text-xs">{draft.duplicateWarning}</AlertDescription>
+        </Alert>
+      ) : null}
+
+      {notice !== null ? (
+        <Alert variant="warning" className="py-2">
+          <AlertTriangleIcon className="size-4" aria-hidden="true" />
+          <AlertDescription className="text-xs">{notice}</AlertDescription>
         </Alert>
       ) : null}
 

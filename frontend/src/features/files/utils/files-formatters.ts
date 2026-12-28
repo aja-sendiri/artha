@@ -1,5 +1,9 @@
 import type { SemanticStatus } from '@/components/custom/status-badge';
-import type { ContextAiStatus, ContextSourceType } from '@/features/chat/types/schema';
+import type {
+  ContextAiStatus,
+  ContextFileResource,
+  ContextSourceType,
+} from '@/features/chat/types/schema';
 
 export interface FileStatusBadgeConfig {
   readonly status: SemanticStatus;
@@ -7,11 +11,13 @@ export interface FileStatusBadgeConfig {
 }
 
 const FILE_STATUS_CONFIG: Record<ContextAiStatus, FileStatusBadgeConfig> = {
-  pending: { status: 'pending', label: 'Menunggu' },
-  processing: { status: 'executing', label: 'Diproses' },
-  completed: { status: 'completed', label: 'Selesai' },
-  failed: { status: 'failed', label: 'Gagal' },
+  pending: { status: 'pending', label: 'Belum dibaca AI' },
+  processing: { status: 'executing', label: 'Sedang dibaca AI' },
+  completed: { status: 'completed', label: 'Terbaca AI' },
+  failed: { status: 'failed', label: 'Gagal dibaca' },
 };
+
+export const FILE_FAILED_HINT = 'Isi file tidak terbaca. Periksa file lalu unggah ulang.';
 
 const SOURCE_TYPE_LABELS: Record<ContextSourceType, string> = {
   xlsx: 'XLSX',
@@ -37,6 +43,10 @@ const FULL_DATE_TIME_FORMATTER = new Intl.DateTimeFormat('id-ID', {
 
 export function getFileStatusBadgeConfig(aiStatus: ContextAiStatus): FileStatusBadgeConfig {
   return FILE_STATUS_CONFIG[aiStatus];
+}
+
+export function isFileDownloadable(file: ContextFileResource): boolean {
+  return file.storage_path !== null && file.storage_path.trim() !== '';
 }
 
 export function getSourceTypeLabel(sourceType: ContextSourceType): string {

@@ -19,8 +19,8 @@ Copy values into `frontend/.env` (never commit `.env`):
 | Key | Read By | Notes |
 | :--- | :--- | :--- |
 | `VITE_API_URL` | `src/config/env.ts` | Backend base URL, falls back to `http://localhost:3000` |
-| `VITE_SUPABASE_URL` | Reserved in `.env.example` | Not read by `src/config/env.ts` on `main` yet |
-| `VITE_SUPABASE_ANON_KEY` | Reserved in `.env.example` | Not read by `src/config/env.ts` on `main` yet |
+| `VITE_SUPABASE_URL` | `src/config/env.ts` | Supabase project URL, required for login and Realtime |
+| `VITE_SUPABASE_ANON_KEY` | `src/config/env.ts` | Public anon key, required for login and Realtime |
 
 ## Common Scripts
 
