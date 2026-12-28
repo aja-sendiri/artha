@@ -18,12 +18,18 @@ Schema: [0001_initial_schema.sql](../backend/src/db/migrations/0001_initial_sche
 
 ### Audit Trail (`audit_logs`)
 
+- Rewinding a chat rejects its drafts created after that message that are still `pending_review`, with a fixed reason and the usual audit row. Approved and executed drafts never change. Rewound `agent_runs` stay in the database without a trigger message, so they still count toward the daily limit but no longer load in the chat.
 - Approval decisions record an append-only row in `public.audit_logs` (`entity_type: 'action_draft'`, `event: 'approval_approved' | 'approval_rejected'`, decision metadata).
 - Users can edit numbers and content while a draft is `pending_review`; each edit records `event: 'approval_edited'` with `changed_fields` and the `previous` content, so the original AI proposal stays traceable.
 - Deleting a draft records `approval_deleted` with its title. Automatic approvals carry `auto_approved: true` and `mode`, and the UI labels them separately from decisions by the user.
 - Other audited events: file changes, email results, `policy_revoked`, and account events (`gmail_connected`, `gmail_disconnected`, `profile.updated`, `auth.logout`). Account events have no workspace of their own, so they are stored in the default workspace.
 - Manual stock edits write a `stock_movements` row in the same SQL statement as the product change. Products and contacts are audited as `product_created`, `product_updated` (with `stock_before` and `stock_after`), `contact_created`, and `contact_updated`.
 - Public API resources omit internal fields (`user_id`, `idempotency_key`) via `approvals.resource.ts`.
+
+### Notifications
+
+- A draft that stays `pending_review` after creation adds 'Draf menunggu persetujuan'. Automatically approved drafts do not. Deciding or deleting the draft removes it.
+- Drafts that queue a contact email notify only once, with the email result. Stock records, non-email messages, and failures notify when the draft runs.
 
 ### Confidence & Numeric Display
 

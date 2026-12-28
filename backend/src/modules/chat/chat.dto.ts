@@ -90,6 +90,12 @@ export interface ChatRepository {
     workspaceId: string,
     title: string,
   ): Promise<ConversationRecord | null>;
+  rewindConversation?(
+    id: string,
+    messageId: string,
+    userId: string,
+    workspaceId: string,
+  ): Promise<number>;
   listMessages(
     conversationId: string,
     userId: string,

@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { env } from '../../config/env.js';
 import { AppException } from '../../exceptions/app-exception.js';
 import type { JobQueue } from '../../jobs/job-queue.dto.js';
-import { getJobSqlClient } from '../../jobs/job-queue.js';
+import { getJobQueue, getJobSqlClient } from '../../jobs/job-queue.js';
 import { createBunSqlExecutor } from '../../jobs/postgres-job-queue.js';
 import { getSupabaseAdmin } from '../../lib/supabase.js';
 import type {
@@ -11,6 +11,7 @@ import type {
   EnqueueMessageResult,
 } from './chat.dto.js';
 import { attachContextFilesToMessages } from './chat-attachments.helper.js';
+import { rewindConversationInTransaction } from './chat-rewind.transactions.js';
 import {
   AGENT_RUN_COLUMNS,
   CONVERSATION_COLUMNS,
@@ -122,6 +123,20 @@ export const defaultChatRepository: ChatRepository = {
     return parsed.data;
   },
 
+  async rewindConversation(id, messageId, userId, workspaceId) {
+    const queue = getJobQueue();
+    return getJobSqlClient().begin(async (tx) =>
+      rewindConversationInTransaction(
+        createBunSqlExecutor(tx),
+        id,
+        messageId,
+        userId,
+        workspaceId,
+        queue,
+      ),
+    );
+  },
+
   async listMessages(conversationId, userId, workspaceId, limit) {
     const supabase = getSupabaseAdmin();
     const { data, error } = await supabase
@@ -152,6 +167,7 @@ export const defaultChatRepository: ChatRepository = {
       .eq('conversation_id', conversationId)
       .eq('user_id', userId)
       .eq('workspace_id', workspaceId)
+      .not('trigger_message_id', 'is', null)
       .order('created_at', { ascending: false })
       .limit(1)
       .maybeSingle();

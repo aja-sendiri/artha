@@ -37,6 +37,10 @@ const renameConversationBodySchema = z.object({
     .max(MAX_GENERATED_TITLE_CHARS, `Judul maksimal ${MAX_GENERATED_TITLE_CHARS} karakter.`),
 });
 
+const rewindConversationBodySchema = z.object({
+  message_id: uuidParamSchema,
+});
+
 const autocompleteBodySchema = z.object({
   text: z
     .string()
@@ -170,6 +174,14 @@ export async function parseRenameConversationRequest(
     throw new AppException(400, 'Judul percakapan tidak valid.');
   }
   return { title: sanitized };
+}
+
+export async function parseRewindConversationRequest(c: Context): Promise<string> {
+  const parsed = rewindConversationBodySchema.safeParse(await readJsonBody(c));
+  if (!parsed.success) {
+    throw new AppException(400, formatValidationMessage(parsed.error));
+  }
+  return parsed.data.message_id;
 }
 
 export async function parseChatAutocompleteRequest(

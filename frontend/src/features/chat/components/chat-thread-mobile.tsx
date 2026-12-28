@@ -36,6 +36,7 @@ export interface ChatThreadMobileProps {
   readonly hasAskUser?: boolean;
   readonly streamError: string | null;
   readonly onDraftDecision: () => void;
+  readonly onRewind?: (message: ChatMessageResource) => void;
 }
 
 function findLastAssistantIndex(messages: readonly ChatMessageResource[]): number {
@@ -62,6 +63,7 @@ export function ChatThreadMobile({
   latestDrafts,
   streamError,
   onDraftDecision,
+  onRewind,
 }: ChatThreadMobileProps) {
   if (loading && messages.length === 0) {
     return <ChatLoadingSpinner label="Memuat percakapan" />;
@@ -120,7 +122,7 @@ export function ChatThreadMobile({
                       wasQueued={wasQueued}
                     />
                   ) : null}
-                  <ChatMessageItem message={message} isMobile />
+                  <ChatMessageItem message={message} isMobile onRewind={onRewind} />
                   {isLatestAssistant && latestDrafts.length > 0 ? (
                     <div className="flex flex-col gap-2">
                       {latestDrafts.map((draft) => (

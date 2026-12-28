@@ -319,9 +319,7 @@ describe('post-approval executor', () => {
       'executed',
     );
     expect(env.transactions.has('d-fu')).toBe(false);
-    expect(env.notifications.length).toBe(3);
-    expect(env.notifications[2]?.channel).toBe('in_app');
-    expect(env.notifications[2]?.body).toContain('mohon konfirmasi pembayaran');
+    expect(env.notifications).toEqual([]);
     expect(env.queuedEmails).toEqual(['d-po', 'd-inv', 'd-fu']);
   });
 
@@ -367,6 +365,10 @@ describe('post-approval executor', () => {
     await executeApprovalDraft('d-wa', OWNER_ID, WORKSPACE_A, env.repo);
     expect(env.drafts.get('d-rec')?.status).toBe('executed');
     expect(env.drafts.get('d-wa')?.status).toBe('executed');
+    expect(env.notifications.map((entry) => entry.title)).toEqual([
+      'Pembelian dicatat',
+      'Pesan siap dikirim manual',
+    ]);
     expect(env.queuedEmails).toEqual([]);
   });
 

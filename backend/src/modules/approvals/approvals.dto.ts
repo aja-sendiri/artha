@@ -190,6 +190,7 @@ export interface ApprovalsRepository {
     userId: string,
     workspaceId: string,
   ): Promise<ActionDraftRowDto>;
+  notifyPendingReview?(draft: ActionDraftRowDto): Promise<void>;
   updatePendingContent(
     id: string,
     expectedUpdatedAt: string,

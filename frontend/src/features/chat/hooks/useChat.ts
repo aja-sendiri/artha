@@ -5,6 +5,7 @@ import {
   type ConversationResource,
 } from '../types/schema';
 import { extractDraftSummaries } from '../utils/chat-part-mapper';
+import { buildComposerTextStorageKey } from '../utils/chat-preferences-storage';
 import {
   readRailOpenPreference,
   writeRailOpenPreference,
@@ -15,6 +16,7 @@ import { useChatConversationDetail } from './useChatConversationDetail';
 import { useChatConversations } from './useChatConversations';
 import { useChatLastConversationSync } from './useChatLastConversationSync';
 import { useChatPolicies } from './useChatPolicies';
+import { useChatRewind } from './useChatRewind';
 import { useChatSend } from './useChatSend';
 import { useChatStream } from './useChatStream';
 import { useChatUrlState } from './useChatUrlState';
@@ -145,11 +147,11 @@ export function useChat({
   );
 
   const composer = useChatComposer({
+    storageKey: buildComposerTextStorageKey(userId, activeWorkspaceId),
     isStreaming: stream.isStreaming,
     onSendMessage: sendMessageToConversation,
     onUploadFile: handleUploadFile,
   });
-  const { resetComposer } = composer;
   const { clearConversationId, conversationId: urlConversationId } = urlState;
   const { abortLoad } = detail;
 
@@ -165,7 +167,6 @@ export function useChat({
     }
     abortLoad();
     resetStream();
-    resetComposer();
     if (urlConversationId !== null) {
       clearConversationId(true);
     }
@@ -173,7 +174,6 @@ export function useChat({
     abortLoad,
     activeWorkspaceId,
     clearConversationId,
-    resetComposer,
     resetStream,
     urlConversationId,
   ]);
@@ -213,7 +213,6 @@ export function useChat({
     persistLastConversation(null);
     abortLoad();
     resetStream();
-    resetComposer();
     setHistorySheetOpen(false);
     detail.setActiveConversation(null);
     detail.setMessages([]);
@@ -225,7 +224,6 @@ export function useChat({
     detail,
     markManualNavigation,
     persistLastConversation,
-    resetComposer,
     resetStream,
   ]);
 
@@ -284,6 +282,14 @@ export function useChat({
     void refreshPolicies();
   }, [onDraftCreated, refreshPolicies]);
 
+  const rewind = useChatRewind({
+    activeWorkspaceId,
+    composer,
+    detail,
+    resetStream,
+    onRewound: notifyDraftDecision,
+  });
+
   return {
     activeWorkspaceId,
     conversationsState,
@@ -322,5 +328,6 @@ export function useChat({
     retryStream: stream.retryStream,
     stopRun: stream.stopRun,
     notifyDraftDecision,
+    rewind,
   };
 }

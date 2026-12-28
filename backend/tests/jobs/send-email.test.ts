@@ -181,7 +181,7 @@ describe('buildContactEmail', () => {
     const email = buildContactEmail(
       makeContact({ payload: { email_subject: 'Pesanan\r\nBcc: x@example.com', email_body: 'Isi pilihan pemilik' } }),
     );
-    expect(email).toEqual({ subject: 'Pesanan Bcc: x@example.com', text: 'Isi pilihan pemilik' });
+    expect(email).toMatchObject({ subject: 'Pesanan Bcc: x@example.com', text: 'Isi pilihan pemilik' });
   });
 
   test('builds invoice and followup content', () => {
@@ -193,6 +193,22 @@ describe('buildContactEmail', () => {
     expect(
       buildContactEmail(makeContact({ action_type: 'followup_message', payload: { message: 'Halo' } }))?.text,
     ).toBe('Halo');
+  });
+
+  test('designs the email from the same text and escapes it', () => {
+    const order = buildContactEmail(makeContact({ workspace_name: 'Toko <b>&' }));
+    expect(order?.html).toContain('Toko &lt;b&gt;&amp;');
+    expect(order?.html).not.toContain('Toko <b>');
+    expect(order?.html).toContain('10 kg x Rp85.000');
+    expect(order?.html).toContain('Rp850.000');
+    const message = buildContactEmail(
+      makeContact({
+        action_type: 'followup_message',
+        payload: { message: 'Halo <img src=x onerror=alert(1)>\n\nTerima kasih' },
+      }),
+    );
+    expect(message?.html).toContain('&lt;img src=x onerror=alert(1)&gt;');
+    expect(message?.html).not.toContain('<img');
   });
 
   test('refuses to build an incomplete order or an empty message', () => {

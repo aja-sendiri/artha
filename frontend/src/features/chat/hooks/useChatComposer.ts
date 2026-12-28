@@ -10,6 +10,7 @@ import {
   CHAT_MAX_MESSAGE_LENGTH,
   validateChatUploadFile,
 } from '../utils/chat-commands';
+import { readComposerText, writeComposerText } from '../utils/chat-preferences-storage';
 import {
   extractMentionedContextFiles,
   extractSkillIdsFromValue,
@@ -17,6 +18,7 @@ import {
 } from '../utils/chat-composer-triggers';
 
 export interface UseChatComposerOptions {
+  readonly storageKey: string | null;
   readonly isStreaming: boolean;
   readonly onSendMessage: (
     content: string,
@@ -42,7 +44,6 @@ export interface UseChatComposerResult {
   readonly submitError: string | null;
   readonly submitText: (rawText: string) => Promise<void>;
   readonly clearError: () => void;
-  readonly resetComposer: () => void;
 }
 
 function createIdempotencyKey(): string {
@@ -77,15 +78,34 @@ function extractAttachedContextFiles(
 }
 
 export function useChatComposer({
+  storageKey,
   isStreaming,
   onSendMessage,
   onUploadFile,
 }: UseChatComposerOptions): UseChatComposerResult {
-  const [value, setValue] = useState<ComposerValue>([]);
+  const [composerText, setComposerText] = useState(() => ({
+    key: storageKey,
+    value: readComposerText(storageKey),
+  }));
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const pendingLockRef = useRef(false);
+
+  if (composerText.key !== storageKey) {
+    setComposerText({ key: storageKey, value: readComposerText(storageKey) });
+    setAttachments([]);
+    setSubmitError(null);
+  }
+
+  const { value } = composerText;
+  const setValue = useCallback(
+    (next: ComposerValue) => {
+      writeComposerText(storageKey, next);
+      setComposerText((prev) => (prev.key === storageKey ? { ...prev, value: next } : prev));
+    },
+    [storageKey],
+  );
 
   const plainText = useMemo(() => getText(value), [value]);
   const charCount = plainText.trim().length;
@@ -190,16 +210,10 @@ export function useChatComposer({
         setIsSubmitting(false);
       }
     },
-    [attachments, isStreaming, isUploadingFiles, onSendMessage, value],
+    [attachments, isStreaming, isUploadingFiles, onSendMessage, setValue, value],
   );
 
   const clearError = useCallback(() => {
-    setSubmitError(null);
-  }, []);
-
-  const resetComposer = useCallback(() => {
-    setValue([]);
-    setAttachments([]);
     setSubmitError(null);
   }, []);
 
@@ -218,6 +232,5 @@ export function useChatComposer({
     submitError,
     submitText,
     clearError,
-    resetComposer,
   };
 }

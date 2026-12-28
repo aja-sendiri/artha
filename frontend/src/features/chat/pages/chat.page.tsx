@@ -1,4 +1,5 @@
 import { useCallback, useMemo } from 'react';
+import { ConfirmActionDialog } from '@/components/custom/confirm-action-dialog';
 import { useAuth } from '@/context/auth-context';
 import { useWorkspace } from '@/features/workspaces';
 import { useIsMobile } from '@/hooks/use-mobile';
@@ -46,9 +47,20 @@ export function ChatPage({ onDraftCreated }: ChatPageProps) {
   );
   useSetHeaderBreadcrumb(breadcrumbDetail);
 
-  if (isMobile) {
-    return <ChatShellMobile chat={chat} />;
-  }
-
-  return <ChatShell chat={chat} />;
+  return (
+    <>
+      {isMobile ? <ChatShellMobile chat={chat} /> : <ChatShell chat={chat} />}
+      <ConfirmActionDialog
+        open={chat.rewind.target !== null}
+        onOpenChange={(open) => {
+          if (!open) chat.rewind.setTarget(null);
+        }}
+        title="Putar balik percakapan?"
+        description="Pesan ini dan semua yang ada setelahnya akan dihapus permanen, lalu teksnya kembali ke kotak chat. Draf yang masih menunggu persetujuan ikut dibatalkan. Draf yang sudah disetujui atau dijalankan tidak berubah."
+        confirmLabel="Putar balik"
+        variant="destructive"
+        onConfirm={() => void chat.rewind.confirm()}
+      />
+    </>
+  );
 }

@@ -245,6 +245,7 @@ export function ChatShell({ chat }: ChatShellProps) {
                 hasAskUser={chat.activeAskUser !== null}
                 streamError={chat.streamError}
                 onDraftDecision={chat.notifyDraftDecision}
+                onRewind={chat.isStreaming ? undefined : chat.rewind.setTarget}
               />
             ) : null}
           </div>

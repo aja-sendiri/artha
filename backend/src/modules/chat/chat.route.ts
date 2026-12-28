@@ -20,6 +20,7 @@ export function createChatRouter(
   router.get('/conversations', auth, workspace, handlers.handleListConversations);
   router.get('/conversations/:id', auth, workspace, handlers.handleGetConversation);
   router.patch('/conversations/:id', auth, workspace, handlers.handleRenameConversation);
+  router.post('/conversations/:id/rewind', auth, workspace, handlers.handleRewindConversation);
   router.post('/autocomplete', auth, workspace, handlers.handleAutocomplete);
   router.post('/messages', auth, workspace, handlers.handleEnqueueMessage);
   router.get('/runs/:runId', auth, workspace, handlers.handleGetRun);

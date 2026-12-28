@@ -16,6 +16,7 @@ export interface OutgoingEmail {
   readonly replyTo?: string | undefined;
   readonly subject: string;
   readonly text: string;
+  readonly html: string;
   readonly messageKey: string;
   readonly gmail?: ConnectedGmail | undefined;
 }
@@ -29,6 +30,7 @@ function toMessage(email: OutgoingEmail, address: string): SendMailOptions {
     ...(email.replyTo === undefined ? {} : { replyTo: email.replyTo }),
     subject: email.subject,
     text: email.text,
+    html: email.html,
     messageId: `<${email.messageKey}@${address.split('@').at(-1)}>`,
     disableFileAccess: true,
     disableUrlAccess: true,

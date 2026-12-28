@@ -246,7 +246,7 @@ export function NotificationsPage({ notifications }: NotificationsPageProps) {
               <EmptyDescription>
                 {filter === 'unread'
                   ? 'Tidak ada notifikasi belum dibaca di workspace ini.'
-                  : 'Notifikasi muncul setelah draf persetujuan selesai dijalankan atau gagal diproses.'}
+                  : 'Notifikasi muncul saat draf menunggu persetujuan, selesai dijalankan, atau gagal diproses.'}
               </EmptyDescription>
             </EmptyHeader>
             {filter === 'unread' ? (
