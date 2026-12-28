@@ -22,7 +22,10 @@ import type { UseNotificationsResult } from '@/features/notifications/hooks/useN
 import { useNotificationsFeed } from '@/features/notifications/hooks/useNotificationsFeed';
 import { useNotificationsUrlState } from '@/features/notifications/hooks/useNotificationsUrlState';
 import type { NotificationFilter, NotificationItem } from '@/features/notifications/types/schema';
-import { resolveNotificationDraftPath } from '@/features/notifications/utils/notification-formatters';
+import {
+  groupNotificationsByDay,
+  resolveNotificationDraftPath,
+} from '@/features/notifications/utils/notification-formatters';
 
 export interface NotificationsPageProps {
   readonly notifications: UseNotificationsResult;
@@ -218,17 +221,22 @@ export function NotificationsPage({ notifications }: NotificationsPageProps) {
           </Empty>
         ) : (
           <div className="flex flex-col gap-4">
-            <div className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
-              {feed.items.map((item) => (
-                <NotificationItemCard
-                  key={item.id}
-                  item={item}
-                  isMarking={markingId === item.id}
-                  onOpen={handleOpenItem}
-                  onMarkRead={handleMarkRead}
-                />
-              ))}
-            </div>
+            {groupNotificationsByDay(feed.items).map((group) => (
+              <section key={group.label} className="flex flex-col gap-2">
+                <h2 className="text-sm font-semibold text-foreground">{group.label}</h2>
+                <div className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
+                  {group.items.map((item) => (
+                    <NotificationItemCard
+                      key={item.id}
+                      item={item}
+                      isMarking={markingId === item.id}
+                      onOpen={handleOpenItem}
+                      onMarkRead={handleMarkRead}
+                    />
+                  ))}
+                </div>
+              </section>
+            ))}
             <NotificationPagination
               total={total}
               page={page}

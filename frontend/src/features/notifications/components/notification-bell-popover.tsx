@@ -9,12 +9,14 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover';
 import { Skeleton } from '@/components/ui/skeleton';
+import { NotificationKindIcon } from '@/features/notifications/components/notification-kind-icon';
 import type { UseNotificationsResult } from '@/features/notifications/hooks/useNotifications';
 import type { NotificationItem } from '@/features/notifications/types/schema';
 import {
   buildNotificationBellAriaLabel,
   formatNotificationRelativeTime,
   formatUnreadBadge,
+  groupNotificationsByDay,
   resolveNotificationDraftPath,
 } from '@/features/notifications/utils/notification-formatters';
 
@@ -154,43 +156,44 @@ export function NotificationBellPopover({ notifications }: NotificationBellPopov
               </p>
             </div>
           ) : (
-            <ul className="divide-y divide-border" aria-label="Daftar notifikasi terbaru">
-              {items.map((item) => (
-                <li key={item.id}>
-                  <button
-                    type="button"
-                    onClick={() => handleItemClick(item)}
-                    className="flex min-h-11 w-full cursor-pointer items-start gap-2.5 px-3 py-2.5 text-left transition-colors hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
-                  >
-                    <span
-                      aria-hidden="true"
-                      className={
-                        item.is_read
-                          ? 'mt-1.5 size-2 shrink-0 rounded-full bg-transparent'
-                          : 'mt-1.5 size-2 shrink-0 rounded-full bg-terracotta'
-                      }
-                    />
-                    <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                      <span
-                        className={
-                          item.is_read
-                            ? 'truncate text-xs font-medium text-foreground/85'
-                            : 'truncate text-xs font-semibold text-foreground'
-                        }
+            groupNotificationsByDay(items).map((group) => (
+              <section key={group.label}>
+                <h3 className="sticky top-0 z-10 border-b border-border bg-muted px-3 py-1.5 text-[11px] font-semibold text-muted-foreground">
+                  {group.label}
+                </h3>
+                <ul className="divide-y divide-border" aria-label={group.label}>
+                  {group.items.map((item) => (
+                    <li key={item.id}>
+                      <button
+                        type="button"
+                        onClick={() => handleItemClick(item)}
+                        className="flex min-h-11 w-full cursor-pointer items-start gap-2.5 px-3 py-2.5 text-left transition-colors hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
                       >
-                        {item.title}
-                      </span>
-                      <span className="line-clamp-2 text-xs text-muted-foreground">
-                        {item.body}
-                      </span>
-                      <span className="mt-0.5 text-[11px] text-muted-foreground tabular-nums">
-                        {formatNotificationRelativeTime(item.created_at)}
-                      </span>
-                    </div>
-                  </button>
-                </li>
-              ))}
-            </ul>
+                        <NotificationKindIcon item={item} />
+                        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                          <span
+                            className={
+                              item.is_read
+                                ? 'truncate text-xs font-medium text-foreground/85'
+                                : 'truncate text-xs font-semibold text-foreground'
+                            }
+                          >
+                            {item.title}
+                            {!item.is_read ? <span className="sr-only"> (belum dibaca)</span> : null}
+                          </span>
+                          <span className="line-clamp-2 text-xs text-muted-foreground">
+                            {item.body}
+                          </span>
+                          <span className="mt-0.5 text-[11px] text-muted-foreground tabular-nums">
+                            {formatNotificationRelativeTime(item.created_at)}
+                          </span>
+                        </div>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ))
           )}
         </div>
 

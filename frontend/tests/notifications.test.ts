@@ -29,6 +29,10 @@ import {
   type NotificationItem,
   type UseNotificationsResult,
 } from '@/features/notifications';
+import {
+  groupNotificationsByDay,
+  resolveNotificationKind,
+} from '@/features/notifications/utils/notification-formatters';
 
 const DRAFT_UUID = '11111111-2222-4333-8444-555555555555';
 const WS_UUID = '30000000-0000-4000-8000-000000000001';
@@ -132,6 +136,38 @@ describe('notification formatters', () => {
     expect(formatNotificationRelativeTime('2026-12-22T10:00:00.000Z', base)).toBe('Kemarin');
     expect(formatNotificationRelativeTime('2026-12-20T10:00:00.000Z', base)).toBe('3 hari lalu');
     expect(formatNotificationRelativeTime('invalid-date', base)).toBe('-');
+  });
+});
+
+describe('notification kinds and day groups', () => {
+  test('maps every title the backend creates to its icon kind', () => {
+    const kinds = {
+      'Draf menunggu persetujuan': 'pending',
+      'Email terkirim': 'sent',
+      'Email gagal terkirim': 'failed',
+      'Email tidak terkirim': 'failed',
+      'Eksekusi draf gagal': 'failed',
+      'Pembelian dicatat': 'recorded',
+      'Pesan siap dikirim manual': 'other',
+    };
+    for (const [title, kind] of Object.entries(kinds)) {
+      expect(resolveNotificationKind(title)).toBe(kind);
+    }
+  });
+
+  test('splits at local midnight and hides empty groups', () => {
+    const midnight = new Date(2026, 11, 28).getTime();
+    const at = (id: string, ms: number) =>
+      ({ id, created_at: new Date(ms).toISOString() }) as NotificationItem;
+    const today = at('today', midnight);
+    const yesterday = at('yesterday', midnight - 1);
+    const now = midnight + 3_600_000;
+    expect(groupNotificationsByDay([today, yesterday], now)).toEqual([
+      { label: 'Hari ini', items: [today] },
+      { label: 'Sebelumnya', items: [yesterday] },
+    ]);
+    expect(groupNotificationsByDay([yesterday], now)).toHaveLength(1);
+    expect(groupNotificationsByDay([], now)).toEqual([]);
   });
 });
 

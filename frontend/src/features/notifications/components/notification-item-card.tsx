@@ -1,5 +1,6 @@
 import { CheckIcon, ChevronRightIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { NotificationKindIcon } from '@/features/notifications/components/notification-kind-icon';
 import type { NotificationItem } from '@/features/notifications/types/schema';
 import {
   formatNotificationRelativeTime,
@@ -31,13 +32,7 @@ export function NotificationItemCard({
         !item.is_read && 'bg-primary/5',
       )}
     >
-      <span
-        aria-hidden="true"
-        className={cn(
-          'mt-1.5 size-2 shrink-0 rounded-full',
-          item.is_read ? 'bg-transparent' : 'bg-terracotta',
-        )}
-      />
+      <NotificationKindIcon item={item} />
 
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <div className="flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-3">
