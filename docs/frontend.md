@@ -118,7 +118,7 @@ Apply these SPA-relevant rules when writing or reviewing React code (ordered by 
 
 1. **Eliminate request waterfalls:** Check cheap synchronous guards before `await`. Run independent fetches concurrently with `Promise.all()`. Defer `await` into the branch that needs it.
 2. **Control bundle size:** Avoid importing large icon/utility barrels blindly and lazy-load heavy routes or rare panels with `React.lazy()` + `Suspense`. Keep dynamic import paths statically analyzable. Defer non-critical analytics or heavy third-party widgets.
-3. **Client data & storage discipline:** Deduplicate global event listeners, use `{ passive: true }` on scroll/touch listeners, cancel in-flight fetches with `AbortSignal`, and version/minimize any `localStorage` payload with runtime validation on read.
+3. **Client data & storage discipline:** Deduplicate global event listeners, use `{ passive: true }` on scroll/touch listeners, cancel in-flight fetches with `AbortSignal`, and version/minimize any `localStorage` payload with runtime validation on read. Unsent composer text is kept in `localStorage` per user and workspace until it is sent or cleared; uploaded attachments are not kept.
 4. **Minimize unnecessary re-renders:**
    - Derive computed values during render rather than synchronizing them in `useEffect`.
    - Put user-driven logic in event handlers, not effects.

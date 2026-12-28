@@ -5,6 +5,7 @@ import {
   type ConversationResource,
 } from '../types/schema';
 import { extractDraftSummaries } from '../utils/chat-part-mapper';
+import { buildComposerTextStorageKey } from '../utils/chat-preferences-storage';
 import {
   readRailOpenPreference,
   writeRailOpenPreference,
@@ -145,11 +146,11 @@ export function useChat({
   );
 
   const composer = useChatComposer({
+    storageKey: buildComposerTextStorageKey(userId, activeWorkspaceId),
     isStreaming: stream.isStreaming,
     onSendMessage: sendMessageToConversation,
     onUploadFile: handleUploadFile,
   });
-  const { resetComposer } = composer;
   const { clearConversationId, conversationId: urlConversationId } = urlState;
   const { abortLoad } = detail;
 
@@ -165,7 +166,6 @@ export function useChat({
     }
     abortLoad();
     resetStream();
-    resetComposer();
     if (urlConversationId !== null) {
       clearConversationId(true);
     }
@@ -173,7 +173,6 @@ export function useChat({
     abortLoad,
     activeWorkspaceId,
     clearConversationId,
-    resetComposer,
     resetStream,
     urlConversationId,
   ]);
@@ -213,7 +212,6 @@ export function useChat({
     persistLastConversation(null);
     abortLoad();
     resetStream();
-    resetComposer();
     setHistorySheetOpen(false);
     detail.setActiveConversation(null);
     detail.setMessages([]);
@@ -225,7 +223,6 @@ export function useChat({
     detail,
     markManualNavigation,
     persistLastConversation,
-    resetComposer,
     resetStream,
   ]);
 
