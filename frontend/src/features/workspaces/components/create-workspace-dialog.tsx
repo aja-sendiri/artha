@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
+import { FieldLabel } from '@/components/custom/field-label';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
@@ -99,9 +100,9 @@ export function CreateWorkspaceDialog({
 
         <form onSubmit={(event) => void handleSubmit(event)} className="flex flex-col gap-4">
           <div className="flex flex-col gap-1.5">
-            <label htmlFor="create-workspace-name" className="text-sm font-medium text-foreground">
+            <FieldLabel htmlFor="create-workspace-name" required>
               Nama workspace
-            </label>
+            </FieldLabel>
             <Input
               id="create-workspace-name"
               name="workspace_name"

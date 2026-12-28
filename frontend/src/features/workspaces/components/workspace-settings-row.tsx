@@ -1,5 +1,6 @@
 import type { FormEvent } from 'react';
 import { CheckIcon, PencilIcon, StarIcon, Trash2Icon } from 'lucide-react';
+import { FieldLabel } from '@/components/custom/field-label';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -63,12 +64,13 @@ export function WorkspaceSettingsRow({
           className="flex flex-col gap-3"
         >
           <div className="flex flex-col gap-1.5">
-            <label
+            <FieldLabel
               htmlFor={`rename-workspace-${workspace.id}`}
+              required
               className="text-xs font-medium text-muted-foreground"
             >
               Ubah nama dan ikon <em>workspace</em>
-            </label>
+            </FieldLabel>
             <Input
               id={`rename-workspace-${workspace.id}`}
               value={editingName}
