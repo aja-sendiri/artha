@@ -22,7 +22,13 @@ const DB_STATUSES: Record<BackgroundJobStatus, JobStatus[]> = {
 const backgroundJobRowsSchema = z.array(
   z.object({
     id: z.string(),
-    job_type: z.enum(['agent_run', 'execute_approved_action', 'send_email', 'sync_gmail']),
+    job_type: z.enum([
+      'agent_run',
+      'execute_approved_action',
+      'send_email',
+      'sync_gmail',
+      'scheduled_task_run',
+    ]),
     ref_id: z.string().nullable(),
     status: z.enum(['queued', 'running', 'retrying', 'completed', 'dead']),
     progress: z.number().int().min(0).max(100),

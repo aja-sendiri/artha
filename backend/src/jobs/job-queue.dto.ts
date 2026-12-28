@@ -1,4 +1,9 @@
-export type JobType = 'agent_run' | 'execute_approved_action' | 'send_email' | 'sync_gmail';
+export type JobType =
+  | 'agent_run'
+  | 'execute_approved_action'
+  | 'send_email'
+  | 'sync_gmail'
+  | 'scheduled_task_run';
 
 export type JobStatus = 'queued' | 'running' | 'retrying' | 'completed' | 'dead';
 
@@ -26,6 +31,16 @@ export interface SendEmailJobPayload {
 export interface SyncGmailJobPayload {
   readonly user_id: string;
   readonly workspace_id: string | null;
+}
+
+export type ScheduledTaskTriggerType = 'scheduled' | 'retry' | 'run_now';
+
+export interface ScheduledTaskRunJobPayload {
+  readonly scheduled_task_run_id: string;
+  readonly task_id: string;
+  readonly user_id: string;
+  readonly workspace_id: string;
+  readonly trigger_type: ScheduledTaskTriggerType;
 }
 
 export interface EnqueueSyncGmailResult {
@@ -79,6 +94,10 @@ export interface JobQueue {
   ): Promise<JobRecord>;
   enqueueSendEmail(payload: SendEmailJobPayload): Promise<JobRecord>;
   enqueueSyncGmail?(payload: SyncGmailJobPayload): Promise<EnqueueSyncGmailResult>;
+  enqueueScheduledTaskRun?(
+    payload: ScheduledTaskRunJobPayload,
+    options?: EnqueueJobOptions,
+  ): Promise<JobRecord>;
   updateProgress(jobId: string, workerId: string, progress: number): Promise<void>;
   claimNextJob(workerId: string, leaseSeconds: number): Promise<JobRecord | null>;
   completeJob(jobId: string, workerId: string): Promise<boolean>;

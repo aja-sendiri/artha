@@ -11,6 +11,7 @@ import type {
   JobQueue,
   JobRecord,
   JobType,
+  ScheduledTaskRunJobPayload,
   SendEmailJobPayload,
   SqlQueryExecutor,
   SyncGmailJobPayload,
@@ -32,7 +33,13 @@ const RETURNING_JOB_COLUMNS =
 
 const jobRowSchema = z.object({
   id: z.string(),
-  job_type: z.enum(['agent_run', 'execute_approved_action', 'send_email', 'sync_gmail']),
+  job_type: z.enum([
+    'agent_run',
+    'execute_approved_action',
+    'send_email',
+    'sync_gmail',
+    'scheduled_task_run',
+  ]),
   workspace_id: z.string().nullable().default(null),
   payload: z.record(z.string(), z.unknown()).default({}),
   idempotency_key: z.string(),
@@ -232,6 +239,28 @@ export function createPostgresJobQueue(executor: SqlQueryExecutor): JobQueue {
         DEFAULT_MAX_ATTEMPTS,
         parseJobRow,
         payload,
+      );
+    },
+
+    async enqueueScheduledTaskRun(
+      payload: ScheduledTaskRunJobPayload,
+      options?: EnqueueJobOptions,
+    ): Promise<JobRecord> {
+      const idempotencyKey =
+        options?.idempotencyKey ?? `scheduled_task_run:${payload.scheduled_task_run_id}`;
+      return enqueueJob(
+        'scheduled_task_run',
+        payload.workspace_id,
+        { userId: payload.user_id, refId: payload.scheduled_task_run_id },
+        {
+          scheduled_task_run_id: payload.scheduled_task_run_id,
+          task_id: payload.task_id,
+          user_id: payload.user_id,
+          workspace_id: payload.workspace_id,
+          trigger_type: payload.trigger_type,
+        },
+        idempotencyKey,
+        options,
       );
     },
 

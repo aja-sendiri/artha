@@ -5,6 +5,11 @@ import { createExecuteApprovalJobHandler } from './handlers/execute-approval.js'
 import { createSendEmailJobHandler } from './handlers/send-email.js';
 import { createSyncGmailJobHandler } from './handlers/sync-gmail.js';
 import { createSupabaseSyncGmailRepository } from './handlers/sync-gmail.repository.js';
+import {
+  createScheduledTaskRunJobHandler,
+  startScheduledTasksScheduler,
+} from './handlers/scheduled-task-run.js';
+import { createSupabaseScheduledTaskRunRepository } from './handlers/scheduled-task-run.repository.js';
 import type { JobQueue } from './job-queue.dto.js';
 import { closeJobQueue, getJobQueue } from './job-queue.js';
 import { sanitizeJobError } from './postgres-job-queue.js';
@@ -21,6 +26,7 @@ export function createDefaultHandlers(): JobHandlerRegistry {
     execute_approved_action: createExecuteApprovalJobHandler(),
     send_email: createSendEmailJobHandler(),
     sync_gmail: createSyncGmailJobHandler(),
+    scheduled_task_run: createScheduledTaskRunJobHandler(),
   };
 }
 
@@ -102,6 +108,11 @@ export function startWorkerProcess(
     listEligibleUsers: (staleBeforeIso) => syncGmailRepo.listEligibleUsers(staleBeforeIso),
   });
 
+  const scheduledTaskRunRepo = createSupabaseScheduledTaskRunRepository();
+  const scheduledTasksScheduler = startScheduledTasksScheduler({
+    claimDueTasks: () => scheduledTaskRunRepo.claimDueTasksAndEnqueue(),
+  });
+
   let shuttingDown = false;
   const handleShutdown = async (): Promise<void> => {
     if (shuttingDown) {
@@ -109,6 +120,7 @@ export function startWorkerProcess(
     }
     shuttingDown = true;
     gmailScheduler.stop();
+    scheduledTasksScheduler.stop();
     try {
       await runner.stop();
     } finally {
