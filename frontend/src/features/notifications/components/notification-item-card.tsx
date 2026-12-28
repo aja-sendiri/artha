@@ -4,7 +4,7 @@ import { NotificationKindIcon } from '@/features/notifications/components/notifi
 import type { NotificationItem } from '@/features/notifications/types/schema';
 import {
   formatNotificationRelativeTime,
-  resolveNotificationDraftPath,
+  resolveNotificationPath,
 } from '@/features/notifications/utils/notification-formatters';
 import { cn } from '@/lib/utils';
 
@@ -21,8 +21,8 @@ export function NotificationItemCard({
   onOpen,
   onMarkRead,
 }: NotificationItemCardProps) {
-  const hasDraft = resolveNotificationDraftPath(item.action_draft_id) !== null;
-  const isInteractive = hasDraft || !item.is_read;
+  const hasTarget = resolveNotificationPath(item) !== null;
+  const isInteractive = hasTarget || !item.is_read;
 
   return (
     <article
@@ -79,7 +79,7 @@ export function NotificationItemCard({
           <CheckIcon />
         </Button>
       ) : null}
-      {hasDraft ? (
+      {hasTarget ? (
         <ChevronRightIcon
           aria-hidden="true"
           className="size-4 shrink-0 self-center text-muted-foreground"

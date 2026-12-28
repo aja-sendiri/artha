@@ -7,9 +7,10 @@ const SHORT_DATE_FORMATTER = new Intl.DateTimeFormat('id-ID', {
   year: 'numeric',
 });
 
-export type NotificationKind = 'pending' | 'sent' | 'recorded' | 'failed' | 'other';
+export type NotificationKind = 'question' | 'pending' | 'sent' | 'recorded' | 'failed' | 'other';
 
 export function resolveNotificationKind(title: string): NotificationKind {
+  if (title === 'AI menunggu jawaban Anda') return 'question';
   if (title === 'Draf menunggu persetujuan') return 'pending';
   if (title === 'Email terkirim') return 'sent';
   if (/gagal|tidak terkirim/i.test(title)) return 'failed';
@@ -59,6 +60,12 @@ export function resolveNotificationDraftPath(actionDraftId: string | null): stri
     return null;
   }
   return `/approvals?draft=${encodeURIComponent(normalized)}`;
+}
+
+export function resolveNotificationPath(item: NotificationItem): string | null {
+  return resolveNotificationKind(item.title) === 'question'
+    ? '/chat'
+    : resolveNotificationDraftPath(item.action_draft_id);
 }
 
 export function formatNotificationRelativeTime(

@@ -4,6 +4,7 @@ import {
   CircleCheckIcon,
   HourglassIcon,
   MailCheckIcon,
+  MessageCircleQuestionMarkIcon,
   type LucideIcon,
 } from 'lucide-react';
 import type { NotificationItem } from '@/features/notifications/types/schema';
@@ -17,6 +18,10 @@ const KIND_CONFIG: Record<
   NotificationKind,
   { readonly icon: LucideIcon; readonly className: string }
 > = {
+  question: {
+    icon: MessageCircleQuestionMarkIcon,
+    className: 'bg-terracotta-soft text-terracotta-soft-foreground',
+  },
   pending: { icon: HourglassIcon, className: 'bg-terracotta-soft text-terracotta-soft-foreground' },
   sent: { icon: MailCheckIcon, className: 'bg-primary/10 text-primary' },
   recorded: { icon: CircleCheckIcon, className: 'bg-primary/10 text-primary' },

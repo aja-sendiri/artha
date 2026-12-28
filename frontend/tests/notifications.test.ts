@@ -24,6 +24,7 @@ import {
   notificationsFilterParser,
   notificationsLimitParser,
   resolveNotificationDraftPath,
+  resolveNotificationPath,
   shouldPollNotifications,
   shouldSkipStaleOffsetFetch,
   type NotificationItem,
@@ -125,6 +126,9 @@ describe('notification formatters', () => {
   test('validates action_draft_id before building approval deep link', () => {
     expect(resolveNotificationDraftPath(DRAFT_UUID)).toBe(`/approvals?draft=${DRAFT_UUID}`);
     expect(resolveNotificationDraftPath(null)).toBeNull();
+    const question = { title: 'AI menunggu jawaban Anda', action_draft_id: null } as NotificationItem;
+    expect(resolveNotificationPath(question)).toBe('/chat');
+    expect(resolveNotificationPath({ ...question, title: 'Email terkirim' })).toBeNull();
     expect(resolveNotificationDraftPath('not-a-uuid')).toBeNull();
     expect(resolveNotificationDraftPath('javascript:alert(1)')).toBeNull();
   });
@@ -160,6 +164,7 @@ describe('notification alert', () => {
 describe('notification kinds and day groups', () => {
   test('maps every title the backend creates to its icon kind', () => {
     const kinds = {
+      'AI menunggu jawaban Anda': 'question',
       'Draf menunggu persetujuan': 'pending',
       'Email terkirim': 'sent',
       'Email gagal terkirim': 'failed',

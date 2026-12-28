@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { BellIcon, CheckCheckIcon, RefreshCwIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -17,7 +17,7 @@ import {
   formatNotificationRelativeTime,
   formatUnreadBadge,
   groupNotificationsByDay,
-  resolveNotificationDraftPath,
+  resolveNotificationPath,
 } from '@/features/notifications/utils/notification-formatters';
 
 export interface NotificationBellPopoverProps {
@@ -29,6 +29,7 @@ const SKELETON_ROWS = [0, 1, 2] as const;
 export function NotificationBellPopover({ notifications }: NotificationBellPopoverProps) {
   const [open, setOpen] = useState(false);
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const {
     items,
     unreadCount,
@@ -52,9 +53,9 @@ export function NotificationBellPopover({ notifications }: NotificationBellPopov
         }
       });
     }
-    const draftPath = resolveNotificationDraftPath(item.action_draft_id);
-    if (draftPath !== null) {
-      void navigate(draftPath);
+    const path = resolveNotificationPath(item);
+    if (path !== null && path !== pathname) {
+      void navigate(path);
     }
   }
 
@@ -152,7 +153,7 @@ export function NotificationBellPopover({ notifications }: NotificationBellPopov
               <BellIcon className="mb-1 size-5 text-muted-foreground/70" aria-hidden="true" />
               <p className="text-xs font-medium text-foreground">Belum ada notifikasi</p>
               <p className="text-[11px] text-muted-foreground">
-                Notifikasi muncul saat draf menunggu persetujuan atau selesai dijalankan.
+                Notifikasi muncul saat AI bertanya, atau saat draf menunggu persetujuan dan selesai dijalankan.
               </p>
             </div>
           ) : (

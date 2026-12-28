@@ -24,7 +24,7 @@ import { useNotificationsUrlState } from '@/features/notifications/hooks/useNoti
 import type { NotificationFilter, NotificationItem } from '@/features/notifications/types/schema';
 import {
   groupNotificationsByDay,
-  resolveNotificationDraftPath,
+  resolveNotificationPath,
 } from '@/features/notifications/utils/notification-formatters';
 
 export interface NotificationsPageProps {
@@ -101,9 +101,9 @@ export function NotificationsPage({ notifications }: NotificationsPageProps) {
     if (!item.is_read) {
       handleMarkRead(item.id);
     }
-    const draftPath = resolveNotificationDraftPath(item.action_draft_id);
-    if (draftPath !== null) {
-      void navigate(draftPath);
+    const path = resolveNotificationPath(item);
+    if (path !== null) {
+      void navigate(path);
     }
   }
 
