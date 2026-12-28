@@ -6,8 +6,6 @@ import { supabaseContactsRepository } from '../../modules/contacts/contacts.serv
 import { defaultProductsRepository } from '../../modules/products/products.repository.js';
 import { seedDemoInventory } from '../lib/demo-inventory.js';
 
-const DEFAULT_TEST_EMAIL = 'demo@artha.local';
-const DEFAULT_TEST_PASSWORD = 'ArthaDemo123!';
 const DEFAULT_FULL_NAME = 'Artha Test Owner';
 const DEFAULT_BUSINESS_NAME = 'Artha Test Store';
 const DEFAULT_WORKSPACE_SLUG = 'workspace-utama';
@@ -22,9 +20,12 @@ export interface SeedCredentials {
   readonly password: string;
 }
 
-function resolveSeedCredentials(): SeedCredentials {
-  const email = (process.env.SEED_TEST_EMAIL?.trim() || DEFAULT_TEST_EMAIL).toLowerCase();
-  const password = process.env.SEED_TEST_PASSWORD?.trim() || DEFAULT_TEST_PASSWORD;
+export function resolveSeedCredentials(source: NodeJS.ProcessEnv = process.env): SeedCredentials {
+  const email = source.SEED_TEST_EMAIL?.trim().toLowerCase() ?? '';
+  const password = source.SEED_TEST_PASSWORD?.trim() ?? '';
+  if (email === '' || password === '') {
+    throw new Error('Set SEED_TEST_EMAIL and SEED_TEST_PASSWORD in backend/.env before seeding.');
+  }
   if (password.length < 6) {
     throw new Error('SEED_TEST_PASSWORD must be at least 6 characters.');
   }
@@ -154,7 +155,6 @@ export async function runSeed(): Promise<void> {
   console.log(`Test user ${action}:`);
   console.log(`  ID:        ${userId}`);
   console.log(`  Email:     ${email}`);
-  console.log(`  Password:  ${password}`);
   console.log(`  Workspace: ${parsedWorkspace.data.name} (${parsedWorkspace.data.id})`);
   console.log(`  Added:     ${added.products} products, ${added.contacts} contacts`);
 }
