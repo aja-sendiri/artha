@@ -25,8 +25,8 @@ export const MAX_SKILL_NAME_CHARS = 60;
 export const MIN_SKILL_NAME_CHARS = 2;
 export const MAX_SKILL_DESCRIPTION_CHARS = 160;
 export const MAX_SKILL_INSTRUCTIONS_CHARS = 1500;
-export const MAX_SKILL_IDS_PER_MESSAGE = 3;
-export const MAX_TOTAL_SKILLS_CHARS = 4000;
+export const MAX_SKILL_IDS_PER_MESSAGE = 5;
+export const MAX_TOTAL_SKILLS_CHARS = 6000;
 
 export const SKILL_COLUMNS =
   'id, workspace_id, user_id, slug, name, description, icon, instructions, is_builtin, is_enabled, overrides_builtin_slug, created_at, updated_at';
