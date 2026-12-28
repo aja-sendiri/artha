@@ -90,5 +90,6 @@ export {
   formatNotificationRelativeTime,
   formatUnreadBadge,
   resolveNotificationDraftPath,
+  resolveNotificationHighlightPath,
   resolveNotificationPath,
 } from '@/features/notifications/utils/notification-formatters';

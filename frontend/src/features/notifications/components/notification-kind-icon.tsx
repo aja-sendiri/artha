@@ -45,7 +45,7 @@ export function NotificationKindIcon({ item }: NotificationKindIconProps) {
     >
       <Icon className="size-4" />
       {!item.is_read ? (
-        <span className="absolute -top-0.5 -right-0.5 size-2.5 rounded-full bg-terracotta ring-2 ring-card" />
+        <span className="absolute -top-0.5 -right-0.5 size-2.5 rounded-full bg-primary ring-2 ring-card" />
       ) : null}
     </span>
   );

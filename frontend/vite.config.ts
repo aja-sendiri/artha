@@ -1,6 +1,8 @@
 import { fileURLToPath, URL } from 'node:url';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
+import browserslist from 'browserslist';
+import { browserslistToTargets } from 'lightningcss';
 import { defineConfig, type Plugin } from 'vite-plus';
 import {
   syncFrontendFeatures,
@@ -28,6 +30,17 @@ function syncFeaturesPlugin(): Plugin {
 
 export default defineConfig({
   plugins: [react(), tailwindcss(), syncFeaturesPlugin()],
+  css: {
+    transformer: 'lightningcss',
+    lightningcss: {
+      targets: browserslistToTargets(
+        browserslist('ios_saf >= 15.4, safari >= 15.4, chrome >= 99, firefox >= 97, edge >= 99'),
+      ),
+    },
+  },
+  build: {
+    cssMinify: 'lightningcss',
+  },
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),

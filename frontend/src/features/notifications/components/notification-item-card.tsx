@@ -11,6 +11,7 @@ import { cn } from '@/lib/utils';
 export interface NotificationItemCardProps {
   readonly item: NotificationItem;
   readonly isMarking?: boolean;
+  readonly isHighlighted?: boolean;
   readonly onOpen: (item: NotificationItem) => void;
   readonly onMarkRead: (id: string) => void;
 }
@@ -18,6 +19,7 @@ export interface NotificationItemCardProps {
 export function NotificationItemCard({
   item,
   isMarking = false,
+  isHighlighted = false,
   onOpen,
   onMarkRead,
 }: NotificationItemCardProps) {
@@ -26,10 +28,21 @@ export function NotificationItemCard({
 
   return (
     <article
+      id={`notification-${item.id}`}
+      data-highlighted={isHighlighted ? 'true' : undefined}
       className={cn(
-        'relative flex min-h-16 items-start gap-3 px-4 py-3.5 transition-colors duration-150 motion-reduce:transition-none',
-        isInteractive && 'hover:bg-muted/35 active:bg-muted/60',
-        !item.is_read && 'bg-primary/5',
+        'relative flex min-h-16 scroll-mt-24 items-start gap-3 border-l-[3px] px-4 py-3.5 transition-colors duration-150 first:rounded-tl-[calc(var(--radius-xl)-1px)] last:rounded-bl-[calc(var(--radius-xl)-1px)] motion-reduce:transition-none',
+        isHighlighted
+          ? 'border-l-primary bg-accent dark:bg-accent/55'
+          : item.is_read
+            ? 'border-l-transparent bg-card'
+            : 'border-l-primary bg-accent/55 dark:bg-accent/35',
+        isInteractive &&
+          (isHighlighted
+            ? 'hover:bg-accent active:bg-primary/15 dark:hover:bg-accent/70'
+            : item.is_read
+              ? 'hover:bg-muted/40 active:bg-muted/65'
+              : 'hover:bg-accent/90 active:bg-accent dark:hover:bg-accent/55'),
       )}
     >
       <NotificationKindIcon item={item} />
@@ -57,7 +70,12 @@ export function NotificationItemCard({
           </h3>
           <time
             dateTime={item.created_at}
-            className="shrink-0 text-xs text-muted-foreground tabular-nums"
+            className={cn(
+              'shrink-0 text-xs tabular-nums',
+              item.is_read
+                ? 'text-muted-foreground'
+                : 'font-medium text-accent-foreground',
+            )}
           >
             {formatNotificationRelativeTime(item.created_at)}
           </time>
@@ -74,7 +92,7 @@ export function NotificationItemCard({
           title="Tandai dibaca"
           aria-label={`Tandai dibaca: ${item.title}`}
           onClick={() => onMarkRead(item.id)}
-          className="relative z-10 hidden size-9 shrink-0 cursor-pointer disabled:cursor-not-allowed sm:inline-flex"
+          className="relative z-10 hidden size-9 shrink-0 cursor-pointer text-accent-foreground hover:bg-primary/15 hover:text-accent-foreground disabled:cursor-not-allowed sm:inline-flex"
         >
           <CheckIcon />
         </Button>

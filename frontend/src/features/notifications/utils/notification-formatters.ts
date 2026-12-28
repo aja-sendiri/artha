@@ -68,6 +68,14 @@ export function resolveNotificationPath(item: NotificationItem): string | null {
     : resolveNotificationDraftPath(item.action_draft_id);
 }
 
+export function resolveNotificationHighlightPath(notificationId: string): string {
+  const normalized = normalizeUuidParam(notificationId);
+  if (normalized === null) {
+    return '/notifications';
+  }
+  return `/notifications?highlight=${encodeURIComponent(normalized)}`;
+}
+
 export function formatNotificationRelativeTime(
   isoString: string,
   nowMs: number = Date.now(),

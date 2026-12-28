@@ -24,6 +24,7 @@ import {
   notificationsFilterParser,
   notificationsLimitParser,
   resolveNotificationDraftPath,
+  resolveNotificationHighlightPath,
   resolveNotificationPath,
   shouldPollNotifications,
   shouldSkipStaleOffsetFetch,
@@ -131,6 +132,14 @@ describe('notification formatters', () => {
     expect(resolveNotificationPath({ ...question, title: 'Email terkirim' })).toBeNull();
     expect(resolveNotificationDraftPath('not-a-uuid')).toBeNull();
     expect(resolveNotificationDraftPath('javascript:alert(1)')).toBeNull();
+  });
+
+  test('validates notification id before building highlight deep link', () => {
+    expect(resolveNotificationHighlightPath(SAMPLE_ITEM.id)).toBe(
+      `/notifications?highlight=${SAMPLE_ITEM.id}`,
+    );
+    expect(resolveNotificationHighlightPath('not-a-uuid')).toBe('/notifications');
+    expect(resolveNotificationHighlightPath('javascript:alert(1)')).toBe('/notifications');
   });
 
   test('formats relative timestamps in Bahasa Indonesia', () => {

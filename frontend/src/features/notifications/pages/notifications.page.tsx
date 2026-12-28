@@ -1,5 +1,5 @@
-import { useLayoutEffect, useRef } from 'react';
-import { useNavigate } from 'react-router';
+import { useEffect, useLayoutEffect, useRef } from 'react';
+import { useNavigate, useSearchParams } from 'react-router';
 import { BellIcon, CheckCheckIcon, RefreshCwIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { DataTabs, type DataTabItem } from '@/components/custom/data-tabs';
@@ -26,6 +26,7 @@ import {
   groupNotificationsByDay,
   resolveNotificationPath,
 } from '@/features/notifications/utils/notification-formatters';
+import { normalizeUuidParam } from '@/lib/url-state';
 
 export interface NotificationsPageProps {
   readonly notifications: UseNotificationsResult;
@@ -35,6 +36,9 @@ const SKELETON_ITEMS = [0, 1, 2, 3] as const;
 
 export function NotificationsPage({ notifications }: NotificationsPageProps) {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const highlightedId = normalizeUuidParam(searchParams.get('highlight'));
+  const scrolledHighlightRef = useRef<string | null>(null);
   const {
     activeWorkspaceId,
     unreadCount: headerUnreadCount,
@@ -76,11 +80,31 @@ export function NotificationsPage({ notifications }: NotificationsPageProps) {
     feed.status === 'ready' && isNotificationsPageOutOfRange(total, page, limit);
   const disableMarkAll = effectiveUnreadCount === 0 || isMarkingAll;
 
+  useEffect(() => {
+    if (highlightedId === null || feed.status !== 'ready') {
+      return;
+    }
+    if (scrolledHighlightRef.current === highlightedId) {
+      return;
+    }
+    const target = document.getElementById(`notification-${highlightedId}`);
+    if (target === null) {
+      return;
+    }
+    scrolledHighlightRef.current = highlightedId;
+    const prefersReducedMotion =
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    target.scrollIntoView({
+      behavior: prefersReducedMotion ? 'auto' : 'smooth',
+      block: 'center',
+    });
+  }, [feed.status, feed.items, highlightedId]);
+
   const tabs: readonly DataTabItem<NotificationFilter>[] = [
     {
       value: 'all',
       label: 'Semua',
-      ...(filter === 'all' && feed.meta !== null ? { count: feed.meta.total } : {}),
     },
     {
       value: 'unread',
@@ -119,15 +143,16 @@ export function NotificationsPage({ notifications }: NotificationsPageProps) {
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Notifikasi"
-        description="Kabar terbaru tentang draf persetujuan dan email yang dikirim."
+        description="Riwayat status draf persetujuan dan email terkirim."
+        trailingClassName="hidden sm:flex"
         trailing={
           <Button
             type="button"
-            variant="outline"
+            variant="ghost"
             size="sm"
             disabled={disableMarkAll}
             onClick={handleMarkAllRead}
-            className="min-h-11 cursor-pointer disabled:cursor-not-allowed sm:min-h-9"
+            className="min-h-9 shrink-0 cursor-pointer px-2 text-primary underline-offset-4 transition-colors hover:bg-transparent hover:text-primary/75 hover:underline disabled:cursor-not-allowed disabled:text-muted-foreground disabled:no-underline dark:hover:bg-transparent dark:hover:text-primary/80"
           >
             <CheckCheckIcon data-icon="inline-start" />
             Tandai semua dibaca
@@ -135,7 +160,28 @@ export function NotificationsPage({ notifications }: NotificationsPageProps) {
         }
       />
 
-      <DataTabs value={filter} onValueChange={setFilter} tabs={tabs}>
+      <DataTabs
+        value={filter}
+        onValueChange={setFilter}
+        tabs={tabs}
+        variant="primary"
+        compactMobile
+        trailing={
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            disabled={disableMarkAll}
+            onClick={handleMarkAllRead}
+            aria-label="Tandai semua dibaca"
+            className="relative ml-auto h-7 shrink-0 cursor-pointer gap-1 px-0 text-xs text-primary underline-offset-4 transition-colors before:absolute before:inset-x-0 before:-inset-y-2 has-data-[icon=inline-start]:pl-0 hover:bg-transparent hover:text-primary/75 hover:underline disabled:cursor-not-allowed disabled:text-muted-foreground disabled:no-underline sm:hidden dark:hover:bg-transparent dark:hover:text-primary/80"
+          >
+            <CheckCheckIcon data-icon="inline-start" aria-hidden="true" />
+            <span className="hidden min-[360px]:inline">Tandai semua dibaca</span>
+            <span className="min-[360px]:hidden">Tandai dibaca</span>
+          </Button>
+        }
+      >
         {feed.status === 'loading' ? (
           <div
             aria-busy="true"
@@ -210,9 +256,9 @@ export function NotificationsPage({ notifications }: NotificationsPageProps) {
               <EmptyContent>
                 <Button
                   type="button"
-                  variant="outline"
+                  variant="default"
                   onClick={() => setFilter('all')}
-                  className="min-h-11 cursor-pointer sm:min-h-9"
+                  className="relative h-8 cursor-pointer px-3 text-xs before:absolute before:inset-x-0 before:-inset-y-1.5 sm:h-9 sm:px-2.5 sm:text-sm sm:before:hidden"
                 >
                   Lihat semua notifikasi
                 </Button>
@@ -230,6 +276,7 @@ export function NotificationsPage({ notifications }: NotificationsPageProps) {
                       key={item.id}
                       item={item}
                       isMarking={markingId === item.id}
+                      isHighlighted={highlightedId === item.id}
                       onOpen={handleOpenItem}
                       onMarkRead={handleMarkRead}
                     />
