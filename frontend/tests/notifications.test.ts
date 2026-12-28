@@ -29,6 +29,7 @@ import {
   type NotificationItem,
   type UseNotificationsResult,
 } from '@/features/notifications';
+import { trackLatestNotification } from '@/features/notifications/utils/notification-alert';
 import {
   groupNotificationsByDay,
   resolveNotificationKind,
@@ -136,6 +137,23 @@ describe('notification formatters', () => {
     expect(formatNotificationRelativeTime('2026-12-22T10:00:00.000Z', base)).toBe('Kemarin');
     expect(formatNotificationRelativeTime('2026-12-20T10:00:00.000Z', base)).toBe('3 hari lalu');
     expect(formatNotificationRelativeTime('invalid-date', base)).toBe('-');
+  });
+});
+
+describe('notification alert', () => {
+  test('alerts only for unread items newer than the latest one seen', () => {
+    const at = (minute: number, is_read = false) =>
+      ({ created_at: new Date(Date.UTC(2026, 11, 28, 1, minute)).toISOString(), is_read }) as NotificationItem;
+    const first = trackLatestNotification([at(5)], null);
+    expect(first.hasNew).toBe(false);
+    expect(trackLatestNotification([at(5)], first.latestMs).hasNew).toBe(false);
+    expect(trackLatestNotification([at(6), at(5)], first.latestMs).hasNew).toBe(true);
+    expect(trackLatestNotification([at(6, true), at(5)], first.latestMs).hasNew).toBe(false);
+
+    const afterDelete = trackLatestNotification([at(4)], first.latestMs);
+    expect(afterDelete).toEqual({ latestMs: first.latestMs, hasNew: false });
+    const empty = trackLatestNotification([], null);
+    expect(trackLatestNotification([at(1)], empty.latestMs).hasNew).toBe(true);
   });
 });
 
