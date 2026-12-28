@@ -6,6 +6,7 @@ import {
   parseApprovalDecisionRequest,
   parseApprovalIdParam,
   parseCreateApprovalRequest,
+  parseEditApprovalRequest,
   parseListApprovalsRequest,
 } from './approvals.request.js';
 import {
@@ -17,6 +18,7 @@ import {
   createApproval,
   decideApproval,
   deleteApproval,
+  editApproval,
   findApprovalById,
   listApprovalsWithMeta,
   retryFailedApproval,
@@ -54,6 +56,17 @@ export async function handleCreateApproval(
   const input = await parseCreateApprovalRequest(c);
   const row = await createApproval(input, user.id, workspaceId);
   return successResponse(c, toApprovalResource(row), 'Approval draft created', 201);
+}
+
+export async function handleEditApproval(
+  c: Context<{ Variables: WorkspaceVariables }>,
+): Promise<Response> {
+  const user = c.get('user');
+  const workspaceId = c.get('workspaceId');
+  const { id } = parseApprovalIdParam(c);
+  const input = await parseEditApprovalRequest(c);
+  const row = await editApproval(id, input, user.id, workspaceId);
+  return successResponse(c, toApprovalResource(row), 'Approval draft updated');
 }
 
 export async function handleDecideApproval(

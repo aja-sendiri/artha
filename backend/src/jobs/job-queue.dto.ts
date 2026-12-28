@@ -3,7 +3,8 @@ export type JobType =
   | 'execute_approved_action'
   | 'send_email'
   | 'sync_gmail'
-  | 'scheduled_task_run';
+  | 'scheduled_task_run'
+  | 'read_image';
 
 export type JobStatus = 'queued' | 'running' | 'retrying' | 'completed' | 'dead';
 
@@ -41,6 +42,12 @@ export interface ScheduledTaskRunJobPayload {
   readonly user_id: string;
   readonly workspace_id: string;
   readonly trigger_type: ScheduledTaskTriggerType;
+}
+
+export interface ReadImageJobPayload {
+  readonly context_file_id: string;
+  readonly user_id: string;
+  readonly workspace_id: string;
 }
 
 export interface EnqueueSyncGmailResult {
@@ -98,6 +105,7 @@ export interface JobQueue {
     payload: ScheduledTaskRunJobPayload,
     options?: EnqueueJobOptions,
   ): Promise<JobRecord>;
+  enqueueReadImage?(payload: ReadImageJobPayload): Promise<JobRecord>;
   updateProgress(jobId: string, workerId: string, progress: number): Promise<void>;
   claimNextJob(workerId: string, leaseSeconds: number): Promise<JobRecord | null>;
   completeJob(jobId: string, workerId: string): Promise<boolean>;

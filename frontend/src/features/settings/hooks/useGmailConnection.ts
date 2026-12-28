@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import {
   createGmailAuthUrl,
@@ -31,6 +31,18 @@ export function useGmailConnection(): UseGmailConnectionResult {
   const [syncing, setSyncing] = useState(false);
   const [savingSettings, setSavingSettings] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const navigatingRef = useRef(false);
+
+  useEffect(() => {
+    const handlePageShow = (event: PageTransitionEvent) => {
+      if (event.persisted || navigatingRef.current) {
+        navigatingRef.current = false;
+        setBusy(false);
+      }
+    };
+    window.addEventListener('pageshow', handlePageShow);
+    return () => window.removeEventListener('pageshow', handlePageShow);
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -49,13 +61,16 @@ export function useGmailConnection(): UseGmailConnectionResult {
 
   const connect = useCallback(() => {
     setBusy(true);
-    createGmailAuthUrl().then(
-      ({ url }) => window.location.assign(url),
-      (err: unknown) => {
+    createGmailAuthUrl()
+      .then(({ url }) => {
+        navigatingRef.current = true;
+        window.location.assign(url);
+      })
+      .catch((err: unknown) => {
+        navigatingRef.current = false;
         toast.error(err instanceof ApiError ? err.message : 'Gagal membuka halaman Google.');
         setBusy(false);
-      },
-    );
+      });
   }, []);
 
   const disconnect = useCallback(() => {

@@ -1,5 +1,5 @@
 import { Link } from 'react-router';
-import { AlertCircleIcon, ShieldCheckIcon } from 'lucide-react';
+import { AlertCircleIcon } from 'lucide-react';
 import { SupabaseConfigNotice } from '@/components/auth/SupabaseConfigNotice';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -20,11 +20,15 @@ export function AuthPage() {
     activeEmail,
     email,
     setEmail,
+    password,
+    setPassword,
     pendingAction,
     isSubmitting,
     errorMessage,
     displayedNotice,
     handleSendOtp,
+    handlePasswordSignIn,
+    handleTogglePassword,
     handleResendOtp,
     handleVerifyOtp,
     handleGoogleSignIn,
@@ -39,22 +43,26 @@ export function AuthPage() {
   return (
     <div className="min-h-svh w-full bg-background">
       <div className="mx-auto flex min-h-svh w-full max-w-[1440px] flex-col px-6 sm:px-8 lg:px-10">
-        <header className="flex h-16 w-full shrink-0 items-center justify-between">
+        <header className="flex h-16 w-full shrink-0 items-center justify-between sm:h-[72px]">
           <Link
             to="/auth"
-            className="-ml-1 inline-flex min-h-11 items-center gap-2.5 rounded-lg px-1 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 sm:min-h-9"
+            className="-ml-1 inline-flex min-h-11 items-center gap-3 rounded-lg px-1 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 sm:min-h-10"
           >
-            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-              <ShieldCheckIcon className="size-4" />
-            </span>
-            <span className="font-heading text-lg font-semibold tracking-tight text-foreground">
+            <img
+              src="/favicon.svg"
+              alt=""
+              width={40}
+              height={40}
+              className="size-9 shrink-0 object-contain sm:size-10"
+            />
+            <span className="font-heading text-xl font-semibold tracking-tight text-foreground sm:text-[1.375rem]">
               Artha
             </span>
           </Link>
         </header>
 
-        <main className="grid flex-1 grid-cols-1 items-center gap-8 pb-8 lg:grid-cols-2 lg:gap-12 lg:pb-10">
-          <div className="order-2 lg:order-1">
+        <main className="grid flex-1 grid-cols-1 items-center gap-8 pb-8 md:gap-10 lg:grid-cols-2 lg:gap-12 lg:pb-10">
+          <div className="hidden md:order-2 md:block lg:order-1">
             <AuthVisualPanel
               imageSrc={AUTH_HERO_IMAGE_URL}
               imageAlt="Meja kerja dengan laptop, buku catatan, dan secangkir kopi"
@@ -63,7 +71,7 @@ export function AuthPage() {
 
           <section
             aria-label={activeStep === 'email' ? 'Formulir masuk' : 'Formulir verifikasi email'}
-            className="order-1 flex flex-col items-center justify-center py-6 lg:order-2 lg:py-0"
+            className="order-1 flex flex-col items-center justify-center py-6 md:py-2 lg:order-2 lg:py-0"
           >
             {activeStep === 'otp' ? (
               <AuthOtpStep
@@ -79,7 +87,7 @@ export function AuthPage() {
             ) : (
               <div className="flex w-full flex-col items-center gap-6">
                 <div className="w-full max-w-xl space-y-2 text-center">
-                  <h1 className="font-heading text-[2rem] font-normal leading-tight tracking-tight text-foreground sm:text-[2.375rem]">
+                  <h1 className="font-heading text-[1.75rem] font-normal leading-tight tracking-tight text-foreground sm:text-[2.25rem] lg:text-[2.375rem]">
                     Cek setiap rencana sebelum jalan
                   </h1>
                   <p className="text-[0.9375rem] leading-relaxed text-muted-foreground">
@@ -126,7 +134,7 @@ export function AuthPage() {
                   <form
                     className="flex flex-col gap-3.5"
                     onSubmit={(event) => {
-                      void handleSendOtp(event);
+                      void (password === null ? handleSendOtp(event) : handlePasswordSignIn(event));
                     }}
                   >
                     <div className="flex flex-col gap-1.5">
@@ -146,13 +154,48 @@ export function AuthPage() {
                       />
                     </div>
 
+                    {password !== null ? (
+                      <div className="flex flex-col gap-1.5">
+                        <label htmlFor="auth-password" className="sr-only">
+                          Kata sandi
+                        </label>
+                        <Input
+                          id="auth-password"
+                          type="password"
+                          autoComplete="current-password"
+                          placeholder="Masukkan kata sandi"
+                          value={password}
+                          onChange={(event) => setPassword(event.target.value)}
+                          disabled={isSubmitting}
+                          className="h-11"
+                          required
+                        />
+                      </div>
+                    ) : null}
+
                     <Button
                       type="submit"
                       size="lg"
                       className="mt-1 h-11 w-full"
                       disabled={isSubmitting}
                     >
-                      {pendingAction === 'email' ? 'Mengirim kode...' : 'Masuk dengan email'}
+                      {pendingAction === 'email'
+                        ? 'Mengirim kode...'
+                        : pendingAction === 'password'
+                          ? 'Memproses...'
+                          : password === null
+                            ? 'Masuk dengan email'
+                            : 'Masuk'}
+                    </Button>
+
+                    <Button
+                      type="button"
+                      variant="link"
+                      className="h-11 w-full"
+                      disabled={isSubmitting}
+                      onClick={handleTogglePassword}
+                    >
+                      {password === null ? 'Masuk dengan kata sandi' : 'Masuk dengan kode email'}
                     </Button>
                   </form>
                 </div>

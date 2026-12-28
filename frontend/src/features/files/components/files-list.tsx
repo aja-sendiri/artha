@@ -1,25 +1,21 @@
-import {
-  DownloadIcon,
-  FileArchiveIcon,
-  FileImageIcon,
-  FileSpreadsheetIcon,
-  FileTextIcon,
-  Trash2Icon,
-} from 'lucide-react';
+import { DownloadIcon, Trash2Icon } from 'lucide-react';
 import { StatusBadge } from '@/components/custom/status-badge';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
-import type { ContextFileResource, ContextSourceType } from '@/features/chat/types/schema';
+import type { ContextFileResource } from '@/features/chat/types/schema';
 import {
   formatFileSize,
   formatFriendlyFileType,
 } from '@/features/chat/utils/chat-commands';
+import { FileRowMobile } from '@/features/files/components/file-row-mobile';
+import { FileSourceIcon } from '@/features/files/components/file-source-icon';
 import {
+  FILE_FAILED_HINT,
   formatFileFullDateTime,
   formatFileRelativeDate,
   getFileStatusBadgeConfig,
-} from '../utils/files-formatters';
+  isFileDownloadable,
+} from '@/features/files/utils/files-formatters';
 
 export interface FilesListProps {
   readonly items: readonly ContextFileResource[];
@@ -27,20 +23,6 @@ export interface FilesListProps {
   readonly deletingId: string | null;
   readonly onDownload: (file: ContextFileResource) => void;
   readonly onRequestDelete: (file: ContextFileResource) => void;
-}
-
-function renderSourceIcon(sourceType: ContextSourceType) {
-  const iconClass = 'size-4 shrink-0 text-muted-foreground';
-  if (sourceType === 'xlsx') {
-    return <FileSpreadsheetIcon className={iconClass} aria-hidden="true" />;
-  }
-  if (sourceType === 'image') {
-    return <FileImageIcon className={iconClass} aria-hidden="true" />;
-  }
-  if (sourceType === 'zip') {
-    return <FileArchiveIcon className={iconClass} aria-hidden="true" />;
-  }
-  return <FileTextIcon className={iconClass} aria-hidden="true" />;
 }
 
 export function FilesList({
@@ -52,98 +34,82 @@ export function FilesList({
 }: FilesListProps) {
   return (
     <>
-      <div className="hidden overflow-x-auto rounded-lg border border-border bg-card lg:block">
-        <table className="w-full min-w-[640px] border-collapse text-sm">
+      <div className="hidden overflow-hidden rounded-xl border border-border bg-card lg:block">
+        <table className="w-full table-fixed border-collapse text-sm">
           <thead>
-            <tr className="border-b border-border bg-muted/40 text-left text-xs font-medium text-muted-foreground">
+            <tr className="border-b border-border bg-muted/40 text-left text-xs text-muted-foreground">
               <th className="px-4 py-3 font-medium">Nama file</th>
-              <th className="px-4 py-3 font-medium">Tipe</th>
-              <th className="px-4 py-3 text-right font-medium">Ukuran</th>
-              <th className="px-4 py-3 font-medium">Status</th>
-              <th className="px-4 py-3 font-medium">Diunggah</th>
-              <th className="px-4 py-3 text-right font-medium">Aksi</th>
+              <th className="w-44 px-4 py-3 font-medium">Status</th>
+              <th className="w-36 px-4 py-3 font-medium">Diunggah</th>
+              <th className="w-28 px-4 py-3">
+                <span className="sr-only">Aksi</span>
+              </th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
             {items.map((file) => {
-              const typeLabel = formatFriendlyFileType(file.file_name, file.mime_type);
-              const sizeLabel = formatFileSize(file.file_size) || '-';
               const statusConfig = getFileStatusBadgeConfig(file.ai_status);
-              const relativeDate = formatFileRelativeDate(file.created_at);
-              const fullDate = formatFileFullDateTime(file.created_at);
-              const canDownload = file.storage_path !== null && file.storage_path.trim() !== '';
+              const canDownload = isFileDownloadable(file);
               const isDownloading = downloadingId === file.id;
               const isDeleting = deletingId === file.id;
+              const isBusy = isDownloading || isDeleting;
 
               return (
                 <tr
                   key={file.id}
                   className="transition-colors duration-150 hover:bg-muted/30 motion-reduce:transition-none"
                 >
-                  <td className="max-w-[280px] px-4 py-3">
-                    <div className="flex min-w-0 items-center gap-2.5">
-                      {renderSourceIcon(file.source_type)}
-                      <span
-                        title={file.file_name}
-                        className="truncate font-medium text-foreground"
-                      >
-                        {file.file_name}
-                      </span>
+                  <td className="px-4 py-3">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <FileSourceIcon sourceType={file.source_type} />
+                      <div className="flex min-w-0 flex-col gap-0.5">
+                        <span title={file.file_name} className="truncate font-medium text-foreground">
+                          {file.file_name}
+                        </span>
+                        <span className="text-xs text-muted-foreground tabular-nums">
+                          {formatFriendlyFileType(file.file_name, file.mime_type)} ·{' '}
+                          {formatFileSize(file.file_size) || '-'}
+                        </span>
+                        {file.ai_status === 'failed' ? (
+                          <span className="text-xs text-muted-foreground">{FILE_FAILED_HINT}</span>
+                        ) : null}
+                      </div>
                     </div>
                   </td>
-                  <td className="px-4 py-3 whitespace-nowrap">
-                    <Badge variant="outline">{typeLabel}</Badge>
-                  </td>
-                  <td className="px-4 py-3 text-right whitespace-nowrap text-muted-foreground tabular-nums">
-                    {sizeLabel}
-                  </td>
-                  <td className="px-4 py-3 whitespace-nowrap">
+                  <td className="px-4 py-3">
                     <StatusBadge status={statusConfig.status} label={statusConfig.label} />
                   </td>
                   <td
-                    title={fullDate || undefined}
-                    className="px-4 py-3 whitespace-nowrap text-muted-foreground tabular-nums"
+                    title={formatFileFullDateTime(file.created_at) || undefined}
+                    className="px-4 py-3 text-muted-foreground tabular-nums"
                   >
-                    {relativeDate}
+                    {formatFileRelativeDate(file.created_at)}
                   </td>
                   <td className="px-4 py-3">
-                    <div className="flex items-center justify-end gap-2">
+                    <div className="flex items-center justify-end gap-1">
                       <Button
                         type="button"
-                        variant="outline"
-                        size="sm"
-                        disabled={!canDownload || isDownloading || isDeleting}
-                        title={
-                          canDownload
-                            ? `Unduh ${file.file_name}`
-                            : 'File ini tidak memiliki objek unduhan'
-                        }
+                        variant="ghost"
+                        size="icon"
+                        disabled={!canDownload || isBusy}
+                        title={canDownload ? 'Unduh' : 'File ini tidak bisa diunduh'}
                         aria-label={`Unduh ${file.file_name}`}
                         onClick={() => onDownload(file)}
-                        className="min-h-9 cursor-pointer disabled:cursor-not-allowed"
+                        className="size-9 cursor-pointer disabled:pointer-events-auto disabled:cursor-not-allowed"
                       >
-                        {isDownloading ? (
-                          <Spinner className="size-3.5" />
-                        ) : (
-                          <DownloadIcon data-icon="inline-start" />
-                        )}
-                        Unduh
+                        {isDownloading ? <Spinner className="size-4" /> : <DownloadIcon />}
                       </Button>
                       <Button
                         type="button"
-                        variant="outline"
-                        size="sm"
-                        disabled={isDeleting || isDownloading}
+                        variant="ghost"
+                        size="icon"
+                        disabled={isBusy}
+                        title="Hapus"
                         aria-label={`Hapus ${file.file_name}`}
                         onClick={() => onRequestDelete(file)}
-                        className="min-h-9 cursor-pointer text-destructive hover:bg-destructive/10 hover:text-destructive disabled:cursor-not-allowed"
+                        className="size-9 cursor-pointer text-destructive hover:bg-destructive/10 hover:text-destructive disabled:pointer-events-auto disabled:cursor-not-allowed"
                       >
-                        {isDeleting ? (
-                          <Spinner className="size-3.5" />
-                        ) : (
-                          <Trash2Icon data-icon="inline-start" />
-                        )}
-                        Hapus
+                        {isDeleting ? <Spinner className="size-4" /> : <Trash2Icon />}
                       </Button>
                     </div>
                   </td>
@@ -154,76 +120,16 @@ export function FilesList({
         </table>
       </div>
 
-      <div className="flex flex-col gap-3 lg:hidden">
-        {items.map((file) => {
-          const typeLabel = formatFriendlyFileType(file.file_name, file.mime_type);
-          const sizeLabel = formatFileSize(file.file_size) || '-';
-          const statusConfig = getFileStatusBadgeConfig(file.ai_status);
-          const relativeDate = formatFileRelativeDate(file.created_at);
-          const fullDate = formatFileFullDateTime(file.created_at);
-          const canDownload = file.storage_path !== null && file.storage_path.trim() !== '';
-          const isDownloading = downloadingId === file.id;
-          const isDeleting = deletingId === file.id;
-
-          return (
-            <article
-              key={file.id}
-              className="flex min-w-0 flex-col gap-3 rounded-lg border border-border bg-card p-4"
-            >
-              <div className="flex min-w-0 items-start justify-between gap-2">
-                <div className="flex min-w-0 items-center gap-2">
-                  {renderSourceIcon(file.source_type)}
-                  <p title={file.file_name} className="truncate text-sm font-medium text-foreground">
-                    {file.file_name}
-                  </p>
-                </div>
-                <StatusBadge status={statusConfig.status} label={statusConfig.label} />
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground tabular-nums">
-                <Badge variant="outline">{typeLabel}</Badge>
-                <span>{sizeLabel}</span>
-                <span aria-hidden="true">|</span>
-                <span title={fullDate || undefined}>{relativeDate}</span>
-              </div>
-
-              <div className="flex items-center gap-2 pt-1">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={!canDownload || isDownloading || isDeleting}
-                  aria-label={`Unduh ${file.file_name}`}
-                  onClick={() => onDownload(file)}
-                  className="min-h-11 flex-1 cursor-pointer disabled:cursor-not-allowed"
-                >
-                  {isDownloading ? (
-                    <Spinner className="size-3.5" />
-                  ) : (
-                    <DownloadIcon data-icon="inline-start" />
-                  )}
-                  Unduh
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={isDeleting || isDownloading}
-                  aria-label={`Hapus ${file.file_name}`}
-                  onClick={() => onRequestDelete(file)}
-                  className="min-h-11 flex-1 cursor-pointer text-destructive hover:bg-destructive/10 hover:text-destructive disabled:cursor-not-allowed"
-                >
-                  {isDeleting ? (
-                    <Spinner className="size-3.5" />
-                  ) : (
-                    <Trash2Icon data-icon="inline-start" />
-                  )}
-                  Hapus
-                </Button>
-              </div>
-            </article>
-          );
-        })}
+      <div className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card lg:hidden">
+        {items.map((file) => (
+          <FileRowMobile
+            key={file.id}
+            file={file}
+            isBusy={downloadingId === file.id || deletingId === file.id}
+            onDownload={onDownload}
+            onRequestDelete={onRequestDelete}
+          />
+        ))}
       </div>
     </>
   );

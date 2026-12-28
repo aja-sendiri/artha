@@ -28,7 +28,7 @@ export function GmailCallbackPage() {
           toast.error(err instanceof ApiError ? err.message : 'Gagal menghubungkan Gmail.');
         }
       }
-      await navigate('/settings', { replace: true });
+      await navigate('/settings?tab=email', { replace: true });
     };
     void finish();
   }, [navigate, params]);

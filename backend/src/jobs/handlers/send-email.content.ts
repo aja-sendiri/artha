@@ -1,13 +1,31 @@
+import { z } from 'zod';
+import { renderEmailHtml, type EmailArt } from '../../lib/email-layout.js';
 import { extractDraftItems } from './execute-draft-actions.js';
 import type { ContactEmailContext } from './send-email.dto.js';
 
 const MAX_SUBJECT_LENGTH = 200;
 const MAX_BODY_LENGTH = 10_000;
 
+type EmailContentSource = Pick<
+  ContactEmailContext,
+  'action_type' | 'payload' | 'total_amount' | 'workspace_name' | 'contact_name'
+>;
+
+const emailSchema = z.string().trim().pipe(z.email());
+
+export function parseEmail(value: string | null): string | undefined {
+  return emailSchema.safeParse(value).data;
+}
+
 export interface EmailContent {
   readonly subject: string;
   readonly text: string;
 }
+
+const ART_BY_ACTION: Partial<Record<EmailContentSource['action_type'], EmailArt>> = {
+  purchase_order_draft: 'order',
+  invoice_draft: 'invoice',
+};
 
 function readText(record: Record<string, unknown>, ...keys: string[]): string | null {
   for (const key of keys) {
@@ -44,7 +62,7 @@ function formatItemLines(payload: Record<string, unknown>): string[] {
   });
 }
 
-function buildTemplate(context: ContactEmailContext): EmailContent | null {
+function buildTemplate(context: EmailContentSource): EmailContent | null {
   const { payload, workspace_name: shop, total_amount: total } = context;
   const greeting = `Halo ${context.contact_name ?? 'Bapak/Ibu'},`;
   const closing = `Terima kasih,\n${shop}`;
@@ -80,18 +98,29 @@ function buildTemplate(context: ContactEmailContext): EmailContent | null {
       };
 }
 
-export function buildContactEmail(context: ContactEmailContext): EmailContent | null {
+export function buildContactEmail(
+  context: EmailContentSource,
+): (EmailContent & { readonly html: string }) | null {
   const customText = readText(context.payload, 'email_body');
   const template = buildTemplate(context);
-  const text = customText ?? template?.text;
+  const text = (customText ?? template?.text)?.slice(0, MAX_BODY_LENGTH);
   if (text === undefined) return null;
 
-  const subject =
+  const subject = (
     readText(context.payload, 'email_subject') ??
     template?.subject ??
-    `Pesan dari ${context.workspace_name}`;
+    `Pesan dari ${context.workspace_name}`
+  )
+    .replace(/\s+/g, ' ')
+    .slice(0, MAX_SUBJECT_LENGTH);
   return {
-    subject: subject.replace(/\s+/g, ' ').slice(0, MAX_SUBJECT_LENGTH),
-    text: text.slice(0, MAX_BODY_LENGTH),
+    subject,
+    text,
+    html: renderEmailHtml({
+      sender: context.workspace_name,
+      title: subject,
+      text,
+      art: ART_BY_ACTION[context.action_type] ?? 'message',
+    }),
   };
 }

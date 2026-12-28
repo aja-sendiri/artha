@@ -56,6 +56,12 @@ export async function finalizeAgentRun(params: {
       },
     );
 
+    await params.agentRepo.notifyWaitingInput?.(
+      params.userId,
+      params.workspaceId,
+      params.capturedAskUser.question,
+    );
+
     return {
       status: 'waiting_input',
       stepsUsed: params.stepsUsed,

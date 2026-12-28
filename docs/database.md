@@ -49,13 +49,13 @@ Every timestamped migration uses explicit markers:
 - `public.notifications` (`workspace_id NOT NULL` FK; `channel` is `in_app`, `email`, or `both` and `telegram_message_id` is renamed to `email_message_id` in `2026-12-22_230521_switch_notifications_channel_to_email.sql`)
 - `public.audit_logs` (`workspace_id NOT NULL` FK)
 - `public.conversations`, `public.chat_messages` (`uq_chat_messages_workspace_idempotency`), `public.agent_runs` (`uq_agent_runs_workspace_idempotency`), `public.agent_run_events`, `public.tool_calls` (all `workspace_id NOT NULL` FKs; [2026-12-24_213500_add_chat_files_policies_and_modes.sql](../backend/src/db/migrations/2026-12-24_213500_add_chat_files_policies_and_modes.sql) adds `mode` on `conversations`/`agent_runs` plus `public.chat_message_files`, `public.chat_session_policies`, and `public.workspace_action_policies` with owner-scoped RLS and `service_role` grants)
-- `public.job_queue` (nullable `workspace_id` FK with partial index `idx_job_queue_workspace_id`; `2026-12-23_213454_add_progress_and_owner_to_job_queue.sql` adds `user_id` FK to `auth.users`, `ref_id` (draft or agent run id), `progress smallint 0-100` set to `100` on completion, and index `idx_job_queue_workspace_user_created`, with backfill from `payload`; this replaces the separate `background_jobs` table from the ERD; `2026-12-24_005225_allow_send_email_jobs.sql` allows `job_type = 'send_email'`)
+- `public.job_queue` ([2026-12-27_210000_allow_read_image_jobs.sql](../backend/src/db/migrations/2026-12-27_210000_allow_read_image_jobs.sql) allows `read_image` jobs; nullable `workspace_id` FK with partial index `idx_job_queue_workspace_id`; `2026-12-23_213454_add_progress_and_owner_to_job_queue.sql` adds `user_id` FK to `auth.users`, `ref_id` (draft or agent run id), `progress smallint 0-100` set to `100` on completion, and index `idx_job_queue_workspace_user_created`, with backfill from `payload`; this replaces the separate `background_jobs` table from the ERD; `2026-12-24_005225_allow_send_email_jobs.sql` allows `job_type = 'send_email'`)
 
 Additional resources created in `0001_initial_schema.sql`:
 
 - Private Storage bucket: `receipts` (policies revoked by the unify migration; use the `context-files` bucket from `2026-12-21_160500_create_context_files_table.sql`, and delete `receipts` from the Supabase Dashboard because Supabase blocks deleting buckets via SQL).
 - Business files live in `public.context_files`; `action_drafts.context_file_id` references it (replacing `document_id`).
-- Realtime publication (`supabase_realtime`): `public.notifications` and `public.action_drafts`.
+- Realtime publication (`supabase_realtime`): `public.notifications` and `public.action_drafts`; later migrations add `public.agent_runs` and `public.agent_run_events`.
 
 ## Grants, RLS & Security Definer Rules
 

@@ -19,6 +19,7 @@ export interface EnvConfig {
   readonly aiBaseUrl: string;
   readonly aiApiKey: string;
   readonly aiModel: string;
+  readonly aiVisionModel: string;
   readonly aiMaxSteps: number;
   readonly workerPollIntervalMs: number;
   readonly workerLeaseSeconds: number;
@@ -174,6 +175,7 @@ export function loadEnvConfig(source: NodeJS.ProcessEnv = process.env): EnvConfi
     aiBaseUrl: parseAiBaseUrl(source.AI_BASE_URL),
     aiApiKey: source.AI_API_KEY?.trim() ?? '',
     aiModel: source.AI_MODEL?.trim() ?? '',
+    aiVisionModel: source.AI_VISION_MODEL?.trim() ?? '',
     aiMaxSteps: parseBoundedInt(
       'AI_MAX_STEPS',
       source.AI_MAX_STEPS,

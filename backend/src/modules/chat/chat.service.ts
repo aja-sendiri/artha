@@ -55,6 +55,19 @@ export async function renameConversation(
   return updated;
 }
 
+export async function rewindConversation(
+  conversationId: string,
+  messageId: string,
+  userId: string,
+  workspaceId: string,
+  repo: ChatRepository = defaultChatRepository,
+): Promise<number> {
+  if (repo.rewindConversation === undefined) {
+    throw new AppException(500, 'Rewind conversation is not configured.');
+  }
+  return repo.rewindConversation(conversationId, messageId, userId, workspaceId);
+}
+
 export async function listConversations(
   userId: string,
   workspaceId: string,
@@ -260,4 +273,13 @@ export async function deleteWorkspaceActionPolicy(
   if (!deleted) {
     throw new AppException(404, 'Kebijakan izin aksi tidak ditemukan.');
   }
+
+  await policyRepo.recordAuditLog({
+    user_id: userId,
+    workspace_id: workspaceId,
+    entity_type: 'workspace',
+    entity_id: workspaceId,
+    event: 'policy_revoked',
+    metadata: { action_type: actionType },
+  });
 }

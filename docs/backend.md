@@ -55,15 +55,19 @@ Routes mount under `/api` in [backend/src/app.ts](../backend/src/app.ts) (`corsM
   - `GET /api/approvals` (supports `status`, `action_type`, escaped search `q`, `limit`, `offset`, returning `{ items, meta: { total, limit, offset, counts } }` with cross-status `counts` scoped to `(user_id, workspace_id)`)
   - `GET /api/approvals/:id` (returns enriched detail including concise `contact`, `context_file` metadata with 5-minute `signed_url` guarded by `isDeletableContextStoragePath` and omitting raw `storage_path`, plus sanitized `audit_trail`)
   - `POST /api/approvals` (validates `contact_id` and `context_file_id` inside active workspace)
+  - `PATCH /api/approvals/:id` (`requireAuthStrict`, edits a `pending_review` draft only; requires `expected_updated_at` and returns `409` when the draft changed or was decided. Accepts field-level edits merged into the stored payload by [approvals-edit.ts](../backend/src/modules/approvals/approvals-edit.ts), clears stale `details` and item subtotals, and logs `approval_edited` with the previous content. The audit row is written after the update, not in the same transaction)
   - `PATCH /api/approvals/:id/decision` (`requireAuthStrict`, optional `decision_note` max 500 persisted as `rejection_reason` on reject, optional `permission_scope?: 'once' | 'session' | 'always'` on approve saved transactionally to `chat_session_policies`/`workspace_action_policies`, atomic outbox enqueue with `workspace_id` on approve)
   - `POST /api/approvals/:id/retry` (`requireAuthStrict`, atomic `failed -> approved` transition clearing `execution_error`, incrementing `retry_count`, logging `approval_retried`, and enqueueing with versioned `exec:<id>:retry:<retry_count>`)
   - `DELETE /api/approvals/:id`
 - `/api/background-jobs` ([background-jobs.route.ts](../backend/src/modules/background-jobs/background-jobs.route.ts), requires `requireAuth` + `requireWorkspace`):
   - `GET /api/background-jobs` (reads `job_queue` scoped to `(user_id, workspace_id)`, supports public `status` `queued`/`active`/`completed`/`failed` and `limit` 1-100 default 20, returns `{ items }` with `progress` and `error_message` only for failed jobs; `payload`, locks, and `worker_id` are never exposed)
-- `/api/gmail` ([gmail.route.ts](../backend/src/modules/gmail/gmail.route.ts), per user, not workspace scoped): `GET` returns `{ available, email }`; `POST /auth-url` returns the Google consent URL; `POST /connect` exchanges `{ code, state }` (`state` is encrypted, bound to the user, and valid for 10 minutes); `DELETE` removes the connection and revokes the token. Mutations use `requireAuthStrict`, and the refresh token is never returned
+- `/api/gmail` ([gmail.route.ts](../backend/src/modules/gmail/gmail.route.ts), per user, not workspace scoped): `GET` returns `{ available, email }`; `POST /auth-url` returns the Google consent URL; `POST /connect` exchanges `{ code, state }` (`state` is encrypted, bound to the user, and valid for 10 minutes); `DELETE` removes the connection and revokes the token; `PATCH /settings` updates inbox sync settings; `POST /sync` queues a sync; `GET /messages` and `GET /messages/:id` read synced mail. Mutations use `requireAuthStrict`, and the refresh token is never returned
 - `/api/chat` ([chat.route.ts](../backend/src/modules/chat/chat.route.ts), requires `requireAuth` + `requireWorkspace`):
   - `POST /api/chat/conversations`
   - `GET /api/chat/conversations`
+  - `PATCH /api/chat/conversations/:id` (rename)
+  - `POST /api/chat/conversations/:id/rewind` (`message_id` of a user message; deletes it and every later message, rejects their pending drafts, `409` while a run is active)
+  - `POST /api/chat/autocomplete`
   - `GET /api/chat/conversations/:id` (includes `mode` and per-message `context_files` plus safe `metadata.ask_user`)
   - `POST /api/chat/messages` (optional `mode: 'plan' | 'manual' | 'auto' | 'allow'`, optional `context_file_ids` max 5 validated against active workspace, Postgres burst/daily `429` limits, atomic outbox `202 Accepted` with `workspace_id`)
   - `GET /api/chat/runs/:runId`
@@ -76,13 +80,23 @@ Routes mount under `/api` in [backend/src/app.ts](../backend/src/app.ts) (`corsM
   - `GET /api/contexts/:id`
   - `POST /api/contexts/register`
   - `POST /api/contexts/upload` (`bodyLimit` 16 MB, signature + raster magic-byte validation)
+  - `GET /api/contexts/:id/download`
   - `DELETE /api/contexts/:id`
+- `/api/notifications`: `GET /`, `PATCH /read-all`, `PATCH /:id/read` (`requireAuth` + `requireWorkspace`)
+- `/api/audit-logs`: `GET /` (`requireAuth` + `requireWorkspace`; draft entries include `draft_title`, `null` when the draft was deleted)
+- `/api/products`: `GET /`, `POST /`, `PUT /:id` (`requireAuth` + `requireWorkspace`; lists at most 1000. `PUT` needs `expected_stock_qty` and returns `409` when the stock changed meanwhile or the SKU is taken)
+- `/api/contacts`: `GET /`, `POST /`, `PUT /:id` (`requireAuth` + `requireWorkspace`; lists at most 1000)
+- `/api/skills`: `GET /`, `GET /:id`, `POST /`, `PATCH /:id`, `DELETE /:id` (`requireAuth` + `requireWorkspace`)
+- `/api/preferences`: `GET` and `PUT` on `/` (user) and `/workspace` (active workspace)
+- `/api/dashboard`: `GET /`, `PUT /layout`
 
 ## Auth, Supabase & Security Gotchas
 
 - **Service role bypasses RLS:** [backend/src/lib/supabase.ts](../backend/src/lib/supabase.ts) creates a singleton admin client using `SUPABASE_SERVICE_ROLE_KEY`. Enforce record ownership (`eq('user_id', userId).eq('workspace_id', workspaceId)`) explicitly in every workspace-scoped repository query; never rely on RLS when querying through `getSupabaseAdmin()`.
 - **Workspace middleware & header:** [backend/src/middleware/workspace.ts](../backend/src/middleware/workspace.ts) reads `X-Workspace-Id`, validates UUID format (`400`), calls `assertWorkspaceAccess(user.id, workspaceId)` (`404` when missing or owned by another user), and stores `workspaceId` / `workspace` on the Hono context with zero silent fallback. Background jobs carry `workspace_id` in both `public.job_queue.workspace_id` and job payloads, verified again in `execute-approval.ts` and `run-orchestrator.ts`.
+- **Image reading jobs:** when `AI_VISION_MODEL` is set, the worker scans every 5 seconds for `context_files` images still `pending` ([read-image-scheduler.ts](../backend/src/jobs/read-image-scheduler.ts)) and enqueues one `read_image` job each (5 attempts). [read-image.ts](../backend/src/jobs/handlers/read-image.ts) stores the validated receipt data in `ai_extracted_json` and never creates drafts. When the variable is empty, images stay `pending`; there is no fallback to `AI_MODEL`, because a text-only model may invent receipt content
 - **Email jobs:** executing `purchase_order_draft`, `invoice_draft`, or `followup_message` (unless `payload.channel` names a non-email channel) enqueues one `send_email` job in the same transaction (`email:contact:<draft_id>`). [send-email.ts](../backend/src/jobs/handlers/send-email.ts) sends only to the draft contact's stored email, with the owner's email as `Reply-To`. It uses `payload.email_subject` / `payload.email_body` when present, otherwise a plain-text template. Missing email or incomplete content skips sending with an in-app notification; SMTP failures retry up to 3 times. After a successful send, a second job (`email:owner:<draft_id>`) emails the owner when `profiles.notify_email` is `true`.
+- **Email design:** [email-layout.ts](../backend/src/lib/email-layout.ts) builds the HTML version from the same text the owner approved, escapes every value, and draws its art and dividers with keyboard characters instead of images. The plain text version is always sent with it.
 - **Email sender:** [mailer.ts](../backend/src/lib/mailer.ts) sends contact emails through the Gmail API as the owner's connected Gmail (`gmail_connections`), or through the shared `GMAIL_USER` account with the owner as `Reply-To` when none is connected. A revoked connection fails the job instead of silently switching sender, and the failure notification asks the owner to reconnect. Owner notification emails always use `GMAIL_USER`
 - **Lazy initialization:** `getSupabaseAdmin()` throws `AppException(500, ...)` on first call if `SUPABASE_URL` or `SUPABASE_SERVICE_ROLE_KEY` is missing, rather than failing at server boot.
 - **Strict auth posture:** [backend/src/middleware/auth.ts](../backend/src/middleware/auth.ts) exports `requireAuth` and `requireAuthStrict` (the legacy `resolveOptionalUserId` helper and `findDefaultUserId()` fallback were removed). High-impact mutations (`PATCH /api/auth/me`, `POST /api/auth/logout`, `PATCH /api/approvals/:id/decision`, `DELETE /api/workspaces/:id`) use `requireAuthStrict`.
@@ -99,7 +113,7 @@ Routes mount under `/api` in [backend/src/app.ts](../backend/src/app.ts) (`corsM
 | `SUPABASE_URL` | `src/config/env.ts` | Supabase project URL |
 | `SUPABASE_ANON_KEY` | `src/config/env.ts` | User-scoped Supabase auth verification client |
 | `SUPABASE_SERVICE_ROLE_KEY` | `src/config/env.ts` | Server-only Supabase admin key |
-| `DATABASE_URL` | `src/cli/lib/db.ts`, `src/jobs/job-queue.ts` | Postgres Session pooler URI (port `5432`) for migrations, transactional outbox, and worker |
+| `DATABASE_URL` | `src/cli/lib/db.ts`, `src/jobs/job-queue.ts` | Postgres Session pooler URI (port `5432`) for migrations, transactional outbox, and worker. The shared pool allows 15 clients, so each API or worker process opens at most 2 and releases idle ones after 30 seconds |
 | `AUTH_VERIFY_MODE` | `src/config/env.ts` | `claims` (default) or `strict` |
 | `APP_ENCRYPTION_KEY` | `src/config/env.ts` | Optional 32-byte key (64-char hex or canonical base64) |
 | `GMAIL_USER` | `src/config/env.ts`, `src/lib/mailer.ts` | Gmail address used as the sender for `send_email` jobs |
@@ -109,6 +123,7 @@ Routes mount under `/api` in [backend/src/app.ts](../backend/src/app.ts) (`corsM
 | `AI_BASE_URL` | `src/config/env.ts`, `src/lib/ai.ts` | Required HTTP/HTTPS base URL for `openai-compatible` (no userinfo/query/hash) |
 | `AI_API_KEY` | `src/config/env.ts`, `src/lib/ai.ts` | Provider API key (server-only) |
 | `AI_MODEL` | `src/config/env.ts`, `src/lib/ai.ts` | Model identifier for active provider |
+| `AI_VISION_MODEL` | `src/config/env.ts`, `src/jobs/handlers/read-image.ts` | Optional image-capable model on the same `AI_PROVIDER`; empty disables image reading |
 | `AI_MAX_STEPS` | `src/config/env.ts` | Bounded agent loop step cap (default `6`, range `1..12`) |
 | `WORKER_POLL_INTERVAL_MS` | `src/config/env.ts` | Queue poll interval (default `1000`, range `100..60000`) |
 | `WORKER_LEASE_SECONDS` | `src/config/env.ts` | Visibility lease duration (default `120`, range `15..3600`) |

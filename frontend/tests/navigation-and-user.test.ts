@@ -13,14 +13,15 @@ import {
 } from '../src/lib/user-display';
 
 describe('navigation config', () => {
-  test('exposes the 6 approved sidebar items in order', () => {
+  test('exposes the 7 approved sidebar items in order', () => {
     const items = getOrderedSidebarItems();
-    expect(SIDEBAR_NAV_ITEMS).toHaveLength(6);
+    expect(SIDEBAR_NAV_ITEMS).toHaveLength(7);
     expect(items.map((item) => item.id)).toEqual([
       'dashboard',
       'scheduled-tasks',
       'chat',
       'approvals',
+      'inventory',
       'files',
       'skills',
     ]);
@@ -29,6 +30,7 @@ describe('navigation config', () => {
       'Otomasi',
       'Chat AI',
       'Persetujuan',
+      'Stok & Kontak',
       'Files',
       'Skills',
     ]);
@@ -53,6 +55,7 @@ describe('navigation config', () => {
     expect(findNavItemByPath('/chat')?.id).toBe('chat');
     expect(findNavItemByPath('/chat/session-1')?.id).toBe('chat');
     expect(findNavItemByPath('/approvals')?.id).toBe('approvals');
+    expect(findNavItemByPath('/inventory')?.id).toBe('inventory');
     expect(findNavItemByPath('/files')?.id).toBe('files');
     expect(findNavItemByPath('/files/upload')?.id).toBe('files');
     expect(findNavItemByPath('/skills')?.id).toBe('skills');

@@ -13,6 +13,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useWorkspaceSettings } from '../hooks/useWorkspaceSettings';
 import { canDeleteWorkspace } from '../workspaces.types';
 import { CreateWorkspaceDialog } from './create-workspace-dialog';
+import { EditWorkspaceDialog } from './edit-workspace-dialog';
 import { WorkspaceSettingsRow } from './workspace-settings-row';
 
 export function WorkspaceSettingsSection() {
@@ -41,25 +42,26 @@ export function WorkspaceSettingsSection() {
     handleConfirmDelete,
   } = useWorkspaceSettings();
 
+  const editingWorkspace = workspaces.find((item) => item.id === editingId) ?? null;
+
   return (
     <>
       <Card>
         <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="flex flex-col gap-1">
             <CardTitle>
-              Daftar <em>Workspace</em>
+              Daftar Workspace
             </CardTitle>
             <CardDescription>
-              Kelola cabang atau ruang kerja usaha Anda. Setiap <em>workspace</em> memisahkan data
-              produk, kontak, percakapan AI, berkas konteks, dan draf persetujuan.
+              Satu workspace untuk satu usaha atau cabang. Datanya terpisah satu sama lain.
             </CardDescription>
           </div>
           <Button
             type="button"
             onClick={() => setCreateOpen(true)}
-            className="min-h-11 shrink-0 sm:min-h-9"
+            className="relative shrink-0 self-start text-xs before:absolute before:inset-x-0 before:-inset-y-1.5 sm:self-auto sm:text-sm sm:before:hidden"
           >
-            <PlusIcon className="size-4" />
+            <PlusIcon className="size-3.5 sm:size-4" />
             <span>Tambah Workspace</span>
           </Button>
         </CardHeader>
@@ -105,7 +107,7 @@ export function WorkspaceSettingsSection() {
 
           {!loading && error === null && workspaces.length === 0 ? (
             <div className="rounded-lg border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
-              Belum ada <em>workspace</em> terdaftar. Tambahkan <em>workspace</em> pertama Anda
+              Belum ada workspace terdaftar. Tambahkan workspace pertama Anda
               untuk mulai mengelola operasional.
             </div>
           ) : null}
@@ -115,16 +117,8 @@ export function WorkspaceSettingsSection() {
               key={workspace.id}
               workspace={workspace}
               isActive={workspace.id === activeWorkspaceId}
-              isEditing={editingId === workspace.id}
               isBusy={busyId === workspace.id}
               deleteRule={canDeleteWorkspace(workspaces, workspace)}
-              editingName={editingName}
-              editingIcon={editingIcon}
-              editingError={editingError}
-              onEditingNameChange={handleEditingNameChange}
-              onEditingIconChange={handleEditingIconChange}
-              onSubmitEdit={submitEdit}
-              onCancelEdit={cancelEdit}
               onSelectActive={selectActive}
               onStartEdit={startEdit}
               onSetDefault={handleSetDefault}
@@ -135,6 +129,18 @@ export function WorkspaceSettingsSection() {
       </Card>
 
       <CreateWorkspaceDialog open={createOpen} onOpenChange={setCreateOpen} />
+
+      <EditWorkspaceDialog
+        workspace={editingWorkspace}
+        isBusy={editingWorkspace !== null && busyId === editingWorkspace.id}
+        editingName={editingName}
+        editingIcon={editingIcon}
+        editingError={editingError}
+        onEditingNameChange={handleEditingNameChange}
+        onEditingIconChange={handleEditingIconChange}
+        onSubmit={submitEdit}
+        onCancel={cancelEdit}
+      />
 
       <ConfirmActionDialog
         open={deleteTarget !== null}

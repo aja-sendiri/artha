@@ -24,11 +24,18 @@ import {
   notificationsFilterParser,
   notificationsLimitParser,
   resolveNotificationDraftPath,
+  resolveNotificationHighlightPath,
+  resolveNotificationPath,
   shouldPollNotifications,
   shouldSkipStaleOffsetFetch,
   type NotificationItem,
   type UseNotificationsResult,
 } from '@/features/notifications';
+import { trackLatestNotification } from '@/features/notifications/utils/notification-alert';
+import {
+  groupNotificationsByDay,
+  resolveNotificationKind,
+} from '@/features/notifications/utils/notification-formatters';
 
 const DRAFT_UUID = '11111111-2222-4333-8444-555555555555';
 const WS_UUID = '30000000-0000-4000-8000-000000000001';
@@ -120,8 +127,19 @@ describe('notification formatters', () => {
   test('validates action_draft_id before building approval deep link', () => {
     expect(resolveNotificationDraftPath(DRAFT_UUID)).toBe(`/approvals?draft=${DRAFT_UUID}`);
     expect(resolveNotificationDraftPath(null)).toBeNull();
+    const question = { title: 'AI menunggu jawaban Anda', action_draft_id: null } as NotificationItem;
+    expect(resolveNotificationPath(question)).toBe('/chat');
+    expect(resolveNotificationPath({ ...question, title: 'Email terkirim' })).toBeNull();
     expect(resolveNotificationDraftPath('not-a-uuid')).toBeNull();
     expect(resolveNotificationDraftPath('javascript:alert(1)')).toBeNull();
+  });
+
+  test('validates notification id before building highlight deep link', () => {
+    expect(resolveNotificationHighlightPath(SAMPLE_ITEM.id)).toBe(
+      `/notifications?highlight=${SAMPLE_ITEM.id}`,
+    );
+    expect(resolveNotificationHighlightPath('not-a-uuid')).toBe('/notifications');
+    expect(resolveNotificationHighlightPath('javascript:alert(1)')).toBe('/notifications');
   });
 
   test('formats relative timestamps in Bahasa Indonesia', () => {
@@ -132,6 +150,56 @@ describe('notification formatters', () => {
     expect(formatNotificationRelativeTime('2026-12-22T10:00:00.000Z', base)).toBe('Kemarin');
     expect(formatNotificationRelativeTime('2026-12-20T10:00:00.000Z', base)).toBe('3 hari lalu');
     expect(formatNotificationRelativeTime('invalid-date', base)).toBe('-');
+  });
+});
+
+describe('notification alert', () => {
+  test('alerts only for unread items newer than the latest one seen', () => {
+    const at = (minute: number, is_read = false) =>
+      ({ created_at: new Date(Date.UTC(2026, 11, 28, 1, minute)).toISOString(), is_read }) as NotificationItem;
+    const first = trackLatestNotification([at(5)], null);
+    expect(first.hasNew).toBe(false);
+    expect(trackLatestNotification([at(5)], first.latestMs).hasNew).toBe(false);
+    expect(trackLatestNotification([at(6), at(5)], first.latestMs).hasNew).toBe(true);
+    expect(trackLatestNotification([at(6, true), at(5)], first.latestMs).hasNew).toBe(false);
+
+    const afterDelete = trackLatestNotification([at(4)], first.latestMs);
+    expect(afterDelete).toEqual({ latestMs: first.latestMs, hasNew: false });
+    const empty = trackLatestNotification([], null);
+    expect(trackLatestNotification([at(1)], empty.latestMs).hasNew).toBe(true);
+  });
+});
+
+describe('notification kinds and day groups', () => {
+  test('maps every title the backend creates to its icon kind', () => {
+    const kinds = {
+      'AI menunggu jawaban Anda': 'question',
+      'Draf menunggu persetujuan': 'pending',
+      'Email terkirim': 'sent',
+      'Email gagal terkirim': 'failed',
+      'Email tidak terkirim': 'failed',
+      'Eksekusi draf gagal': 'failed',
+      'Pembelian dicatat': 'recorded',
+      'Pesan siap dikirim manual': 'other',
+    };
+    for (const [title, kind] of Object.entries(kinds)) {
+      expect(resolveNotificationKind(title)).toBe(kind);
+    }
+  });
+
+  test('splits at local midnight and hides empty groups', () => {
+    const midnight = new Date(2026, 11, 28).getTime();
+    const at = (id: string, ms: number) =>
+      ({ id, created_at: new Date(ms).toISOString() }) as NotificationItem;
+    const today = at('today', midnight);
+    const yesterday = at('yesterday', midnight - 1);
+    const now = midnight + 3_600_000;
+    expect(groupNotificationsByDay([today, yesterday], now)).toEqual([
+      { label: 'Hari ini', items: [today] },
+      { label: 'Sebelumnya', items: [yesterday] },
+    ]);
+    expect(groupNotificationsByDay([yesterday], now)).toHaveLength(1);
+    expect(groupNotificationsByDay([], now)).toEqual([]);
   });
 });
 

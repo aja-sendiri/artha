@@ -1,5 +1,5 @@
 import { memo } from 'react';
-import { CheckIcon, CopyIcon } from 'lucide-react';
+import { CheckIcon, CopyIcon, Undo2Icon } from 'lucide-react';
 import { ChatMarkdown } from '@/components/custom/chat-markdown';
 import {
   Attachment,
@@ -21,6 +21,7 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
+import { isOptimisticMessage } from '../hooks/chat-state';
 import { useChatMessageActions } from '../hooks/useChatMessageActions';
 import type { ChatMessageResource } from '../types/schema';
 import { formatFileSize } from '../utils/chat-commands';
@@ -33,11 +34,13 @@ import { FileTypeIcon } from './file-type-icon';
 export interface ChatMessageItemProps {
   readonly message: ChatMessageResource;
   readonly isMobile?: boolean;
+  readonly onRewind?: (message: ChatMessageResource) => void;
 }
 
 export const ChatMessageItem = memo(function ChatMessageItem({
   message,
   isMobile = false,
+  onRewind,
 }: ChatMessageItemProps) {
   const { copied, handleCopy } = useChatMessageActions(message.content);
 
@@ -126,6 +129,19 @@ export const ChatMessageItem = memo(function ChatMessageItem({
                   </TooltipContent>
                 ) : null}
               </Tooltip>
+            ) : null}
+            {onRewind !== undefined && !isOptimisticMessage(message) ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                onClick={() => onRewind(message)}
+                aria-label="Putar balik ke pesan ini"
+                title="Putar balik ke pesan ini"
+                className={iconButtonClass}
+              >
+                <Undo2Icon aria-hidden="true" className="size-3.5" />
+              </Button>
             ) : null}
             <Button
               type="button"

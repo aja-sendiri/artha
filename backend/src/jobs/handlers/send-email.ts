@@ -1,10 +1,11 @@
 import { z } from 'zod';
 import { GmailReconnectError } from '../../lib/google-oauth.js';
+import { renderEmailHtml } from '../../lib/email-layout.js';
 import { sendEmail, type OutgoingEmail, type SendEmail } from '../../lib/mailer.js';
 import type { SendEmailJobPayload } from '../job-queue.dto.js';
 import { sanitizeJobError } from '../postgres-job-queue.js';
 import type { JobHandler, JobHandlerContext } from '../worker-runner.js';
-import { buildContactEmail } from './send-email.content.js';
+import { buildContactEmail, parseEmail } from './send-email.content.js';
 import type { SendEmailRepository } from './send-email.dto.js';
 import { createPostgresSendEmailRepository } from './send-email.repository.js';
 
@@ -14,12 +15,6 @@ const payloadSchema = z.object({
   workspace_id: z.uuid(),
   notification_id: z.uuid().optional(),
 });
-
-const emailSchema = z.string().trim().pipe(z.email());
-
-function parseEmail(value: string | null): string | undefined {
-  return emailSchema.safeParse(value).data;
-}
 
 async function recordAfterSend(record: () => Promise<void>): Promise<void> {
   try {
@@ -49,7 +44,7 @@ async function sendContactEmail(
       event: 'email_skipped',
       metadata: { reason },
       title: 'Email tidak terkirim',
-      body: `Email untuk draf "${context.title}" tidak terkirim karena ${reason}.`,
+      body: `Draf "${context.title}" sudah dicatat, tetapi emailnya tidak terkirim karena ${reason}.`,
     });
     return;
   }
@@ -113,6 +108,12 @@ async function sendOwnerEmail(
     fromName: 'Artha',
     subject: context.title,
     text: context.body,
+    html: renderEmailHtml({
+      sender: 'Artha',
+      title: context.title,
+      text: context.body,
+      art: 'message',
+    }),
     messageKey: job.id,
   });
   await recordAfterSend(() => repo.recordOwnerEmailSent(payload, messageId));

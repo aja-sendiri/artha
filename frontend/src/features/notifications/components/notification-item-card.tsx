@@ -1,16 +1,17 @@
-import { ArrowUpRightIcon, CheckIcon } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
+import { CheckIcon, ChevronRightIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { NotificationKindIcon } from '@/features/notifications/components/notification-kind-icon';
 import type { NotificationItem } from '@/features/notifications/types/schema';
 import {
   formatNotificationRelativeTime,
-  getNotificationChannelLabel,
-  resolveNotificationDraftPath,
+  resolveNotificationPath,
 } from '@/features/notifications/utils/notification-formatters';
+import { cn } from '@/lib/utils';
 
 export interface NotificationItemCardProps {
   readonly item: NotificationItem;
   readonly isMarking?: boolean;
+  readonly isHighlighted?: boolean;
   readonly onOpen: (item: NotificationItem) => void;
   readonly onMarkRead: (id: string) => void;
 }
@@ -18,86 +19,90 @@ export interface NotificationItemCardProps {
 export function NotificationItemCard({
   item,
   isMarking = false,
+  isHighlighted = false,
   onOpen,
   onMarkRead,
 }: NotificationItemCardProps) {
-  const draftPath = resolveNotificationDraftPath(item.action_draft_id);
+  const hasTarget = resolveNotificationPath(item) !== null;
+  const isInteractive = hasTarget || !item.is_read;
 
   return (
     <article
-      className={
-        item.is_read
-          ? 'flex flex-col gap-3 rounded-lg border border-border bg-card p-4 transition-colors sm:flex-row sm:items-start sm:justify-between'
-          : 'flex flex-col gap-3 rounded-lg border border-terracotta/30 bg-card p-4 shadow-xs transition-colors sm:flex-row sm:items-start sm:justify-between'
-      }
+      id={`notification-${item.id}`}
+      data-highlighted={isHighlighted ? 'true' : undefined}
+      className={cn(
+        'relative flex min-h-16 scroll-mt-24 items-start gap-3 border-l-[3px] px-4 py-3.5 transition-colors duration-150 first:rounded-tl-[calc(var(--radius-xl)-1px)] last:rounded-bl-[calc(var(--radius-xl)-1px)] motion-reduce:transition-none',
+        isHighlighted
+          ? 'border-l-primary bg-accent dark:bg-accent/55'
+          : item.is_read
+            ? 'border-l-transparent bg-card'
+            : 'border-l-primary bg-accent/55 dark:bg-accent/35',
+        isInteractive &&
+          (isHighlighted
+            ? 'hover:bg-accent active:bg-primary/15 dark:hover:bg-accent/70'
+            : item.is_read
+              ? 'hover:bg-muted/40 active:bg-muted/65'
+              : 'hover:bg-accent/90 active:bg-accent dark:hover:bg-accent/55'),
+      )}
     >
-      <button
-        type="button"
-        onClick={() => onOpen(item)}
-        className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-start gap-3 rounded-md text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-      >
-        <span
-          aria-hidden="true"
-          className={
-            item.is_read
-              ? 'mt-1.5 size-2.5 shrink-0 rounded-full bg-muted'
-              : 'mt-1.5 size-2.5 shrink-0 rounded-full bg-terracotta'
-          }
-        />
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h3
-              className={
-                item.is_read
-                  ? 'text-sm font-medium text-foreground/85'
-                  : 'text-sm font-semibold text-foreground'
-              }
-            >
-              {item.title}
-            </h3>
-            {!item.is_read ? (
-              <Badge variant="warning" className="text-[11px]">
-                Belum dibaca
-              </Badge>
-            ) : null}
-            <Badge variant="outline" className="text-[11px]">
-              {getNotificationChannelLabel(item.channel)}
-            </Badge>
-          </div>
-          <p className="text-sm text-muted-foreground">{item.body}</p>
-          <span className="text-xs text-muted-foreground tabular-nums">
-            {formatNotificationRelativeTime(item.created_at)}
-          </span>
-        </div>
-      </button>
+      <NotificationKindIcon item={item} />
 
-      <div className="flex shrink-0 flex-wrap items-center gap-2 sm:pl-2">
-        {!item.is_read ? (
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={isMarking}
-            onClick={() => onMarkRead(item.id)}
-            className="min-h-11 flex-1 cursor-pointer disabled:cursor-not-allowed sm:min-h-9 sm:flex-none"
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <div className="flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-3">
+          <h3
+            className={cn(
+              'min-w-0 text-sm text-foreground',
+              item.is_read ? 'font-medium' : 'font-semibold',
+            )}
           >
-            <CheckIcon data-icon="inline-start" />
-            Tandai dibaca
-          </Button>
-        ) : null}
-        {draftPath !== null ? (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={() => onOpen(item)}
-            className="min-h-11 flex-1 cursor-pointer sm:min-h-9 sm:flex-none"
+            {isInteractive ? (
+              <button
+                type="button"
+                onClick={() => onOpen(item)}
+                className="cursor-pointer text-left outline-none after:absolute after:inset-0 after:content-[''] focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset"
+              >
+                {item.title}
+                {!item.is_read ? <span className="sr-only"> (belum dibaca)</span> : null}
+              </button>
+            ) : (
+              item.title
+            )}
+          </h3>
+          <time
+            dateTime={item.created_at}
+            className={cn(
+              'shrink-0 text-xs tabular-nums',
+              item.is_read
+                ? 'text-muted-foreground'
+                : 'font-medium text-accent-foreground',
+            )}
           >
-            Lihat draf
-            <ArrowUpRightIcon data-icon="inline-end" />
-          </Button>
-        ) : null}
+            {formatNotificationRelativeTime(item.created_at)}
+          </time>
+        </div>
+        <p className="text-sm break-words text-muted-foreground">{item.body}</p>
       </div>
+
+      {!item.is_read ? (
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          disabled={isMarking}
+          title="Tandai dibaca"
+          aria-label={`Tandai dibaca: ${item.title}`}
+          onClick={() => onMarkRead(item.id)}
+          className="relative z-10 hidden size-9 shrink-0 cursor-pointer text-accent-foreground hover:bg-primary/15 hover:text-accent-foreground disabled:cursor-not-allowed sm:inline-flex"
+        >
+          <CheckIcon />
+        </Button>
+      ) : null}
+      {hasTarget ? (
+        <ChevronRightIcon
+          aria-hidden="true"
+          className="size-4 shrink-0 self-center text-muted-foreground"
+        />
+      ) : null}
     </article>
   );
 }

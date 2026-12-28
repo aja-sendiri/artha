@@ -154,6 +154,7 @@ export interface AgentRunRepository {
     workspaceId: string,
     update: CompleteRunInput,
   ): Promise<boolean>;
+  notifyWaitingInput?(userId: string, workspaceId: string, question: string): Promise<void>;
   failRun(
     runId: string,
     userId: string,

@@ -34,7 +34,7 @@ export function NotificationPagination({
   onPageChange,
   onLimitChange,
 }: NotificationPaginationProps) {
-  if (total <= 0) {
+  if (total <= NOTIFICATION_PAGE_LIMITS[0]) {
     return null;
   }
 
@@ -59,7 +59,7 @@ export function NotificationPagination({
   return (
     <nav
       aria-label="Navigasi halaman notifikasi"
-      className="flex min-w-0 flex-col gap-3 rounded-lg border border-border bg-card px-4 py-3 text-sm text-card-foreground lg:flex-row lg:items-center lg:justify-between"
+      className="flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-card px-4 py-3 text-sm text-card-foreground lg:flex-row lg:items-center lg:justify-between"
     >
       <p className="text-muted-foreground tabular-nums">
         Menampilkan{' '}

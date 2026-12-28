@@ -19,6 +19,7 @@ import {
   parseEnqueueMessageRequest,
   parseListConversationsLimit,
   parseRenameConversationRequest,
+  parseRewindConversationRequest,
   parseRunIdParam,
 } from './chat.request.js';
 import {
@@ -42,6 +43,7 @@ import {
   listWorkspaceActionPolicies,
   renameConversation,
   requireRunForEvents,
+  rewindConversation,
 } from './chat.service.js';
 import { createRunEventsSseResponse } from './chat.sse.js';
 
@@ -120,6 +122,25 @@ export function createChatHandlers(deps: ChatControllerDeps = {}) {
         c,
         toConversationResource(updated),
         'Judul percakapan diperbarui',
+      );
+    },
+
+    async handleRewindConversation(
+      c: Context<{ Variables: WorkspaceVariables }>,
+    ): Promise<Response> {
+      const conversationId = parseConversationIdParam(c);
+      const messageId = await parseRewindConversationRequest(c);
+      const cancelledDrafts = await rewindConversation(
+        conversationId,
+        messageId,
+        c.get('user').id,
+        c.get('workspaceId'),
+        repo,
+      );
+      return successResponse(
+        c,
+        { cancelled_draft_count: cancelledDrafts },
+        'Percakapan diputar balik',
       );
     },
 

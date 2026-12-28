@@ -89,6 +89,7 @@ export {
   buildNotificationBellAriaLabel,
   formatNotificationRelativeTime,
   formatUnreadBadge,
-  getNotificationChannelLabel,
   resolveNotificationDraftPath,
+  resolveNotificationHighlightPath,
+  resolveNotificationPath,
 } from '@/features/notifications/utils/notification-formatters';

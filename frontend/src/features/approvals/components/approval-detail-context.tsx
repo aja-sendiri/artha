@@ -161,7 +161,7 @@ export function ApprovalDetailContext({
                     <li key={entry.id} className="flex flex-col gap-0.5 text-sm">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="font-medium text-foreground">
-                          {formatAuditEventLabel(entry.event)}
+                          {formatAuditEventLabel(entry.event, entry.metadata)}
                         </span>
                         <span className="text-xs text-muted-foreground tabular-nums">
                           {formatTimestampId(entry.created_at)}

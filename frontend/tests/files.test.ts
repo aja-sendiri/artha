@@ -35,6 +35,7 @@ import {
 } from '@/features/files/hooks/files-url-state';
 import { isWorkspaceActionStale } from '@/features/files/hooks/useFileActions';
 import {
+  FILE_FAILED_HINT,
   formatFileRelativeDate,
   getFileStatusBadgeConfig,
   getSourceTypeLabel,
@@ -248,11 +249,11 @@ describe('files url state and pagination helpers', () => {
   test('formats statuses, source labels, and relative dates in Bahasa Indonesia', () => {
     expect(getFileStatusBadgeConfig('pending')).toEqual({
       status: 'pending',
-      label: 'Menunggu',
+      label: 'Belum dibaca AI',
     });
     expect(getFileStatusBadgeConfig('processing')).toEqual({
       status: 'executing',
-      label: 'Diproses',
+      label: 'Sedang dibaca AI',
     });
     expect(getSourceTypeLabel('chat_text')).toBe('Teks');
     expect(getSourceTypeLabel('image')).toBe('Gambar');
@@ -287,6 +288,32 @@ describe('files UI components SSR rendering', () => {
     expect(html).not.toContain('md:hidden');
     expect(html).not.toContain('font-mono');
     expect(html).not.toContain('<select');
+    expect(html).toContain('aria-label="Aksi untuk nota-kopi-mei.pdf"');
+    expect(html).not.toContain(FILE_FAILED_HINT);
+  });
+
+  test('explains failed files and hides pagination when one page is enough', () => {
+    const html = renderToStaticMarkup(
+      createElement(FilesList, {
+        items: [{ ...SAMPLE_FILE, ai_status: 'failed' }],
+        downloadingId: null,
+        deletingId: null,
+        onDownload: () => {},
+        onRequestDelete: () => {},
+      }),
+    );
+    expect(html).toContain(FILE_FAILED_HINT);
+    expect(
+      renderToStaticMarkup(
+        createElement(FilesPagination, {
+          total: 20,
+          page: 1,
+          limit: 20,
+          onPageChange: () => {},
+          onLimitChange: () => {},
+        }),
+      ),
+    ).toBe('');
   });
 
   test('renders FilesBanners with mobile 44px close buttons and fixed drop overlay', () => {
@@ -340,6 +367,7 @@ describe('files UI components SSR rendering', () => {
     expect(toolbarHtml).not.toContain('>Reset filter<');
     expect(toolbarHtml).toContain('flex items-center gap-2');
     expect(toolbarHtml).toContain('min-w-0 flex-1');
+    expect(toolbarHtml).toContain('Terbaca AI');
     expect(toolbarHtml).toContain('sm:w-48 sm:flex-none');
     expect(toolbarHtml).toContain('data-slot="select-trigger"');
     expect(toolbarHtml).toContain('role="combobox"');

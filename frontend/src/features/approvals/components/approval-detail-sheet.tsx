@@ -1,7 +1,9 @@
+import { useState } from 'react';
 import {
   AlertCircleIcon,
   CheckIcon,
   Loader2Icon,
+  PencilIcon,
   RotateCcwIcon,
   TriangleAlertIcon,
   XIcon,
@@ -29,7 +31,9 @@ import {
   resolveCanonicalActionLabel,
   resolveDraftRiskLevel,
 } from '@/features/approvals/utils/approval-formatters';
+import { getMissingEmailWarning } from '@/features/approvals/utils/approval-detail-helpers';
 import { ApprovalDetailContext } from './approval-detail-context';
+import { ApprovalEditForm } from './approval-edit-form';
 import { RiskLevelBadge } from './approval-meta-badges';
 import { ApprovalPayloadPreview } from './approval-payload-preview';
 
@@ -43,6 +47,8 @@ export interface ApprovalDetailSheetProps {
   readonly onRequestDecision: (draft: ActionDraft, decision: ApprovalDecision) => void;
   readonly onRetryDraft: (draft: ActionDraft) => void;
   readonly isRetrying: boolean;
+  readonly workspaceId: string | null;
+  readonly onDraftSaved: (draft: ActionDraft) => void;
 }
 
 const STATUS_TO_SEMANTIC: Record<ApprovalStatus, SemanticStatus> = {
@@ -64,14 +70,25 @@ export function ApprovalDetailSheet({
   onRequestDecision,
   onRetryDraft,
   isRetrying,
+  workspaceId,
+  onDraftSaved,
 }: ApprovalDetailSheetProps) {
   const isMobile = useIsMobile();
   const isPending = draft?.status === 'pending_review';
   const isFailed = draft?.status === 'failed';
   const isExecuting = draft?.status === 'executing';
+  const [editingDraftId, setEditingDraftId] = useState<string | null>(null);
+  const emailWarning = draft === null ? null : getMissingEmailWarning(draft);
+  const isEditing = open && isPending && draft.id === editingDraftId;
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
+    <Sheet
+      open={open}
+      onOpenChange={(nextOpen) => {
+        setEditingDraftId(null);
+        onOpenChange(nextOpen);
+      }}
+    >
       <SheetContent
         side={isMobile ? 'bottom' : 'right'}
         className={
@@ -122,7 +139,20 @@ export function ApprovalDetailSheet({
           )}
         </SheetHeader>
 
-        <div className="flex-1 overflow-y-auto p-4">
+        {isEditing && (
+          <ApprovalEditForm
+            key={draft.id}
+            draft={draft}
+            workspaceId={workspaceId}
+            onCancel={() => setEditingDraftId(null)}
+            onSaved={(updated) => {
+              setEditingDraftId(null);
+              onDraftSaved(updated);
+            }}
+          />
+        )}
+
+        <div className="flex-1 overflow-y-auto p-4" hidden={isEditing}>
           {isLoading && (
             <div className="flex flex-col gap-5" role="status" aria-live="polite" aria-busy="true">
               <span className="sr-only">Memuat detail persetujuan</span>
@@ -154,6 +184,14 @@ export function ApprovalDetailSheet({
                   <TriangleAlertIcon />
                   <AlertTitle>Potensi duplikat</AlertTitle>
                   <AlertDescription>{draft.duplicate_warning}</AlertDescription>
+                </Alert>
+              )}
+
+              {emailWarning !== null && (
+                <Alert variant="warning">
+                  <TriangleAlertIcon />
+                  <AlertTitle>Email tidak akan terkirim</AlertTitle>
+                  <AlertDescription>{emailWarning}</AlertDescription>
                 </Alert>
               )}
 
@@ -207,7 +245,7 @@ export function ApprovalDetailSheet({
           )}
         </div>
 
-        {(isPending || isFailed) && draft !== null && (
+        {(isPending || isFailed) && !isEditing && (
           <SheetFooter
             className={
               isMobile
@@ -217,6 +255,15 @@ export function ApprovalDetailSheet({
           >
             {isPending && (
               <div className={isMobile ? 'grid grid-cols-2 gap-2' : 'flex items-center gap-2'}>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setEditingDraftId(draft.id)}
+                  className="col-span-2 min-h-11 cursor-pointer sm:min-h-9"
+                >
+                  <PencilIcon data-icon="inline-start" />
+                  Edit draf
+                </Button>
                 <Button
                   type="button"
                   variant="outline"

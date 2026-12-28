@@ -274,6 +274,19 @@ export function createSupabaseAgentRunRepository(): AgentRunRepository {
       return Array.isArray(data) && data.length > 0;
     },
 
+    async notifyWaitingInput(userId, workspaceId, question) {
+      const { error } = await getSupabaseAdmin().from('notifications').insert({
+        user_id: userId,
+        workspace_id: workspaceId,
+        channel: 'in_app',
+        title: 'AI menunggu jawaban Anda',
+        body: question,
+      });
+      if (error !== null) {
+        console.error('Failed to write waiting input notification:', error.message);
+      }
+    },
+
     async failRun(runId, userId, workspaceId, sanitizedError, stepsUsed) {
       const supabase = getSupabaseAdmin();
       const { data, error } = await supabase

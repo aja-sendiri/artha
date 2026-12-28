@@ -12,6 +12,7 @@ import type {
   JobRecord,
   JobType,
   ScheduledTaskRunJobPayload,
+  ReadImageJobPayload,
   SendEmailJobPayload,
   SqlQueryExecutor,
   SyncGmailJobPayload,
@@ -19,6 +20,7 @@ import type {
 import { enqueueSyncGmailForExecutor } from './sync-gmail-enqueue.js';
 
 const DEFAULT_MAX_ATTEMPTS = 3;
+const READ_IMAGE_MAX_ATTEMPTS = 5;
 const MIN_MAX_ATTEMPTS = 1;
 const MAX_MAX_ATTEMPTS = 10;
 const DEFAULT_ERROR_MAX_LENGTH = 300;
@@ -39,6 +41,7 @@ const jobRowSchema = z.object({
     'send_email',
     'sync_gmail',
     'scheduled_task_run',
+    'read_image',
   ]),
   workspace_id: z.string().nullable().default(null),
   payload: z.record(z.string(), z.unknown()).default({}),
@@ -144,12 +147,12 @@ export function createPostgresJobQueue(executor: SqlQueryExecutor): JobQueue {
   ): Promise<JobRecord> {
     const target = options?.tx ?? executor;
     const maxAttempts = clampMaxAttempts(options?.maxAttempts);
-    const runAfterIso = (options?.runAfter ?? new Date()).toISOString();
+    const runAfterIso = options?.runAfter?.toISOString() ?? null;
     const serializedPayload = JSON.stringify(payload);
 
     const inserted = await target.query(
       `insert into public.job_queue (job_type, workspace_id, payload, idempotency_key, status, attempts, max_attempts, run_after, user_id, ref_id)
-       values ($1, $2, $3::jsonb, $4, 'queued', 0, $5, $6::timestamptz, $7, $8)
+       values ($1, $2, $3::jsonb, $4, 'queued', 0, $5, coalesce($6::timestamptz, now()), $7, $8)
        on conflict (idempotency_key) do nothing
        returning ${JOB_COLUMNS}`,
       [
@@ -261,6 +264,17 @@ export function createPostgresJobQueue(executor: SqlQueryExecutor): JobQueue {
         },
         idempotencyKey,
         options,
+      );
+    },
+
+    async enqueueReadImage(payload: ReadImageJobPayload): Promise<JobRecord> {
+      return enqueueJob(
+        'read_image',
+        payload.workspace_id,
+        { userId: payload.user_id, refId: payload.context_file_id },
+        { ...payload },
+        `read_image:${payload.context_file_id}`,
+        { maxAttempts: READ_IMAGE_MAX_ATTEMPTS },
       );
     },
 

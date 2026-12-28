@@ -6,6 +6,7 @@ import {
   normalizeSearchQuery,
 } from '../approvals/approvals.queries.js';
 import type {
+  ContextAiResultDto,
   ContextAuditLogInputDto,
   ContextFileRowDto,
   ContextFileScope,
@@ -13,6 +14,7 @@ import type {
   ContextsRepository,
   CreateContextRecordInput,
   ListContextsQueryDto,
+  PendingImageDto,
 } from './contexts.dto.js';
 import {
   DEFAULT_CONTEXTS_LIMIT,
@@ -74,6 +76,10 @@ const contextFileRowSchema = z.object({
   created_at: z.string(),
   updated_at: z.string(),
 });
+
+const pendingImagesSchema = z.array(
+  contextFileRowSchema.pick({ id: true, user_id: true, workspace_id: true }),
+);
 
 const contextFileRowsSchema = z.array(contextFileRowSchema);
 
@@ -228,6 +234,40 @@ export const supabaseContextsRepository: ContextsRepository = {
     }
 
     return parseRow(data);
+  },
+
+  async listPendingImages(limit: number): Promise<PendingImageDto[]> {
+    const { data, error } = await getSupabaseAdmin()
+      .from('context_files')
+      .select('id, user_id, workspace_id')
+      .eq('source_type', 'image')
+      .eq('ai_status', 'pending')
+      .not('storage_path', 'is', null)
+      .order('created_at', { ascending: true })
+      .limit(limit);
+
+    if (error !== null) {
+      throwSanitizedContextsDbError('listPendingImages', error);
+    }
+    return pendingImagesSchema.parse(data ?? []);
+  },
+
+  async updateAiResult(
+    id: string,
+    userId: string,
+    workspaceId: string,
+    result: ContextAiResultDto,
+  ): Promise<void> {
+    const { error } = await getSupabaseAdmin()
+      .from('context_files')
+      .update(result)
+      .eq('id', id)
+      .eq('user_id', userId)
+      .eq('workspace_id', workspaceId);
+
+    if (error !== null) {
+      throwSanitizedContextsDbError('updateAiResult', error);
+    }
   },
 
   async deleteById(id: string, userId: string, workspaceId: string): Promise<boolean> {

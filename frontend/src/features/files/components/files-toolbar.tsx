@@ -8,7 +8,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import type { FilesStatusFilter } from '../hooks/files-url-state';
+import {
+  FILES_STATUS_FILTERS,
+  type FilesStatusFilter,
+} from '@/features/files/hooks/files-url-state';
+import { getFileStatusBadgeConfig } from '@/features/files/utils/files-formatters';
 
 export interface FilesToolbarProps {
   readonly searchQuery: string;
@@ -22,13 +26,10 @@ export interface FilesToolbarProps {
 const STATUS_OPTIONS: ReadonlyArray<{
   readonly value: FilesStatusFilter;
   readonly label: string;
-}> = [
-  { value: 'all', label: 'Semua status' },
-  { value: 'pending', label: 'Menunggu' },
-  { value: 'processing', label: 'Diproses' },
-  { value: 'completed', label: 'Selesai' },
-  { value: 'failed', label: 'Gagal' },
-];
+}> = FILES_STATUS_FILTERS.map((value) => ({
+  value,
+  label: value === 'all' ? 'Semua status' : getFileStatusBadgeConfig(value).label,
+}));
 
 export function FilesToolbar({
   searchQuery,
@@ -49,7 +50,7 @@ export function FilesToolbar({
   }
 
   return (
-    <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center">
+    <div className="flex min-w-0 items-center gap-2">
       <div className="relative min-w-0 flex-1">
         <SearchIcon
           aria-hidden="true"
@@ -81,7 +82,7 @@ export function FilesToolbar({
         <Select value={statusFilter} onValueChange={handleStatusChange}>
           <SelectTrigger
             aria-label="Filter status pemrosesan"
-            className="min-h-11 min-w-0 flex-1 bg-background data-[size=default]:h-11 sm:min-h-9 sm:w-48 sm:flex-none sm:data-[size=default]:h-9"
+            className="min-h-11 w-36 bg-background data-[size=default]:h-11 sm:min-h-9 sm:w-48 sm:flex-none sm:data-[size=default]:h-9"
           >
             <SelectValue placeholder="Semua status">{selectedStatusLabel}</SelectValue>
           </SelectTrigger>
@@ -102,7 +103,7 @@ export function FilesToolbar({
             onClick={onResetFilters}
             aria-label="Reset filter"
             title="Reset filter"
-            className="size-11 shrink-0 cursor-pointer rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground sm:size-9"
+            className="hidden size-9 shrink-0 cursor-pointer rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground sm:inline-flex"
           >
             <XIcon className="size-4" aria-hidden="true" />
           </Button>

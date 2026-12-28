@@ -61,6 +61,11 @@ export interface ApprovalExecutorTx {
     userId: string,
     workspaceId: string,
   ): Promise<{ readonly id: string; readonly name: string; readonly stock_qty: number } | null>;
+  getContactForUser(
+    contactId: string,
+    userId: string,
+    workspaceId: string,
+  ): Promise<{ readonly name: string; readonly email: string | null } | null>;
   insertStockMovement(input: StockMovementInsertInput): Promise<void>;
   markDraftExecuted(
     draftId: string,

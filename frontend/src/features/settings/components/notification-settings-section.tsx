@@ -17,15 +17,20 @@ export function NotificationSettingsSection() {
         <CardDescription>Atur cara Artha memberi kabar kepada Anda.</CardDescription>
       </CardHeader>
 
-      <CardContent className="flex flex-col gap-3">
-        <div className="flex items-center justify-between gap-4 rounded-lg border border-border p-4">
-          <div className="flex flex-col gap-1">
-            <span className="text-sm font-medium">Di dalam aplikasi</span>
-            <p className="text-sm text-muted-foreground">
+      <CardContent className="flex flex-col gap-2.5">
+        <div className="flex items-center justify-between gap-3 rounded-lg border border-border p-3 sm:px-4 sm:py-3">
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <span className="text-sm font-medium text-foreground">Di dalam aplikasi</span>
+            <p className="text-xs leading-relaxed text-muted-foreground">
               Hasil persetujuan selalu muncul di halaman Notifikasi.
             </p>
           </div>
-          <Badge variant="outline">Selalu aktif</Badge>
+          <Badge
+            variant="outline"
+            className="shrink-0 border-emerald-200 bg-emerald-50 whitespace-nowrap text-emerald-700 dark:border-emerald-800/60 dark:bg-emerald-950/60 dark:text-emerald-300"
+          >
+            Aktif
+          </Badge>
         </div>
 
         {error !== null ? (
@@ -47,26 +52,36 @@ export function NotificationSettingsSection() {
         ) : enabled === null ? (
           <div
             aria-busy="true"
-            className="flex items-center justify-between gap-4 rounded-lg border border-border p-4"
+            className="flex items-center justify-between gap-3 rounded-lg border border-border p-3 sm:px-4 sm:py-3"
           >
-            <div className="flex flex-col gap-1">
-              <span className="text-sm font-medium">Email</span>
-              <p className="text-sm text-muted-foreground">
+            <div className="flex min-w-0 flex-col gap-0.5">
+              <span className="text-sm font-medium text-foreground">Email</span>
+              <p className="text-xs leading-relaxed text-muted-foreground">
                 Kirim kabar ke email akun Anda saat email ke pemasok atau pelanggan terkirim.
               </p>
             </div>
             <Skeleton
               aria-hidden="true"
-              className="h-6 w-10 shrink-0 rounded-full motion-reduce:animate-none"
+              className="h-[25px] w-[45px] shrink-0 rounded-full motion-reduce:animate-none"
             />
           </div>
         ) : (
-          <div className="flex items-center justify-between gap-4 rounded-lg border border-border p-4">
-            <div className="flex flex-col gap-1">
-              <label htmlFor="notify-email" className="text-sm font-medium">
+          <div className="flex items-center justify-between gap-3 rounded-lg border border-border p-3 sm:px-4 sm:py-3">
+            <div className="flex min-w-0 flex-col gap-0.5">
+              <label
+                htmlFor="notify-email"
+                className={
+                  busy
+                    ? 'cursor-not-allowed text-sm font-medium text-foreground'
+                    : 'cursor-pointer text-sm font-medium text-foreground'
+                }
+              >
                 Email
               </label>
-              <p id="notify-email-description" className="text-sm text-muted-foreground">
+              <p
+                id="notify-email-description"
+                className="text-xs leading-relaxed text-muted-foreground"
+              >
                 Kirim kabar ke email akun Anda saat email ke pemasok atau pelanggan terkirim.
               </p>
             </div>
@@ -76,6 +91,7 @@ export function NotificationSettingsSection() {
               checked={enabled}
               disabled={busy}
               onCheckedChange={change}
+              className="shrink-0"
             />
           </div>
         )}

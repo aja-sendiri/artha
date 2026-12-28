@@ -123,7 +123,7 @@ export function ApprovalsPage({ approvals }: ApprovalsPageProps) {
     return () => {
       controller.abort();
     };
-  }, [validDraftId, approvals.activeWorkspaceId, cachedDraft?.status, cachedDraft?.retry_count]);
+  }, [validDraftId, approvals.activeWorkspaceId, cachedDraft?.status, cachedDraft?.retry_count, cachedDraft?.updated_at]);
 
   const handleSelectDraft = useCallback(
     (draft: ActionDraft) => {
@@ -140,6 +140,19 @@ export function ApprovalsPage({ approvals }: ApprovalsPageProps) {
       closeDraft();
     },
     [closeDraft],
+  );
+
+  const { refresh } = approvals;
+  const handleDraftSaved = useCallback(
+    (updated: ActionDraft) => {
+      setRemoteState((current) =>
+        current?.draftId === updated.id && current.draft !== null
+          ? { ...current, draft: { ...current.draft, ...updated } }
+          : current,
+      );
+      refresh();
+    },
+    [refresh],
   );
 
   const matchedRemote =
@@ -214,6 +227,8 @@ export function ApprovalsPage({ approvals }: ApprovalsPageProps) {
         onOpenChange={handleSheetOpenChange}
         onRequestDecision={approvals.requestDecision}
         onRetryDraft={approvals.retryDraft}
+        workspaceId={approvals.activeWorkspaceId}
+        onDraftSaved={handleDraftSaved}
         isRetrying={
           activeDetailDraft !== null && approvals.retryingDraftId === activeDetailDraft.id
         }

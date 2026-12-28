@@ -19,6 +19,7 @@ import {
   parseApprovalDecisionRequest,
   parseApprovalIdParam,
   parseCreateApprovalRequest,
+  parseEditApprovalRequest,
   parseListApprovalsRequest,
 } from '../../src/modules/approvals/approvals.request.js';
 import {
@@ -30,6 +31,7 @@ import {
   createApproval,
   decideApproval,
   deleteApproval,
+  editApproval,
   findApprovalById,
   listApprovals,
   listApprovalsWithMeta,
@@ -198,6 +200,23 @@ function createFakeRepo(
       rows.push(created);
       return created;
     },
+    async updatePendingContent(id, expectedUpdatedAt, content, userId, workspaceId) {
+      const index = rows.findIndex(
+        (row) =>
+          row.id === id &&
+          row.status === 'pending_review' &&
+          row.updated_at === expectedUpdatedAt &&
+          row.user_id === userId &&
+          row.workspace_id === workspaceId,
+      );
+      const current = rows[index];
+      if (current === undefined) {
+        return null;
+      }
+      const updated = { ...current, ...content, updated_at: '2026-12-21T08:00:00.000Z' };
+      rows[index] = updated;
+      return updated;
+    },
     async transitionStatus(id, expectedStatus, nextStatus, reviewedAt, userId, workspaceId) {
       const index = rows.findIndex(
         (row) =>
@@ -310,10 +329,10 @@ function createFakeRepo(
         (row) => row.id === id && row.user_id === userId && row.workspace_id === workspaceId,
       );
       if (index === -1) {
-        return false;
+        return null;
       }
-      rows.splice(index, 1);
-      return true;
+      const [removed] = rows.splice(index, 1);
+      return removed === undefined ? null : { title: removed.title };
     },
     async recordAuditLog(entry) {
       auditLogs.push(entry);
@@ -424,6 +443,9 @@ describe('approvals module', () => {
     await expect(deleteApproval(created.id, OWNER_ID, WORKSPACE_A, repo)).rejects.toMatchObject({
       statusCode: 404,
     });
+    expect(auditLogs.slice(1)).toMatchObject([
+      { event: 'approval_deleted', entity_id: created.id, metadata: { title: 'Tambah stok' } },
+    ]);
   });
 
   test('service enforces reject transition, cross-tenant, and cross-workspace IDOR isolation', async () => {
@@ -1070,6 +1092,101 @@ describe('approvals module', () => {
     expect(approved?.status).toBe('approved');
     expect(sessionQueries.some((q) => q.includes('insert into public.audit_logs'))).toBe(true);
     expect(sessionQueries.some((q) => q.includes('public.chat_session_policies'))).toBe(true);
+    expect(sessionQueries.some((q) => q.includes('delete from public.notifications'))).toBe(true);
     expect(enqueued).toHaveLength(1);
+  });
+
+  test('editApproval updates numbers, clears stale presentation, and logs the previous content', async () => {
+    const original = makeDraftRow({
+      payload: {
+        details: [{ label: 'Jumlah', value: '20 kg' }],
+        reference_no: 'PO-1',
+        internal_note: 'keep',
+        items: [
+          { name: 'Gula', quantity: 20, price: 10000, subtotal: 200000 },
+          { name: 'Susu', qty: 5, unit_price: 20000 },
+        ],
+      },
+    });
+    const { repo, auditLogs } = createFakeRepo([original]);
+    const updated = await editApproval(
+      DRAFT_ID,
+      {
+        expected_updated_at: original.updated_at,
+        total_amount: 150000,
+        reference_no: '',
+        items: [{ index: 0, name: 'Gula aren', qty: 15, unit_price: 10000 }],
+        removed_items: [1],
+      },
+      OWNER_ID,
+      WORKSPACE_A,
+      repo,
+    );
+    expect(updated.payload).toEqual({
+      internal_note: 'keep',
+      items: [{ name: 'Gula aren', qty: 15, unit_price: 10000 }],
+    });
+    expect(updated.total_amount).toBe(150000);
+    expect(auditLogs[0]).toMatchObject({
+      event: 'approval_edited',
+      metadata: {
+        changed_fields: ['reference_no', 'items', 'total_amount'],
+        previous: { total_amount: '4500000.00', payload: original.payload },
+      },
+    });
+  });
+
+  test('editApproval rejects stale, decided, foreign, and invalid edits without writing', async () => {
+    const stock = makeDraftRow({
+      action_type: 'stock_adjustment',
+      payload: { items: [{ product_id: CONTACT_WS_B, delta_qty: -3 }] },
+    });
+    const { repo, rows, auditLogs } = createFakeRepo([stock]);
+    const base = { expected_updated_at: stock.updated_at };
+    const edit = (input: object, userId = OWNER_ID, workspaceId = WORKSPACE_A) =>
+      editApproval(DRAFT_ID, { ...base, ...input }, userId, workspaceId, repo);
+
+    await expect(edit({ title: 'X' }, OTHER_USER_ID)).rejects.toMatchObject({ statusCode: 404 });
+    await expect(edit({ title: 'X' }, OWNER_ID, WORKSPACE_B)).rejects.toMatchObject({
+      statusCode: 404,
+    });
+    await expect(
+      edit({ title: 'X', expected_updated_at: '2026-12-20T00:00:00.000Z' }),
+    ).rejects.toMatchObject({ statusCode: 409 });
+    for (const input of [
+      { items: [{ index: 0, qty: 0 }] },
+      { items: [{ index: 0, name: 'Lain' }] },
+      { items: [{ index: 9, qty: 1 }] },
+      { removed_items: [0] },
+    ]) {
+      await expect(edit(input)).rejects.toMatchObject({ statusCode: 400 });
+    }
+    await edit({ title: stock.title });
+    expect(rows[0]).toEqual(stock);
+    expect(auditLogs).toHaveLength(0);
+
+    expect((await edit({ items: [{ index: 0, qty: -2 }] })).payload.items).toEqual([
+      { product_id: CONTACT_WS_B, delta_qty: -2 },
+    ]);
+
+    const decided = createFakeRepo([makeDraftRow({ status: 'approved' })]);
+    await expect(
+      editApproval(DRAFT_ID, { ...base, title: 'X' }, OWNER_ID, WORKSPACE_A, decided.repo),
+    ).rejects.toMatchObject({ statusCode: 409 });
+  });
+
+  test('parseEditApprovalRequest accepts Postgres timestamps and rejects unknown fields', async () => {
+    const parser = new Hono();
+    parser.onError(errorHandler);
+    parser.patch('/', async (c) => c.json(await parseEditApprovalRequest(c)));
+    const send = (body: object) =>
+      parser.request('/', { method: 'PATCH', body: JSON.stringify(body) });
+    const expected_updated_at = '2026-12-21T07:15:00.123456+00:00';
+
+    expect((await send({ expected_updated_at, total_amount: 10 })).status).toBe(200);
+    expect((await send({ total_amount: 10 })).status).toBe(400);
+    expect((await send({ expected_updated_at, total_amount: -1 })).status).toBe(400);
+    expect((await send({ expected_updated_at, message: ' ' })).status).toBe(400);
+    expect((await send({ expected_updated_at, status: 'approved' })).status).toBe(400);
   });
 });

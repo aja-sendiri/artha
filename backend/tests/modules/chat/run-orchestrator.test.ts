@@ -316,7 +316,7 @@ function createFakeEnvironment(products: ProductSummaryRow[] = []) {
       return null;
     },
     async deleteById() {
-      return false;
+      return null;
     },
     async recordAuditLog() {
       return;
@@ -398,7 +398,7 @@ describe('agent run orchestrator', () => {
           title: 'PO Arabika',
           total_amount: 1000000,
           confidence_score: 88,
-          payload: { status: 'executed', qty: 10 },
+          payload: { status: 'executed', items: [{ name: 'Arabika', qty: 10 }] },
         }),
         makeTextStep('Saya telah membuat draf PO Arabika yang menunggu persetujuan Anda.'),
       ],
@@ -428,7 +428,7 @@ describe('agent run orchestrator', () => {
     expect(envFake.drafts.length).toBe(1);
     expect(envFake.drafts[0]?.status).toBe('pending_review');
     expect(envFake.drafts[0]?.workspace_id).toBe(WORKSPACE_A);
-    expect(envFake.drafts[0]?.payload).toEqual({ qty: 10 });
+    expect(envFake.drafts[0]?.payload).toEqual({ items: [{ name: 'Arabika', qty: 10 }] });
     expect(envFake.toolCalls.length).toBe(2);
     expect(envFake.messages.length).toBe(2);
 
@@ -666,6 +666,10 @@ describe('agent run orchestrator', () => {
 
   test('marks run waiting_input and emits run_waiting_input when ask_user is called', async () => {
     const askEnv = createFakeEnvironment();
+    const notified: string[][] = [];
+    askEnv.agentRepo.notifyWaitingInput = async (...args) => {
+      notified.push(args);
+    };
     const model = new MockLanguageModelV4({
       doGenerate: [
         makeToolCallStep('tc-ask-1', 'ask_user', {
@@ -693,6 +697,7 @@ describe('agent run orchestrator', () => {
     );
 
     expect(outcome.status).toBe('waiting_input');
+    expect(notified).toEqual([[OWNER_ID, WORKSPACE_A, 'Pilih pemasok?']]);
     expect(askEnv.getRun().status).toBe('waiting_input');
     expect(askEnv.getRun().completed_at).toBeNull();
     const waitingEvent = askEnv.events.find((ev) => ev.event_type === 'run_waiting_input');
