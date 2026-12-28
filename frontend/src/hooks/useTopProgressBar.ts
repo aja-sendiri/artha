@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router';
-import { getActiveApiRequestCount, subscribeApiRequestCount } from '@/lib/api-progress';
 
 const SHOW_DELAY_MS = 120;
 const COMPLETE_DELAY_MS = 180;
@@ -23,7 +22,6 @@ export function useTopProgressBar(loading: boolean): TopProgressBarState {
   const { pathname } = useLocation();
   const [visible, setVisible] = useState(false);
   const [progress, setProgress] = useState(0);
-  const apiCountRef = useRef(0);
   const externalLoadingRef = useRef(loading);
   const mountedRef = useRef(false);
   const prevPathRef = useRef(pathname);
@@ -49,7 +47,7 @@ export function useTopProgressBar(loading: boolean): TopProgressBarState {
       if (trickleId !== null) clearInterval(trickleId);
       trickleId = null;
     };
-    const isBusy = () => apiCountRef.current > 0 || externalLoadingRef.current;
+    const isBusy = () => externalLoadingRef.current;
     const startTrickle = () => {
       clearTrickle();
       trickleId = setInterval(() => {
@@ -106,15 +104,9 @@ export function useTopProgressBar(loading: boolean): TopProgressBarState {
     };
 
     controllerRef.current = { sync, sweep };
-    apiCountRef.current = getActiveApiRequestCount();
-    sync();
-    const unsubscribe = subscribeApiRequestCount((count) => {
-      apiCountRef.current = count;
-      sync();
-    });
+    sweep();
     return () => {
       controllerRef.current = null;
-      unsubscribe();
       clear('delay', 'hide', 'advance', 'finish');
       clearTrickle();
     };

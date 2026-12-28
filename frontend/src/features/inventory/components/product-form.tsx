@@ -56,7 +56,7 @@ export function ProductForm({ item, workspaceId, ...actions }: InventoryFormSlot
     <InventoryForm onSave={handleSave} {...actions}>
       <InventoryField label="Nama produk" maxLength={150} required {...bind('name')} />
       <div className="grid grid-cols-2 gap-3">
-        <InventoryField label="SKU (opsional)" maxLength={50} {...bind('sku')} />
+        <InventoryField label="SKU" maxLength={50} {...bind('sku')} />
         <InventoryField label="Satuan" maxLength={20} required {...bind('unit')} />
       </div>
       <div className="grid grid-cols-2 gap-3">

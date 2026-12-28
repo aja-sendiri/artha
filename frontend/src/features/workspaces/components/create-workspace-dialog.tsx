@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 import { AppModal } from '@/components/custom/app-modal';
+import { FieldLabel } from '@/components/custom/field-label';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Input } from '@/components/ui/input';
 import { ApiError } from '@/lib/api-client';
@@ -91,9 +92,9 @@ export function CreateWorkspaceDialog({
     >
       <div className="flex flex-col gap-1.5">
         <div className="flex items-center justify-between gap-2">
-          <label htmlFor="create-workspace-name" className="text-sm font-medium text-foreground">
+          <FieldLabel htmlFor="create-workspace-name" required>
             Nama workspace
-          </label>
+          </FieldLabel>
           <span
             id="create-workspace-name-hint"
             className="text-xs text-muted-foreground tabular-nums"

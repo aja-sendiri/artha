@@ -26,7 +26,7 @@ export const SKILL_NAME_MIN = 2;
 export const SKILL_NAME_MAX = 60;
 export const SKILL_DESCRIPTION_MAX = 160;
 export const SKILL_INSTRUCTIONS_MAX = 1500;
-export const MAX_SKILLS_PER_MESSAGE = 3;
+export const MAX_SKILLS_PER_MESSAGE = 5;
 
 export const SKILL_SLUG_REGEX = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 

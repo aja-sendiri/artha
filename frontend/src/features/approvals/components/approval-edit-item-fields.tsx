@@ -1,4 +1,5 @@
 import { Trash2Icon } from 'lucide-react';
+import { FieldLabel } from '@/components/custom/field-label';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import type { ApprovalEditItem } from '@/features/approvals/utils/approval-edit';
@@ -13,7 +14,6 @@ export interface ApprovalEditItemFieldsProps {
   readonly onRemove: (index: number) => void;
 }
 
-const LABEL_CLASS = 'flex min-w-0 flex-col gap-1.5 text-xs font-medium text-muted-foreground';
 const INPUT_CLASS = 'h-11 text-foreground sm:h-9';
 
 export function ApprovalEditItemFields({
@@ -30,16 +30,23 @@ export function ApprovalEditItemFields({
           <li key={item.index} className="flex flex-col gap-3 p-3">
             <div className="flex items-end gap-2">
               {item.canRename ? (
-                <label className={`${LABEL_CLASS} flex-1`}>
-                  Nama item
+                <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                  <FieldLabel
+                    htmlFor={`edit-item-name-${item.index}`}
+                    required
+                    className="text-xs font-medium text-muted-foreground"
+                  >
+                    Nama item
+                  </FieldLabel>
                   <Input
+                    id={`edit-item-name-${item.index}`}
                     value={item.name}
                     onChange={(event) => onChange(item.index, { name: event.target.value })}
                     maxLength={200}
                     required
                     className={INPUT_CLASS}
                   />
-                </label>
+                </div>
               ) : (
                 <p className="min-w-0 flex-1 self-center text-sm font-medium break-words text-foreground">
                   {item.label}
@@ -59,10 +66,17 @@ export function ApprovalEditItemFields({
               )}
             </div>
             <div className="grid grid-cols-2 gap-3">
-              <label className={LABEL_CLASS}>
-                {isStock ? 'Perubahan stok' : 'Jumlah'}
-                {item.unit !== null && ` (${item.unit})`}
+              <div className="flex min-w-0 flex-col gap-1.5">
+                <FieldLabel
+                  htmlFor={`edit-item-qty-${item.index}`}
+                  required
+                  className="text-xs font-medium text-muted-foreground"
+                >
+                  {isStock ? 'Perubahan stok' : 'Jumlah'}
+                  {item.unit !== null && ` (${item.unit})`}
+                </FieldLabel>
                 <Input
+                  id={`edit-item-qty-${item.index}`}
                   type="number"
                   inputMode={isStock ? 'text' : 'decimal'}
                   min={isStock ? undefined : 0}
@@ -72,21 +86,33 @@ export function ApprovalEditItemFields({
                   required
                   className={INPUT_CLASS}
                 />
-              </label>
+              </div>
               {isStock ? (
-                <label className={LABEL_CLASS}>
-                  Alasan
+                <div className="flex min-w-0 flex-col gap-1.5">
+                  <FieldLabel
+                    htmlFor={`edit-item-reason-${item.index}`}
+                    className="text-xs font-medium text-muted-foreground"
+                  >
+                    Alasan
+                  </FieldLabel>
                   <Input
+                    id={`edit-item-reason-${item.index}`}
                     value={item.reason}
                     onChange={(event) => onChange(item.index, { reason: event.target.value })}
                     maxLength={300}
                     className={INPUT_CLASS}
                   />
-                </label>
+                </div>
               ) : (
-                <label className={LABEL_CLASS}>
-                  Harga satuan (Rp)
+                <div className="flex min-w-0 flex-col gap-1.5">
+                  <FieldLabel
+                    htmlFor={`edit-item-price-${item.index}`}
+                    className="text-xs font-medium text-muted-foreground"
+                  >
+                    Harga satuan (Rp)
+                  </FieldLabel>
                   <Input
+                    id={`edit-item-price-${item.index}`}
                     type="number"
                     inputMode="decimal"
                     min={0}
@@ -95,7 +121,7 @@ export function ApprovalEditItemFields({
                     onChange={(event) => onChange(item.index, { unitPrice: event.target.value })}
                     className={INPUT_CLASS}
                   />
-                </label>
+                </div>
               )}
             </div>
           </li>

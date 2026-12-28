@@ -1,6 +1,7 @@
 import {
   BarChart3Icon,
   BellIcon,
+  BotIcon,
   CheckSquareIcon,
   FileTextIcon,
   FolderIcon,
@@ -17,6 +18,7 @@ import {
 
 export type SidebarIconName =
   | 'layout-dashboard'
+  | 'bot'
   | 'bell'
   | 'check-square'
   | 'package'
@@ -43,6 +45,7 @@ export interface SidebarNavItem {
 
 export const SIDEBAR_ICON_MAP: Record<SidebarIconName, LucideIcon> = {
   'layout-dashboard': LayoutDashboardIcon,
+  bot: BotIcon,
   bell: BellIcon,
   'check-square': CheckSquareIcon,
   package: PackageIcon,
@@ -66,18 +69,25 @@ export const SIDEBAR_NAV_ITEMS: readonly SidebarNavItem[] = [
     order: 1,
   },
   {
+    id: 'scheduled-tasks',
+    label: 'Otomasi',
+    path: '/scheduled-tasks',
+    icon: 'bot',
+    order: 2,
+  },
+  {
     id: 'chat',
     label: 'Chat AI',
     path: '/chat',
     icon: 'message-square',
-    order: 2,
+    order: 3,
   },
   {
     id: 'approvals',
     label: 'Persetujuan',
     path: '/approvals',
     icon: 'check-square',
-    order: 3,
+    order: 4,
     badgeKey: 'pendingApprovals',
   },
   {
@@ -85,21 +95,21 @@ export const SIDEBAR_NAV_ITEMS: readonly SidebarNavItem[] = [
     label: 'Stok & Kontak',
     path: '/inventory',
     icon: 'package',
-    order: 4,
+    order: 5,
   },
   {
     id: 'files',
     label: 'Files',
     path: '/files',
     icon: 'folder',
-    order: 5,
+    order: 6,
   },
   {
     id: 'skills',
     label: 'Skills',
     path: '/skills',
     icon: 'wrench',
-    order: 6,
+    order: 7,
   },
 ];
 

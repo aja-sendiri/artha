@@ -1,8 +1,11 @@
+import { getDateGroupLabel, getDateGroupSortTime, getLocalDayKey } from '@/lib/date-groups';
 import {
   CHAT_AUTO_TITLE_MAX_LENGTH,
   CHAT_AUTO_TITLE_MAX_WORDS,
 } from './chat-commands';
 import type { ChatMessageResource, ConversationResource } from '../types/schema';
+
+export { getDateGroupLabel };
 
 export type ConversationDateGroup = string;
 
@@ -89,40 +92,6 @@ export function resolveFullChatTitle(
   return displayTitle;
 }
 
-function getLocalDayKey(date: Date): string {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
-}
-
-const DATE_GROUP_FORMATTER = new Intl.DateTimeFormat('id-ID', {
-  day: 'numeric',
-  month: 'long',
-  year: 'numeric',
-});
-
-export function getDateGroupLabel(
-  isoDate: string,
-  now: Date = new Date(),
-): string {
-  const parsed = new Date(isoDate);
-  if (Number.isNaN(parsed.getTime())) {
-    return 'Sebelumnya';
-  }
-  const todayKey = getLocalDayKey(now);
-  const targetKey = getLocalDayKey(parsed);
-  if (targetKey === todayKey) {
-    return 'Hari Ini';
-  }
-  const yesterday = new Date(now);
-  yesterday.setDate(now.getDate() - 1);
-  if (targetKey === getLocalDayKey(yesterday)) {
-    return 'Kemarin';
-  }
-  return DATE_GROUP_FORMATTER.format(parsed);
-}
-
 export function groupConversationsByDate(
   conversations: readonly ConversationResource[],
   now: Date = new Date(),
@@ -134,15 +103,7 @@ export function groupConversationsByDate(
 
   for (const conversation of conversations) {
     const label = getDateGroupLabel(conversation.updated_at, now);
-    const parsedTime = Date.parse(conversation.updated_at);
-    const sortTime =
-      label === 'Hari Ini'
-        ? Number.MAX_SAFE_INTEGER
-        : label === 'Kemarin'
-          ? Number.MAX_SAFE_INTEGER - 1
-          : Number.isNaN(parsedTime)
-            ? -1
-            : parsedTime;
+    const sortTime = getDateGroupSortTime(label, conversation.updated_at);
 
     const existing = buckets.get(label);
     if (existing !== undefined) {

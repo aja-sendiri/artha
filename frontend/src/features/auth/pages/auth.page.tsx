@@ -12,6 +12,7 @@ import { useAuthPage } from '../hooks/useAuthPage';
 
 const AUTH_HERO_IMAGE_URL =
   'https://images.unsplash.com/photo-1499750310107-5fef28a66643?q=80&w=1170&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=NHwxMjA3fDA%3D';
+const ENABLE_PASSWORD_SIGN_IN = false;
 
 export function AuthPage() {
   const {
@@ -134,7 +135,11 @@ export function AuthPage() {
                   <form
                     className="flex flex-col gap-3.5"
                     onSubmit={(event) => {
-                      void (password === null ? handleSendOtp(event) : handlePasswordSignIn(event));
+                      void (
+                        ENABLE_PASSWORD_SIGN_IN && password !== null
+                          ? handlePasswordSignIn(event)
+                          : handleSendOtp(event)
+                      );
                     }}
                   >
                     <div className="flex flex-col gap-1.5">
@@ -154,7 +159,7 @@ export function AuthPage() {
                       />
                     </div>
 
-                    {password !== null ? (
+                    {ENABLE_PASSWORD_SIGN_IN && password !== null ? (
                       <div className="flex flex-col gap-1.5">
                         <label htmlFor="auth-password" className="sr-only">
                           Kata sandi
@@ -181,22 +186,24 @@ export function AuthPage() {
                     >
                       {pendingAction === 'email'
                         ? 'Mengirim kode...'
-                        : pendingAction === 'password'
+                        : ENABLE_PASSWORD_SIGN_IN && pendingAction === 'password'
                           ? 'Memproses...'
-                          : password === null
+                          : !ENABLE_PASSWORD_SIGN_IN || password === null
                             ? 'Masuk dengan email'
                             : 'Masuk'}
                     </Button>
 
-                    <Button
-                      type="button"
-                      variant="link"
-                      className="h-11 w-full"
-                      disabled={isSubmitting}
-                      onClick={handleTogglePassword}
-                    >
-                      {password === null ? 'Masuk dengan kata sandi' : 'Masuk dengan kode email'}
-                    </Button>
+                    {ENABLE_PASSWORD_SIGN_IN ? (
+                      <Button
+                        type="button"
+                        variant="link"
+                        className="h-11 w-full"
+                        disabled={isSubmitting}
+                        onClick={handleTogglePassword}
+                      >
+                        {password === null ? 'Masuk dengan kata sandi' : 'Masuk dengan kode email'}
+                      </Button>
+                    ) : null}
                   </form>
                 </div>
 

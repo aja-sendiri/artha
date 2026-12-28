@@ -1,5 +1,6 @@
 import { useState, type ComponentProps, type FormEvent, type ReactNode } from 'react';
 import { toast } from 'sonner';
+import { FieldLabel } from '@/components/custom/field-label';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -15,9 +16,9 @@ export interface InventoryFieldProps extends ComponentProps<'input'> {
 export function InventoryField({ id, label, hint, ...props }: InventoryFieldProps) {
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
-      <label htmlFor={id} className="text-sm font-medium text-foreground">
+      <FieldLabel htmlFor={id} required={props.required}>
         {label}
-      </label>
+      </FieldLabel>
       <Input
         id={id}
         className="h-11 sm:h-9"

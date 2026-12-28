@@ -1,6 +1,7 @@
 import { useState, type ComponentProps, type FormEvent } from 'react';
 import { AlertCircleIcon, Loader2Icon } from 'lucide-react';
 import { toast } from 'sonner';
+import { FieldLabel } from '@/components/custom/field-label';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -35,9 +36,9 @@ interface TextFieldProps extends ComponentProps<'input'> {
 function TextField({ id, label, ...props }: TextFieldProps) {
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
-      <label htmlFor={id} className="text-sm font-medium text-foreground">
+      <FieldLabel htmlFor={id} required={props.required}>
         {label}
-      </label>
+      </FieldLabel>
       <Input id={id} className="h-11 sm:h-9" {...props} />
     </div>
   );
@@ -51,9 +52,9 @@ interface TextAreaFieldProps extends ComponentProps<'textarea'> {
 function TextAreaField({ id, label, ...props }: TextAreaFieldProps) {
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
-      <label htmlFor={id} className="text-sm font-medium text-foreground">
+      <FieldLabel htmlFor={id} required={props.required}>
         {label}
-      </label>
+      </FieldLabel>
       <Textarea id={id} {...props} />
     </div>
   );

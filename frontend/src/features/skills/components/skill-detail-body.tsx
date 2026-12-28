@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { MessageSquareIcon, Trash2Icon } from 'lucide-react';
+import { FieldLabel } from '@/components/custom/field-label';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
@@ -171,12 +172,12 @@ export function SkillDetailBody({
         </div>
 
         <div className="grid gap-1.5">
-          <label
+          <FieldLabel
             htmlFor={`detail-description-${skill.id}`}
             className="text-xs font-medium text-muted-foreground"
           >
             Deskripsi
-          </label>
+          </FieldLabel>
           <Input
             id={`detail-description-${skill.id}`}
             value={descriptionDraft}
@@ -216,12 +217,13 @@ export function SkillDetailBody({
 
         <div className="grid gap-1.5">
           <div className="flex items-center justify-between gap-2">
-            <label
+            <FieldLabel
               htmlFor={`detail-instructions-${skill.id}`}
+              required
               className="text-xs font-medium text-muted-foreground"
             >
               Instruksi
-            </label>
+            </FieldLabel>
             <span className="text-xs tabular-nums text-muted-foreground">
               {instructionsDraft.length}/{SKILL_INSTRUCTIONS_MAX}
             </span>

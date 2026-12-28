@@ -1,4 +1,5 @@
 import { XIcon } from 'lucide-react';
+import { FieldLabel } from '@/components/custom/field-label';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -169,9 +170,9 @@ function SkillFormInner({
         ) : null}
 
         <div className="grid gap-1.5">
-          <label htmlFor="skill-name" className="text-sm font-medium text-foreground">
+          <FieldLabel htmlFor="skill-name" required>
             Nama skill
-          </label>
+          </FieldLabel>
           <Input
             id="skill-name"
             value={form.name}
@@ -184,9 +185,9 @@ function SkillFormInner({
         </div>
 
         <div className="grid gap-1.5">
-          <label htmlFor="skill-slug" className="text-sm font-medium text-foreground">
+          <FieldLabel htmlFor="skill-slug" required>
             Perintah pintas
-          </label>
+          </FieldLabel>
           <div className="flex items-center gap-2">
             <span className="inline-flex h-11 shrink-0 items-center rounded-md border border-input bg-muted px-3 text-sm font-medium text-muted-foreground sm:h-9">
               /
@@ -219,9 +220,9 @@ function SkillFormInner({
         </div>
 
         <div className="grid gap-1.5">
-          <label htmlFor="skill-description" className="text-sm font-medium text-foreground">
+          <FieldLabel htmlFor="skill-description">
             Deskripsi singkat
-          </label>
+          </FieldLabel>
           <Input
             id="skill-description"
             value={form.description}
@@ -264,9 +265,9 @@ function SkillFormInner({
 
         <div className="grid gap-1.5">
           <div className="flex items-center justify-between gap-2">
-            <label htmlFor="skill-instructions" className="text-sm font-medium text-foreground">
+            <FieldLabel htmlFor="skill-instructions" required>
               Instruksi skill
-            </label>
+            </FieldLabel>
             <span className="text-xs tabular-nums text-muted-foreground">
               {form.instructions.length}/{SKILL_INSTRUCTIONS_MAX}
             </span>

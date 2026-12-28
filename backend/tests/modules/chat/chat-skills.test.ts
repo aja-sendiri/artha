@@ -22,9 +22,11 @@ const SKILL_1 = '10000000-0000-4000-8000-000000000001';
 const SKILL_2 = '10000000-0000-4000-8000-000000000002';
 const SKILL_3 = '10000000-0000-4000-8000-000000000003';
 const SKILL_4 = '10000000-0000-4000-8000-000000000004';
+const SKILL_5 = '10000000-0000-4000-8000-000000000005';
+const SKILL_6 = '10000000-0000-4000-8000-000000000006';
 
 describe('chat skills request and transaction validation', () => {
-  test('deduplicates skill_ids and rejects more than 3 unique skills', async () => {
+  test('deduplicates skill_ids and rejects more than 5 unique skills', async () => {
     const app = new Hono();
     app.post('/messages', async (c) => c.json(await parseEnqueueMessageRequest(c)));
     app.onError((err, c) =>
@@ -40,12 +42,12 @@ describe('chat skills request and transaction validation', () => {
       body: JSON.stringify({
         conversation_id: CONV_ID,
         content: '/stok cek hari ini',
-        skill_ids: [SKILL_1, SKILL_1, SKILL_2, SKILL_3],
+        skill_ids: [SKILL_1, SKILL_1, SKILL_2, SKILL_3, SKILL_4, SKILL_5],
       }),
     });
     expect(dedupRes.status).toBe(200);
     const dedupBody = (await dedupRes.json()) as { skill_ids?: string[] };
-    expect(dedupBody.skill_ids).toEqual([SKILL_1, SKILL_2, SKILL_3]);
+    expect(dedupBody.skill_ids).toEqual([SKILL_1, SKILL_2, SKILL_3, SKILL_4, SKILL_5]);
 
     const overRes = await app.request('/messages', {
       method: 'POST',
@@ -53,7 +55,7 @@ describe('chat skills request and transaction validation', () => {
       body: JSON.stringify({
         conversation_id: CONV_ID,
         content: 'Cek',
-        skill_ids: [SKILL_1, SKILL_2, SKILL_3, SKILL_4],
+        skill_ids: [SKILL_1, SKILL_2, SKILL_3, SKILL_4, SKILL_5, SKILL_6],
       }),
     });
     expect(overRes.status).toBe(400);
@@ -160,17 +162,21 @@ describe('custom skills prompt injection hardening', () => {
       { id: SKILL_1, slug: 'stok', name: 'Stok', instructions: 'a'.repeat(1800) },
       { id: SKILL_2, slug: 'pembelian', name: 'PO', instructions: 'b'.repeat(1800) },
       { id: SKILL_3, slug: 'invoice', name: 'Invoice', instructions: 'c'.repeat(1800) },
-      { id: SKILL_4, slug: 'extra', name: 'Extra', instructions: 'd'.repeat(200) },
+      { id: SKILL_4, slug: 'tagihan', name: 'Tagihan', instructions: 'd'.repeat(1800) },
+      { id: SKILL_5, slug: 'margin', name: 'Margin', instructions: 'e'.repeat(1800) },
+      { id: SKILL_6, slug: 'extra', name: 'Extra', instructions: 'f'.repeat(200) },
     ];
     const block = formatCustomSkillsBlock(skills);
     expect(block).toContain('<custom_skill level="1" slug="stok">');
     expect(block).toContain('<custom_skill level="1" slug="pembelian">');
     expect(block).toContain('<custom_skill level="1" slug="invoice">');
+    expect(block).toContain('<custom_skill level="1" slug="tagihan">');
+    expect(block).not.toContain('slug="margin"');
     expect(block).not.toContain('slug="extra"');
     const stokMatch = /<custom_skill level="1" slug="stok">\n([\s\S]*?)\n<\/custom_skill>/.exec(block);
-    const invoiceMatch = /<custom_skill level="1" slug="invoice">\n([\s\S]*?)\n<\/custom_skill>/.exec(block);
+    const tagihanMatch = /<custom_skill level="1" slug="tagihan">\n([\s\S]*?)\n<\/custom_skill>/.exec(block);
     expect(stokMatch?.[1]?.length).toBe(1500);
-    expect(invoiceMatch?.[1]?.length).toBe(1000);
+    expect(tagihanMatch?.[1]?.length).toBe(1500);
 
     const prompt = buildAgentSystemInstructions('manual', [
       {

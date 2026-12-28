@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { FieldLabel } from '@/components/custom/field-label';
 import {
   Select,
   SelectContent,
@@ -26,9 +27,9 @@ export function ContactForm({ item, workspaceId, ...actions }: InventoryFormSlot
   return (
     <InventoryForm onSave={handleSave} {...actions}>
       <div className="flex flex-col gap-1.5">
-        <label htmlFor="contact-type" className="text-sm font-medium text-foreground">
+        <FieldLabel htmlFor="contact-type" required>
           Jenis
-        </label>
+        </FieldLabel>
         <Select
           value={type}
           onValueChange={(value) => setType(value === 'customer' ? 'customer' : 'supplier')}
@@ -55,7 +56,7 @@ export function ContactForm({ item, workspaceId, ...actions }: InventoryFormSlot
       />
       <InventoryField
         id="contact-email"
-        label="Email (opsional)"
+        label="Email"
         type="email"
         maxLength={254}
         hint="Dipakai untuk mengirim pesanan, tagihan, dan pesan yang Anda setujui."
@@ -64,16 +65,16 @@ export function ContactForm({ item, workspaceId, ...actions }: InventoryFormSlot
       />
       <InventoryField
         id="contact-phone"
-        label="Telepon (opsional)"
+        label="Telepon"
         type="tel"
         maxLength={30}
         value={phone}
         onChange={(event) => setPhone(event.target.value)}
       />
       <div className="flex flex-col gap-1.5">
-        <label htmlFor="contact-notes" className="text-sm font-medium text-foreground">
-          Catatan (opsional)
-        </label>
+        <FieldLabel htmlFor="contact-notes">
+          Catatan
+        </FieldLabel>
         <Textarea
           id="contact-notes"
           maxLength={500}

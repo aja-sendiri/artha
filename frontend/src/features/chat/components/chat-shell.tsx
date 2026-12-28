@@ -118,7 +118,6 @@ export function ChatShell({ chat }: ChatShellProps) {
       duplicateWarning={composer.duplicateWarning}
       mode={chat.mode}
       onModeChange={chat.setMode}
-      policiesState={chat.policiesState}
       charCount={composer.charCount}
       isOverLimit={composer.isOverLimit}
       isSubmitting={composer.isSubmitting}

@@ -23,6 +23,8 @@ const SKILL_1 = '10000000-0000-4000-8000-000000000001';
 const SKILL_2 = '10000000-0000-4000-8000-000000000002';
 const SKILL_3 = '10000000-0000-4000-8000-000000000003';
 const SKILL_4 = '10000000-0000-4000-8000-000000000004';
+const SKILL_5 = '10000000-0000-4000-8000-000000000005';
+const SKILL_6 = '10000000-0000-4000-8000-000000000006';
 const FILE_1 = '55555555-5555-4555-8555-555555555555';
 
 const SAMPLE_SKILL: SkillResource = {
@@ -106,7 +108,7 @@ describe('skills API helpers', () => {
 });
 
 describe('Bricka slash skill token extraction', () => {
-  test('extracts deduplicated skill IDs capped at 3 and ignores @file tokens', () => {
+  test('extracts deduplicated skill IDs capped at 5 and ignores @file tokens', () => {
     const value: ComposerValue = [
       {
         type: 'token',
@@ -164,8 +166,26 @@ describe('Bricka slash skill token extraction', () => {
         trigger: '/',
         item: {
           id: SKILL_4,
-          label: 'extra',
-          data: { id: SKILL_4, slug: 'extra', name: 'Extra', icon: 'sparkles', is_builtin: false },
+          label: 'extra-4',
+          data: { id: SKILL_4, slug: 'extra-4', name: 'Extra 4', icon: 'sparkles', is_builtin: false },
+        },
+      },
+      {
+        type: 'token',
+        trigger: '/',
+        item: {
+          id: SKILL_5,
+          label: 'extra-5',
+          data: { id: SKILL_5, slug: 'extra-5', name: 'Extra 5', icon: 'sparkles', is_builtin: false },
+        },
+      },
+      {
+        type: 'token',
+        trigger: '/',
+        item: {
+          id: SKILL_6,
+          label: 'extra-6',
+          data: { id: SKILL_6, slug: 'extra-6', name: 'Extra 6', icon: 'sparkles', is_builtin: false },
         },
       },
       {
@@ -174,7 +194,7 @@ describe('Bricka slash skill token extraction', () => {
       },
     ];
 
-    expect(extractSkillIdsFromValue(value)).toEqual([SKILL_1, SKILL_2, SKILL_3]);
+    expect(extractSkillIdsFromValue(value)).toEqual([SKILL_1, SKILL_2, SKILL_3, SKILL_4, SKILL_5]);
     expect(extractMentionedContextFiles(value).map((file) => file.id)).toEqual([FILE_1]);
     expect(typeof enqueueMessage).toBe('function');
   });

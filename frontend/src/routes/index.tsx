@@ -5,6 +5,7 @@ import { ApprovalsPage, type UseApprovalsResult } from '@/features/approvals';
 import { ChatPage } from '@/features/chat';
 import { DashboardPage } from '@/features/dashboard';
 import { FilesPage } from '@/features/files';
+import { ScheduledTasksPage } from '@/features/scheduled-tasks';
 import { InventoryPage } from '@/features/inventory';
 import { NotificationsPage, type UseNotificationsResult } from '@/features/notifications';
 import { GmailCallbackPage, SettingsPage } from '@/features/settings';
@@ -16,6 +17,7 @@ export interface FeatureRouteEntry {
 }
 
 const FEATURE_ROUTES: readonly FeatureRouteEntry[] = [
+  { path: '/scheduled-tasks', Component: ScheduledTasksPage },
   { path: '/files', Component: FilesPage },
   { path: '/inventory', Component: InventoryPage },
   { path: '/skills', Component: SkillsPage },

@@ -1,5 +1,6 @@
 import type { FormEvent } from 'react';
 import { AppModal } from '@/components/custom/app-modal';
+import { FieldLabel } from '@/components/custom/field-label';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Input } from '@/components/ui/input';
 import { WorkspaceIconPicker } from '../workspace-icons';
@@ -63,9 +64,9 @@ export function EditWorkspaceDialog({
     >
       <div className="flex flex-col gap-1.5">
         <div className="flex items-center justify-between gap-2">
-          <label htmlFor={inputId} className="text-sm font-medium text-foreground">
+          <FieldLabel htmlFor={inputId} required>
             Nama workspace
-          </label>
+          </FieldLabel>
           <span id={hintId} className="text-xs text-muted-foreground tabular-nums">
             {editingName.length}/{WORKSPACE_NAME_MAX_LENGTH}
             <span className="sr-only"> karakter</span>

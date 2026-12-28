@@ -13,11 +13,12 @@ import {
 } from '../src/lib/user-display';
 
 describe('navigation config', () => {
-  test('exposes the 6 approved sidebar items in order', () => {
+  test('exposes the 7 approved sidebar items in order', () => {
     const items = getOrderedSidebarItems();
-    expect(SIDEBAR_NAV_ITEMS).toHaveLength(6);
+    expect(SIDEBAR_NAV_ITEMS).toHaveLength(7);
     expect(items.map((item) => item.id)).toEqual([
       'dashboard',
+      'scheduled-tasks',
       'chat',
       'approvals',
       'inventory',
@@ -26,6 +27,7 @@ describe('navigation config', () => {
     ]);
     expect(items.map((item) => item.label)).toEqual([
       'Dashboard',
+      'Otomasi',
       'Chat AI',
       'Persetujuan',
       'Stok & Kontak',
@@ -49,9 +51,11 @@ describe('navigation config', () => {
 
   test('finds nav items for every menu route', () => {
     expect(findNavItemByPath('/')?.id).toBe('dashboard');
+    expect(findNavItemByPath('/scheduled-tasks')?.id).toBe('scheduled-tasks');
     expect(findNavItemByPath('/chat')?.id).toBe('chat');
     expect(findNavItemByPath('/chat/session-1')?.id).toBe('chat');
     expect(findNavItemByPath('/approvals')?.id).toBe('approvals');
+    expect(findNavItemByPath('/inventory')?.id).toBe('inventory');
     expect(findNavItemByPath('/files')?.id).toBe('files');
     expect(findNavItemByPath('/files/upload')?.id).toBe('files');
     expect(findNavItemByPath('/skills')?.id).toBe('skills');

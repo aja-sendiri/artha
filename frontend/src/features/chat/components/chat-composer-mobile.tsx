@@ -6,14 +6,12 @@ import type {
 } from '@mirayavandiepen/bricka';
 import { ChatComposerPrimitive } from '@/components/custom/chat-composer-primitive';
 import { cn } from '@/lib/utils';
-import type { UseChatPoliciesResult } from '../hooks/useChatPolicies';
 import type { AgentMode } from '../types/schema';
 import {
   CHAT_ACCEPTED_FILE_TYPES,
   CHAT_MAX_MESSAGE_LENGTH,
 } from '../utils/chat-commands';
 import { ChatModeSelector } from './chat-mode-selector';
-import { ChatPoliciesPopover } from './chat-policies-popover';
 
 export interface ChatComposerMobileProps {
   readonly value: ComposerValue;
@@ -26,7 +24,6 @@ export interface ChatComposerMobileProps {
   readonly duplicateWarning?: string | null;
   readonly mode: AgentMode;
   readonly onModeChange: (mode: AgentMode) => void;
-  readonly policiesState: UseChatPoliciesResult;
   readonly charCount: number;
   readonly isOverLimit: boolean;
   readonly isSubmitting: boolean;
@@ -51,7 +48,6 @@ export function ChatComposerMobile({
   duplicateWarning = null,
   mode,
   onModeChange,
-  policiesState,
   charCount,
   isOverLimit,
   isSubmitting,
@@ -74,7 +70,6 @@ export function ChatComposerMobile({
               onModeChange={onModeChange}
               disabled={disabled || isStreaming || isSubmitting}
             />
-            <ChatPoliciesPopover policiesState={policiesState} />
           </div>
           {showCounter ? (
             <span
