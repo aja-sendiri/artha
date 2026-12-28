@@ -32,6 +32,7 @@ export type {
   NotificationsRange,
   NotificationsUrlLimit,
 } from '@/features/notifications/hooks/notifications-url-state';
+export { playNotificationAlert } from '@/features/notifications/utils/notification-alert';
 export {
   HEADER_NOTIFICATIONS_LIMIT,
   useNotifications,

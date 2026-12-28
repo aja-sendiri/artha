@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { playNotificationAlert } from '@/features/notifications';
 import { cancelRun } from '../api/cancelRun';
 import { getRunById } from '../api/getRunById';
 import { streamRunEvents } from '../api/streamRunEvents';
@@ -170,6 +171,7 @@ export function useChatStream({
             }
             if (reduced.askUserRequested !== null) {
               setLiveAskUser(reduced.askUserRequested);
+              playNotificationAlert();
             }
             if (reduced.conversationUpdatedTitle !== null) {
               onConversationUpdatedRef.current?.(
