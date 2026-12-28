@@ -105,7 +105,7 @@ export function LegalPageLayout({
 
           <Link
             to="/auth"
-            className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-border bg-card px-3.5 text-sm font-medium text-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+            className="inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2 rounded-lg bg-primary px-3.5 text-sm font-medium whitespace-nowrap text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
           >
             <ArrowLeftIcon className="size-4 shrink-0" aria-hidden="true" />
             <span>Kembali ke masuk</span>
@@ -113,7 +113,12 @@ export function LegalPageLayout({
         </header>
 
         <main className="flex-1">
-          <DataTabs value={activeDocument} onValueChange={handleTabChange} tabs={LEGAL_TABS}>
+          <DataTabs
+            value={activeDocument}
+            onValueChange={handleTabChange}
+            tabs={LEGAL_TABS}
+            variant="primary"
+          >
             <article className="min-w-0 rounded-xl border border-border bg-card p-5 text-card-foreground shadow-xs sm:p-8">
               <div className="mb-6 space-y-2.5 border-b border-border pb-6">
                 <p className="text-xs font-medium text-muted-foreground">

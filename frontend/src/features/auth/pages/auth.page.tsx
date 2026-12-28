@@ -57,8 +57,8 @@ export function AuthPage() {
           </Link>
         </header>
 
-        <main className="grid flex-1 grid-cols-1 items-center gap-8 pb-8 lg:grid-cols-2 lg:gap-12 lg:pb-10">
-          <div className="order-2 lg:order-1">
+        <main className="grid flex-1 grid-cols-1 items-center gap-8 pb-8 md:gap-10 lg:grid-cols-2 lg:gap-12 lg:pb-10">
+          <div className="hidden md:order-2 md:block lg:order-1">
             <AuthVisualPanel
               imageSrc={AUTH_HERO_IMAGE_URL}
               imageAlt="Meja kerja dengan laptop, buku catatan, dan secangkir kopi"
@@ -67,7 +67,7 @@ export function AuthPage() {
 
           <section
             aria-label={activeStep === 'email' ? 'Formulir masuk' : 'Formulir verifikasi email'}
-            className="order-1 flex flex-col items-center justify-center py-6 lg:order-2 lg:py-0"
+            className="order-1 flex flex-col items-center justify-center py-6 md:py-2 lg:order-2 lg:py-0"
           >
             {activeStep === 'otp' ? (
               <AuthOtpStep
@@ -83,7 +83,7 @@ export function AuthPage() {
             ) : (
               <div className="flex w-full flex-col items-center gap-6">
                 <div className="w-full max-w-xl space-y-2 text-center">
-                  <h1 className="font-heading text-[2rem] font-normal leading-tight tracking-tight text-foreground sm:text-[2.375rem]">
+                  <h1 className="font-heading text-[1.75rem] font-normal leading-tight tracking-tight text-foreground sm:text-[2.25rem] lg:text-[2.375rem]">
                     Cek setiap rencana sebelum jalan
                   </h1>
                   <p className="text-[0.9375rem] leading-relaxed text-muted-foreground">
