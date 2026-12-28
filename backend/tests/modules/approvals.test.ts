@@ -1092,6 +1092,7 @@ describe('approvals module', () => {
     expect(approved?.status).toBe('approved');
     expect(sessionQueries.some((q) => q.includes('insert into public.audit_logs'))).toBe(true);
     expect(sessionQueries.some((q) => q.includes('public.chat_session_policies'))).toBe(true);
+    expect(sessionQueries.some((q) => q.includes('delete from public.notifications'))).toBe(true);
     expect(enqueued).toHaveLength(1);
   });
 

@@ -28,6 +28,8 @@ import {
 
 export { throwSanitizedApprovalsDbError } from './approvals.mapper.js';
 
+const PENDING_REVIEW_TITLE = 'Draf menunggu persetujuan';
+
 export const supabaseApprovalsRepository: ApprovalsRepository = {
   async list(
     query: ListApprovalsQueryDto,
@@ -201,6 +203,21 @@ export const supabaseApprovalsRepository: ApprovalsRepository = {
     return parseActionDraftRow(data);
   },
 
+  async notifyPendingReview(draft: ActionDraftRowDto): Promise<void> {
+    const supabase = getSupabaseAdmin();
+    const { error } = await supabase.from('notifications').insert({
+      user_id: draft.user_id,
+      workspace_id: draft.workspace_id,
+      action_draft_id: draft.id,
+      channel: 'in_app',
+      title: PENDING_REVIEW_TITLE,
+      body: `Periksa draf "${draft.title}", lalu setujui atau tolak.`,
+    });
+    if (error !== null) {
+      console.error('Failed to write pending review notification:', error.message);
+    }
+  },
+
   async updatePendingContent(
     id: string,
     expectedUpdatedAt: string,
@@ -259,6 +276,17 @@ export const supabaseApprovalsRepository: ApprovalsRepository = {
 
   async deleteById(id, userId, workspaceId) {
     const supabase = getSupabaseAdmin();
+    const { error: notificationError } = await supabase
+      .from('notifications')
+      .delete()
+      .eq('action_draft_id', id)
+      .eq('title', PENDING_REVIEW_TITLE)
+      .eq('user_id', userId)
+      .eq('workspace_id', workspaceId);
+    if (notificationError !== null) {
+      throwSanitizedApprovalsDbError('deleteById', notificationError);
+    }
+
     const { data, error } = await supabase
       .from('action_drafts')
       .delete()

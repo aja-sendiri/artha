@@ -67,14 +67,6 @@ export async function executePurchaseOrderDraft(
       executed_at: executedAt,
     },
   });
-  await tx.insertNotification({
-    user_id: draft.user_id,
-    workspace_id: draft.workspace_id,
-    action_draft_id: draft.id,
-    channel: 'in_app',
-    title: 'Draf PO siap ditindaklanjuti',
-    body: `Draf pesanan "${draft.title}" berhasil disimpan sebagai transaksi draf.`,
-  });
 }
 
 export async function executeInvoiceDraft(
@@ -122,14 +114,6 @@ export async function executeInvoiceDraft(
       executed_at: executedAt,
     },
   });
-  await tx.insertNotification({
-    user_id: draft.user_id,
-    workspace_id: draft.workspace_id,
-    action_draft_id: draft.id,
-    channel: 'in_app',
-    title: 'Draf invoice siap dikirim',
-    body: `Draf invoice "${draft.title}" berhasil disimpan sebagai transaksi draf.`,
-  });
 }
 
 export async function executeFollowupMessage(
@@ -137,11 +121,6 @@ export async function executeFollowupMessage(
   draft: ExecutableDraftRow,
   executedAt: string,
 ): Promise<void> {
-  const messagePreview =
-    typeof draft.payload.message === 'string' && draft.payload.message.trim() !== ''
-      ? draft.payload.message.trim().slice(0, 500)
-      : (draft.summary ?? `Tindak lanjut "${draft.title}" siap dikirim secara manual.`);
-
   const updated = await tx.markDraftExecuted(
     draft.id,
     draft.user_id,
@@ -163,12 +142,23 @@ export async function executeFollowupMessage(
       executed_at: executedAt,
     },
   });
+}
+
+export async function notifyManualFollowup(
+  tx: ApprovalExecutorTx,
+  draft: ExecutableDraftRow,
+): Promise<void> {
+  const messagePreview =
+    typeof draft.payload.message === 'string' && draft.payload.message.trim() !== ''
+      ? draft.payload.message.trim().slice(0, 500)
+      : (draft.summary ?? `Pesan "${draft.title}" siap dikirim secara manual.`);
+
   await tx.insertNotification({
     user_id: draft.user_id,
     workspace_id: draft.workspace_id,
     action_draft_id: draft.id,
     channel: 'in_app',
-    title: 'Draf tindak lanjut siap dikirim',
+    title: 'Pesan siap dikirim manual',
     body: messagePreview,
   });
 }

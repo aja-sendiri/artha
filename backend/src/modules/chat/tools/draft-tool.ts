@@ -295,6 +295,8 @@ export function createActionDraftTool(context: DraftToolContext) {
         }
       }
 
+      await context.approvalsRepo.notifyPendingReview?.(created);
+
       return buildDraftToolResult(
         created,
         false,

@@ -17,6 +17,7 @@ import {
   executeInvoiceDraft,
   executePurchaseOrderDraft,
   extractDraftItems,
+  notifyManualFollowup,
   resolveDraftAmount,
 } from './execute-draft-actions.js';
 
@@ -209,6 +210,7 @@ async function dispatchByActionType(
     case 'followup_message':
       if (!isEmailFollowup(draft.payload.channel)) {
         await executeFollowupMessage(tx, draft, executedAt);
+        await notifyManualFollowup(tx, draft);
         return;
       }
       await assertContactHasEmail(tx, draft);

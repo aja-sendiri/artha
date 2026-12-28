@@ -45,6 +45,14 @@ export async function decideApprovalInTransaction(
 
   const updated = parseActionDraftRow(updatedRows[0]);
 
+  await txExecutor.query(
+    `delete from public.notifications
+     where action_draft_id = $1
+       and user_id = $2
+       and workspace_id = $3`,
+    [id, userId, workspaceId],
+  );
+
   if (
     nextStatus === 'approved' &&
     permissionScope === 'session' &&

@@ -399,6 +399,7 @@ describe('SSE observer mismatch fixes and draft modes', () => {
     expect(manualEnv.approvedJobs.length).toBe(0);
 
     const autoEnv = createFakeApprovals();
+    const notified: string[] = [];
     const policyRepo = createFakePolicyRepo(['purchase_order_draft']);
     const autoTool = createActionDraftTool({
       userId: OWNER_ID,
@@ -407,7 +408,12 @@ describe('SSE observer mismatch fixes and draft modes', () => {
       messageId: MSG_ID,
       runId: RUN_ID,
       mode: 'auto',
-      approvalsRepo: autoEnv.repo,
+      approvalsRepo: {
+        ...autoEnv.repo,
+        async notifyPendingReview(draft) {
+          notified.push(draft.title);
+        },
+      },
       contactsRepo,
       policyRepo,
       jobQueue: autoEnv.jobQueue,
@@ -426,6 +432,7 @@ describe('SSE observer mismatch fixes and draft modes', () => {
     );
     expect(unallowedAuto.status).toBe('pending_review');
     expect(unallowedAuto.auto_approved).toBe(false);
+    expect(notified).toEqual(['Invoice Needs Review']);
     expect(autoEnv.approvedJobs.length).toBe(1);
 
     const allowEnv = createFakeApprovals();
