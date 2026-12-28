@@ -25,6 +25,11 @@ Schema: [0001_initial_schema.sql](../backend/src/db/migrations/0001_initial_sche
 - Manual stock edits write a `stock_movements` row in the same SQL statement as the product change. Products and contacts are audited as `product_created`, `product_updated` (with `stock_before` and `stock_after`), `contact_created`, and `contact_updated`.
 - Public API resources omit internal fields (`user_id`, `idempotency_key`) via `approvals.resource.ts`.
 
+### Notifications
+
+- A draft that stays `pending_review` after creation adds 'Draf menunggu persetujuan'. Automatically approved drafts do not. Deciding or deleting the draft removes it.
+- Drafts that queue a contact email notify only once, with the email result. Stock records, non-email messages, and failures notify when the draft runs.
+
 ### Confidence & Numeric Display
 
 - `confidence_score` is constrained to `0..100` (or `null`) in Postgres and clamped to `0..100` in [approvals.resource.ts](../backend/src/modules/approvals/approvals.resource.ts).

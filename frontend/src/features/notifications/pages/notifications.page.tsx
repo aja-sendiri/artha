@@ -116,7 +116,7 @@ export function NotificationsPage({ notifications }: NotificationsPageProps) {
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Notifikasi"
-        description="Kabar terbaru tentang draf yang Anda setujui dan email yang dikirim."
+        description="Kabar terbaru tentang draf persetujuan dan email yang dikirim."
         trailing={
           <Button
             type="button"
@@ -200,7 +200,7 @@ export function NotificationsPage({ notifications }: NotificationsPageProps) {
               <EmptyDescription>
                 {filter === 'unread'
                   ? 'Tidak ada notifikasi belum dibaca di workspace ini.'
-                  : 'Notifikasi muncul setelah draf persetujuan selesai dijalankan atau gagal diproses.'}
+                  : 'Notifikasi muncul saat draf menunggu persetujuan, selesai dijalankan, atau gagal diproses.'}
               </EmptyDescription>
             </EmptyHeader>
             {filter === 'unread' ? (

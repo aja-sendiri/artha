@@ -43,7 +43,7 @@ async function sendContactEmail(
       event: 'email_skipped',
       metadata: { reason },
       title: 'Email tidak terkirim',
-      body: `Email untuk draf "${context.title}" tidak terkirim karena ${reason}.`,
+      body: `Draf "${context.title}" sudah dicatat, tetapi emailnya tidak terkirim karena ${reason}.`,
     });
     return;
   }

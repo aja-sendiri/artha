@@ -150,7 +150,7 @@ export function NotificationBellPopover({ notifications }: NotificationBellPopov
               <BellIcon className="mb-1 size-5 text-muted-foreground/70" aria-hidden="true" />
               <p className="text-xs font-medium text-foreground">Belum ada notifikasi</p>
               <p className="text-[11px] text-muted-foreground">
-                Notifikasi muncul setelah draf persetujuan selesai dijalankan.
+                Notifikasi muncul saat draf menunggu persetujuan atau selesai dijalankan.
               </p>
             </div>
           ) : (
