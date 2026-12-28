@@ -26,6 +26,22 @@ export async function signInWithGoogle(nextPath?: string): Promise<GoogleSignInR
   });
 }
 
+export async function signInWithPassword(email: string, password: string): Promise<string | null> {
+  if (supabase === null) {
+    return 'Layanan masuk belum dikonfigurasi.';
+  }
+
+  const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+  return getPasswordSignInError(error);
+}
+
+export function getPasswordSignInError(error: { readonly code?: string } | null): string | null {
+  if (error === null) return null;
+  return error.code === 'invalid_credentials'
+    ? 'Email atau kata sandi salah.'
+    : 'Gagal masuk dengan kata sandi. Coba lagi.';
+}
+
 export async function sendEmailOtp(email: string, nextPath?: string): Promise<EmailOtpSendResult> {
   if (supabase === null) {
     return unconfiguredAuthError();
