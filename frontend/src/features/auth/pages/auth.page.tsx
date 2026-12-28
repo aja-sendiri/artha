@@ -1,5 +1,5 @@
 import { Link } from 'react-router';
-import { AlertCircleIcon, ShieldCheckIcon } from 'lucide-react';
+import { AlertCircleIcon } from 'lucide-react';
 import { SupabaseConfigNotice } from '@/components/auth/SupabaseConfigNotice';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -43,15 +43,19 @@ export function AuthPage() {
   return (
     <div className="min-h-svh w-full bg-background">
       <div className="mx-auto flex min-h-svh w-full max-w-[1440px] flex-col px-6 sm:px-8 lg:px-10">
-        <header className="flex h-16 w-full shrink-0 items-center justify-between">
+        <header className="flex h-16 w-full shrink-0 items-center justify-between sm:h-[72px]">
           <Link
             to="/auth"
-            className="-ml-1 inline-flex min-h-11 items-center gap-2.5 rounded-lg px-1 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 sm:min-h-9"
+            className="-ml-1 inline-flex min-h-11 items-center gap-3 rounded-lg px-1 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 sm:min-h-10"
           >
-            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-              <ShieldCheckIcon className="size-4" />
-            </span>
-            <span className="font-heading text-lg font-semibold tracking-tight text-foreground">
+            <img
+              src="/favicon.svg"
+              alt=""
+              width={40}
+              height={40}
+              className="size-9 shrink-0 object-contain sm:size-10"
+            />
+            <span className="font-heading text-xl font-semibold tracking-tight text-foreground sm:text-[1.375rem]">
               Artha
             </span>
           </Link>

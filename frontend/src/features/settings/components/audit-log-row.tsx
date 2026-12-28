@@ -60,14 +60,18 @@ export function AuditLogRow({ item }: { readonly item: AuditLogs['items'][number
   const subject = getAuditSubject(item);
   const detail = getAuditDetail(item.metadata);
   const label = formatAuditEventLabel(item.event, item.metadata);
-  const isProblem = Icon === TriangleAlertIcon;
+  const isDanger = Icon === TriangleAlertIcon || item.event === 'approval_rejected';
+  const isApproved = Icon === CheckIcon;
 
   return (
     <li className="relative flex min-h-16 items-center gap-3 px-4 py-3 has-[a]:hover:bg-muted/35">
       <span
         className={cn(
-          'flex size-9 shrink-0 items-center justify-center rounded-lg border border-border',
-          isProblem ? 'bg-destructive/10 text-destructive' : 'bg-accent text-accent-foreground',
+          'flex size-9 shrink-0 items-center justify-center rounded-lg border',
+          isDanger && 'border-border bg-destructive/10 text-destructive',
+          isApproved &&
+            'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800/60 dark:bg-emerald-950/60 dark:text-emerald-300',
+          !isDanger && !isApproved && 'border-border bg-accent text-accent-foreground',
         )}
       >
         <Icon className="size-4" aria-hidden="true" />

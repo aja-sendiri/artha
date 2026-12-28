@@ -155,9 +155,6 @@ export function NotificationBellPopover({ notifications }: NotificationBellPopov
             <div className="flex flex-col items-center gap-1 px-3 py-5 text-center">
               <BellIcon className="mb-1 size-5 text-muted-foreground/70" aria-hidden="true" />
               <p className="text-xs font-medium text-foreground">Belum ada notifikasi</p>
-              <p className="text-[11px] text-muted-foreground">
-                Notifikasi muncul saat AI bertanya, atau saat draf menunggu persetujuan dan selesai dijalankan.
-              </p>
             </div>
           ) : (
             groupNotificationsByDay(items).map((group) => (
