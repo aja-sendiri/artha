@@ -33,6 +33,14 @@ export function resolveNotificationDraftPath(actionDraftId: string | null): stri
   return `/approvals?draft=${encodeURIComponent(normalized)}`;
 }
 
+export function resolveNotificationHighlightPath(notificationId: string): string {
+  const normalized = normalizeUuidParam(notificationId);
+  if (normalized === null) {
+    return '/notifications';
+  }
+  return `/notifications?highlight=${encodeURIComponent(normalized)}`;
+}
+
 export function formatNotificationRelativeTime(
   isoString: string,
   nowMs: number = Date.now(),

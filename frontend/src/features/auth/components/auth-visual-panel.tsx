@@ -12,7 +12,7 @@ export function AuthVisualPanel({
   return (
     <section
       aria-label="Visual editorial Artha"
-      className="relative mx-auto aspect-[4/5] w-full max-w-[480px] overflow-hidden rounded-2xl border border-border bg-secondary lg:h-[calc(100svh-7rem)] lg:max-h-[680px] lg:w-auto lg:max-w-full"
+      className="relative mx-auto aspect-[4/3] w-full max-w-[540px] overflow-hidden rounded-2xl border border-border bg-secondary lg:aspect-[4/5] lg:h-[calc(100svh-7rem)] lg:max-h-[680px] lg:w-auto lg:max-w-full"
     >
       {imageSrc !== undefined ? (
         <img

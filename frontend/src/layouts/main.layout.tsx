@@ -2,6 +2,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import {
   BugIcon,
   CheckIcon,
+  ChevronDownIcon,
   LogOutIcon,
   MonitorIcon,
   MoonIcon,
@@ -31,6 +32,7 @@ import {
   SidebarProvider,
   SidebarTrigger,
 } from '@/components/ui/sidebar';
+import { useIsMobile } from '@/hooks/use-mobile';
 import { useTheme, type ThemePreference } from '@/hooks/useTheme';
 import { HeaderBreadcrumb } from '@/layouts/header-breadcrumb';
 import {
@@ -74,6 +76,8 @@ function NavbarProfileMenu({
   readonly onSignOut?: () => void;
 }) {
   const [logoutOpen, setLogoutOpen] = useState(false);
+  const [mobileThemeOpen, setMobileThemeOpen] = useState(false);
+  const isMobile = useIsMobile();
   const profile = resolveSidebarUserProfile(user);
   const { preference, setThemePreference } = useTheme();
   const activeOption =
@@ -83,14 +87,20 @@ function NavbarProfileMenu({
 
   return (
     <>
-      <DropdownMenu>
+      <DropdownMenu
+        onOpenChange={(open) => {
+          if (!open) {
+            setMobileThemeOpen(false);
+          }
+        }}
+      >
         <DropdownMenuTrigger asChild>
           <Button
             type="button"
             variant="ghost"
             size="icon"
             aria-label="Menu akun"
-            className="relative size-10 cursor-pointer rounded-lg text-foreground after:absolute after:-inset-0.5 hover:bg-primary/15 hover:text-primary aria-expanded:bg-primary/15 aria-expanded:text-primary focus-visible:ring-2 focus-visible:ring-ring dark:hover:bg-primary/20 dark:hover:text-primary dark:aria-expanded:bg-primary/20 dark:aria-expanded:text-primary md:size-8 md:after:hidden"
+            className="relative size-7 cursor-pointer rounded-full text-foreground after:absolute after:-inset-2 hover:bg-primary/15 hover:text-primary aria-expanded:bg-primary/15 aria-expanded:text-primary focus-visible:ring-2 focus-visible:ring-ring dark:hover:bg-primary/20 dark:hover:text-primary dark:aria-expanded:bg-primary/20 dark:aria-expanded:text-primary md:size-8 md:after:hidden"
           >
             <UserIcon className="size-4" aria-hidden="true" />
           </Button>
@@ -98,10 +108,11 @@ function NavbarProfileMenu({
         <DropdownMenuContent
           align="end"
           sideOffset={8}
-          className="w-60 rounded-lg"
+          collisionPadding={12}
+          className="w-[min(15rem,calc(100vw-1.5rem))] rounded-lg"
           onCloseAutoFocus={(event) => event.preventDefault()}
         >
-          <DropdownMenuLabel className="flex flex-col gap-0.5 py-2 font-normal">
+          <DropdownMenuLabel className="flex min-w-0 flex-col gap-0.5 py-2 font-normal">
             <span className="truncate text-sm font-semibold text-foreground">
               {profile.displayName}
             </span>
@@ -119,39 +130,93 @@ function NavbarProfileMenu({
             </Link>
           </DropdownMenuItem>
 
-          <DropdownMenuSub>
-            <DropdownMenuSubTrigger className="min-h-11 gap-2 md:min-h-9">
-              <ActiveThemeIcon className="size-4" aria-hidden="true" />
-              <span>Tampilan</span>
-            </DropdownMenuSubTrigger>
-            <DropdownMenuPortal>
-              <DropdownMenuSubContent className="min-w-40 rounded-lg">
-                {THEME_MENU_OPTIONS.map((option) => {
-                  const Icon = option.icon;
-                  const isSelected = preference === option.value;
-                  return (
-                    <DropdownMenuItem
-                      key={option.value}
-                      onSelect={(event) => {
-                        event.preventDefault();
-                        setThemePreference(option.value);
-                      }}
-                      className="min-h-11 gap-2 md:min-h-9"
-                    >
-                      <Icon className="size-4" aria-hidden="true" />
-                      <span>{option.label}</span>
-                      {isSelected ? (
-                        <CheckIcon
-                          className="ml-auto size-4 shrink-0 text-primary"
-                          aria-hidden="true"
-                        />
-                      ) : null}
-                    </DropdownMenuItem>
-                  );
-                })}
-              </DropdownMenuSubContent>
-            </DropdownMenuPortal>
-          </DropdownMenuSub>
+          {isMobile ? (
+            <>
+              <DropdownMenuItem
+                onSelect={(event) => {
+                  event.preventDefault();
+                  setMobileThemeOpen((prev) => !prev);
+                }}
+                aria-expanded={mobileThemeOpen}
+                className="min-h-11 gap-2"
+              >
+                <ActiveThemeIcon className="size-4" aria-hidden="true" />
+                <span>Tampilan</span>
+                <ChevronDownIcon
+                  aria-hidden="true"
+                  className={
+                    mobileThemeOpen
+                      ? 'ml-auto size-4 shrink-0 rotate-180 text-muted-foreground transition-transform duration-150'
+                      : 'ml-auto size-4 shrink-0 text-muted-foreground transition-transform duration-150'
+                  }
+                />
+              </DropdownMenuItem>
+              {mobileThemeOpen ? (
+                <div className="flex flex-col border-l border-border/80 ml-4 pl-1">
+                  {THEME_MENU_OPTIONS.map((option) => {
+                    const Icon = option.icon;
+                    const isSelected = preference === option.value;
+                    return (
+                      <DropdownMenuItem
+                        key={option.value}
+                        onSelect={(event) => {
+                          event.preventDefault();
+                          setThemePreference(option.value);
+                        }}
+                        className="min-h-11 gap-2"
+                      >
+                        <Icon className="size-4" aria-hidden="true" />
+                        <span>{option.label}</span>
+                        {isSelected ? (
+                          <CheckIcon
+                            className="ml-auto size-4 shrink-0 text-primary"
+                            aria-hidden="true"
+                          />
+                        ) : null}
+                      </DropdownMenuItem>
+                    );
+                  })}
+                </div>
+              ) : null}
+            </>
+          ) : (
+            <DropdownMenuSub>
+              <DropdownMenuSubTrigger className="min-h-11 gap-2 md:min-h-9">
+                <ActiveThemeIcon className="size-4" aria-hidden="true" />
+                <span>Tampilan</span>
+              </DropdownMenuSubTrigger>
+              <DropdownMenuPortal>
+                <DropdownMenuSubContent
+                  collisionPadding={12}
+                  className="min-w-40 rounded-lg"
+                >
+                  {THEME_MENU_OPTIONS.map((option) => {
+                    const Icon = option.icon;
+                    const isSelected = preference === option.value;
+                    return (
+                      <DropdownMenuItem
+                        key={option.value}
+                        onSelect={(event) => {
+                          event.preventDefault();
+                          setThemePreference(option.value);
+                        }}
+                        className="min-h-11 gap-2 md:min-h-9"
+                      >
+                        <Icon className="size-4" aria-hidden="true" />
+                        <span>{option.label}</span>
+                        {isSelected ? (
+                          <CheckIcon
+                            className="ml-auto size-4 shrink-0 text-primary"
+                            aria-hidden="true"
+                          />
+                        ) : null}
+                      </DropdownMenuItem>
+                    );
+                  })}
+                </DropdownMenuSubContent>
+              </DropdownMenuPortal>
+            </DropdownMenuSub>
+          )}
 
           <DropdownMenuSeparator />
 
@@ -224,12 +289,12 @@ export function MainLayout({
           }
         >
           <div className="sticky top-0 z-20 shrink-0 bg-background pt-2">
-            <header className="relative mx-2 flex h-14 shrink-0 items-center justify-between gap-2 rounded-2xl border border-border bg-card px-5 shadow-sm md:rounded-lg md:shadow-none">
+            <header className="relative mx-2 flex h-14 shrink-0 items-center justify-between gap-2 rounded-md border border-border bg-card px-2.5 shadow-none md:rounded-lg md:px-5">
               <div className="flex min-w-0 items-center gap-2">
-                <SidebarTrigger className="size-11 rounded-lg hover:bg-primary/15 hover:text-primary dark:hover:bg-primary/20 dark:hover:text-primary md:hidden" />
+                <SidebarTrigger className="relative size-7 rounded-md after:absolute after:-inset-2 hover:bg-primary/15 hover:text-primary dark:hover:bg-primary/20 dark:hover:text-primary md:hidden" />
                 <HeaderBreadcrumb pageTitle={pageTitle} detail={breadcrumbDetail} />
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-4 md:gap-2">
                 {notificationsSlot}
                 <NavbarProfileMenu user={user} onSignOut={onSignOut} />
               </div>

@@ -12,15 +12,23 @@
 
 .dashboard-rgl .react-grid-item.react-draggable-dragging > * {
   box-shadow: var(--shadow-lg);
-  border-color: color-mix(in oklch, var(--primary) 45%, var(--border));
+  border-color: #3e5e82;
+}
+
+html:not(.dark) .dashboard-rgl .react-grid-item.react-draggable-dragging > * {
+  border-color: #84a8d2;
 }
 
 .dashboard-rgl .react-grid-item.react-grid-placeholder {
-  background: color-mix(in oklch, var(--primary) 14%, transparent);
+  background: rgba(92, 163, 243, 0.14);
   border: 1px dashed var(--primary);
   border-radius: var(--radius-xl);
   opacity: 1;
   transition-duration: 120ms;
+}
+
+html:not(.dark) .dashboard-rgl .react-grid-item.react-grid-placeholder {
+  background: rgba(17, 90, 178, 0.14);
 }
 
 .dashboard-rgl .react-grid-item > .react-resizable-handle {
