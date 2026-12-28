@@ -100,7 +100,7 @@ export function WorkspaceSwitcher() {
               onCloseAutoFocus={(event) => event.preventDefault()}
             >
               <DropdownMenuLabel className="text-xs text-muted-foreground">
-                Daftar <em>Workspace</em>
+                Daftar Workspace
               </DropdownMenuLabel>
 
               {error !== null ? (

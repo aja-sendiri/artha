@@ -72,7 +72,7 @@ function DialogContent({
             <Button
               variant="ghost"
               size="icon-sm"
-              className="absolute top-3 right-3 size-9 sm:size-7"
+              className="absolute top-3 right-3 size-9 cursor-pointer rounded-full hover:bg-foreground/10 hover:text-foreground sm:size-7 dark:hover:bg-foreground/15 dark:hover:text-foreground"
             >
               <XIcon />
               <span className="sr-only">Tutup</span>
@@ -99,7 +99,7 @@ function DialogFooter({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="dialog-footer"
       className={cn(
-        "-mx-4 -mb-4 flex flex-col-reverse gap-2 rounded-b-xl border-t bg-muted/50 p-4 sm:-mx-5 sm:-mb-5 sm:flex-row sm:justify-end sm:px-5",
+        "-mx-4 -mb-4 flex flex-col-reverse gap-2 rounded-b-xl px-4 py-2.5 sm:-mx-5 sm:-mb-5 sm:flex-row sm:justify-end sm:px-5",
         className
       )}
       {...props}

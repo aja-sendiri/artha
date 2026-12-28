@@ -55,7 +55,7 @@ export function WorkspaceIconPicker({
   return (
     <div className="flex flex-col gap-1.5" role="group" aria-label={label} id={id}>
       <span className="text-sm font-medium text-foreground">{label}</span>
-      <div className="grid max-w-xs grid-cols-4 gap-1.5 sm:grid-cols-6 sm:gap-2">
+      <div className="grid w-fit grid-cols-4 gap-1.5 sm:grid-cols-6 sm:gap-2">
         {WORKSPACE_ICONS.map((key) => {
           const Icon = WORKSPACE_ICON_MAP[key];
           const optionLabel = WORKSPACE_ICON_LABEL_MAP[key];
@@ -70,10 +70,10 @@ export function WorkspaceIconPicker({
               title={optionLabel}
               onClick={() => onChange(key)}
               className={cn(
-                'flex min-h-11 min-w-11 items-center justify-center rounded-lg border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-9 sm:min-w-9',
+                'flex aspect-square min-h-11 min-w-11 items-center justify-center rounded-md border transition-colors outline-none focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring/40 sm:min-h-9 sm:min-w-9',
                 selected
-                  ? 'border-primary bg-primary/10 text-primary ring-2 ring-primary/30'
-                  : 'border-border bg-background text-muted-foreground hover:bg-accent hover:text-foreground',
+                  ? 'border-ring bg-primary/10 text-primary ring-1 ring-ring/40'
+                  : 'border-input bg-transparent text-muted-foreground hover:bg-accent hover:text-primary dark:bg-input/30',
                 disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer',
               )}
             >

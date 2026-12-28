@@ -27,13 +27,15 @@ export function SettingsPage() {
     <div className="flex min-w-0 flex-col gap-6">
       <PageHeader
         title="Pengaturan"
-        description={
-          <>
-            Atur <em>workspace</em>, email usaha, dan preferensi Anda.
-          </>
-        }
+        description="Atur workspace, email usaha, dan preferensi anda."
       />
-      <DataTabs value={tab} onValueChange={(next) => void setTab(next)} tabs={TAB_ITEMS}>
+      <DataTabs
+        value={tab}
+        onValueChange={(next) => void setTab(next)}
+        tabs={TAB_ITEMS}
+        variant="primary"
+        compactMobile
+      >
         {tab === 'workspace' ? <WorkspaceSettingsSection /> : null}
         {tab === 'email' ? <GmailSettingsSection /> : null}
         {tab === 'preferences' ? (

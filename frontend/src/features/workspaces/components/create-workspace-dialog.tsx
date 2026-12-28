@@ -1,15 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
+import { AppModal } from '@/components/custom/app-modal';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { ApiError } from '@/lib/api-client';
 import { useWorkspace } from '../workspace-context-value';
@@ -87,73 +79,60 @@ export function CreateWorkspaceDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Tambah Workspace</DialogTitle>
-          <DialogDescription>
-            Buat ruang kerja atau cabang baru agar data transaksi, stok, dan draf persetujuan tetap
-            terpisah.
-          </DialogDescription>
-        </DialogHeader>
+    <AppModal
+      open={open}
+      onOpenChange={handleOpenChange}
+      title="Tambah Workspace"
+      description="Kelola usaha lain secara terpisah."
+      onSubmit={(event) => void handleSubmit(event)}
+      confirmLabel={submitting ? 'Menyimpan...' : 'Buat Workspace'}
+      confirmDisabled={submitting}
+      cancelDisabled={submitting}
+    >
+      <div className="flex flex-col gap-1.5">
+        <div className="flex items-center justify-between gap-2">
+          <label htmlFor="create-workspace-name" className="text-sm font-medium text-foreground">
+            Nama workspace
+          </label>
+          <span
+            id="create-workspace-name-hint"
+            className="text-xs text-muted-foreground tabular-nums"
+          >
+            {name.length}/{WORKSPACE_NAME_MAX_LENGTH}
+            <span className="sr-only"> karakter</span>
+          </span>
+        </div>
+        <Input
+          id="create-workspace-name"
+          name="workspace_name"
+          value={name}
+          onChange={(event) => {
+            setName(event.target.value);
+            if (errorMessage !== null) {
+              setErrorMessage(null);
+            }
+          }}
+          placeholder="cth. Toko Kopi Senja"
+          maxLength={WORKSPACE_NAME_MAX_LENGTH}
+          autoComplete="off"
+          disabled={submitting}
+          aria-invalid={errorMessage !== null}
+          aria-describedby={
+            errorMessage !== null
+              ? 'create-workspace-name-hint create-workspace-name-error'
+              : 'create-workspace-name-hint'
+          }
+          className="min-h-11 rounded-md sm:min-h-9"
+        />
+      </div>
 
-        <form onSubmit={(event) => void handleSubmit(event)} className="flex flex-col gap-4">
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="create-workspace-name" className="text-sm font-medium text-foreground">
-              Nama workspace
-            </label>
-            <Input
-              id="create-workspace-name"
-              name="workspace_name"
-              value={name}
-              onChange={(event) => {
-                setName(event.target.value);
-                if (errorMessage !== null) {
-                  setErrorMessage(null);
-                }
-              }}
-              placeholder="Nama workspace"
-              maxLength={WORKSPACE_NAME_MAX_LENGTH}
-              autoComplete="off"
-              autoFocus
-              disabled={submitting}
-              aria-invalid={errorMessage !== null}
-              aria-describedby={
-                errorMessage !== null
-                  ? 'create-workspace-name-hint create-workspace-name-error'
-                  : 'create-workspace-name-hint'
-              }
-              className="min-h-11 sm:min-h-9"
-            />
-            <span id="create-workspace-name-hint" className="text-xs text-muted-foreground">
-              Maksimal {WORKSPACE_NAME_MAX_LENGTH} karakter.
-            </span>
-          </div>
+      <WorkspaceIconPicker value={icon} onChange={setIcon} disabled={submitting} />
 
-          <WorkspaceIconPicker value={icon} onChange={setIcon} disabled={submitting} />
-
-          {errorMessage !== null ? (
-            <Alert id="create-workspace-name-error" variant="destructive">
-              <AlertDescription>{errorMessage}</AlertDescription>
-            </Alert>
-          ) : null}
-
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={submitting}
-              onClick={() => handleOpenChange(false)}
-              className="min-h-11 sm:min-h-9"
-            >
-              Batal
-            </Button>
-            <Button type="submit" disabled={submitting} className="min-h-11 sm:min-h-9">
-              {submitting ? 'Menyimpan...' : 'Buat Workspace'}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+      {errorMessage !== null ? (
+        <Alert id="create-workspace-name-error" variant="destructive">
+          <AlertDescription>{errorMessage}</AlertDescription>
+        </Alert>
+      ) : null}
+    </AppModal>
   );
 }
