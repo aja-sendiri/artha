@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router';
-import { ArrowLeftIcon, ExternalLinkIcon, ShieldCheckIcon } from 'lucide-react';
+import { ArrowLeftIcon, ExternalLinkIcon } from 'lucide-react';
 import { DataTabs, type DataTabItem } from '@/components/custom/data-tabs';
 
 export type LegalDocumentKey = 'terms' | 'privacy';
@@ -93,12 +93,16 @@ export function LegalPageLayout({
         <header className="flex flex-wrap items-center justify-between gap-3 pb-6">
           <Link
             to="/auth"
-            className="inline-flex min-h-11 items-center gap-2.5 rounded-lg px-1 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+            className="inline-flex min-h-11 items-center gap-3 rounded-lg px-1 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 sm:min-h-10"
           >
-            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-              <ShieldCheckIcon className="size-4" aria-hidden="true" />
-            </span>
-            <span className="font-heading text-lg font-semibold tracking-tight text-foreground">
+            <img
+              src="/favicon.svg"
+              alt=""
+              width={40}
+              height={40}
+              className="size-9 shrink-0 object-contain sm:size-10"
+            />
+            <span className="font-heading text-xl font-semibold tracking-tight text-foreground sm:text-[1.375rem]">
               Artha
             </span>
           </Link>
