@@ -11,6 +11,7 @@ import type {
 import type { UseChatComposerResult } from './useChatComposer';
 import type { UseChatConversationsResult } from './useChatConversations';
 import type { UseChatPoliciesResult } from './useChatPolicies';
+import type { UseChatRewindResult } from './useChatRewind';
 
 export interface UseChatOptions {
   readonly userId?: string | null;
@@ -56,4 +57,5 @@ export interface UseChatResult {
   readonly retryStream: () => void;
   readonly stopRun: () => Promise<void>;
   readonly notifyDraftDecision: () => void;
+  readonly rewind: UseChatRewindResult;
 }

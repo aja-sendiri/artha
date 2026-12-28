@@ -36,6 +36,7 @@ export interface ChatThreadProps {
   readonly hasAskUser?: boolean;
   readonly streamError: string | null;
   readonly onDraftDecision: () => void;
+  readonly onRewind?: (message: ChatMessageResource) => void;
 }
 
 function findLastAssistantIndex(messages: readonly ChatMessageResource[]): number {
@@ -62,6 +63,7 @@ export function ChatThread({
   latestDrafts,
   streamError,
   onDraftDecision,
+  onRewind,
 }: ChatThreadProps) {
   if (loading && messages.length === 0) {
     return <ChatLoadingSpinner label="Memuat percakapan" />;
@@ -124,7 +126,7 @@ export function ChatThread({
                       wasQueued={wasQueued}
                     />
                   ) : null}
-                  <ChatMessageItem message={message} />
+                  <ChatMessageItem message={message} onRewind={onRewind} />
                   {isLatestAssistant && latestDrafts.length > 0 ? (
                     <div className="flex flex-col gap-2">
                       {latestDrafts.map((draft) => (

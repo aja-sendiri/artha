@@ -66,6 +66,7 @@ Routes mount under `/api` in [backend/src/app.ts](../backend/src/app.ts) (`corsM
   - `POST /api/chat/conversations`
   - `GET /api/chat/conversations`
   - `PATCH /api/chat/conversations/:id` (rename)
+  - `POST /api/chat/conversations/:id/rewind` (`message_id` of a user message; deletes it and every later message, rejects their pending drafts, `409` while a run is active)
   - `POST /api/chat/autocomplete`
   - `GET /api/chat/conversations/:id` (includes `mode` and per-message `context_files` plus safe `metadata.ask_user`)
   - `POST /api/chat/messages` (optional `mode: 'plan' | 'manual' | 'auto' | 'allow'`, optional `context_file_ids` max 5 validated against active workspace, Postgres burst/daily `429` limits, atomic outbox `202 Accepted` with `workspace_id`)

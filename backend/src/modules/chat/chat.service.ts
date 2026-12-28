@@ -55,6 +55,19 @@ export async function renameConversation(
   return updated;
 }
 
+export async function rewindConversation(
+  conversationId: string,
+  messageId: string,
+  userId: string,
+  workspaceId: string,
+  repo: ChatRepository = defaultChatRepository,
+): Promise<number> {
+  if (repo.rewindConversation === undefined) {
+    throw new AppException(500, 'Rewind conversation is not configured.');
+  }
+  return repo.rewindConversation(conversationId, messageId, userId, workspaceId);
+}
+
 export async function listConversations(
   userId: string,
   workspaceId: string,
