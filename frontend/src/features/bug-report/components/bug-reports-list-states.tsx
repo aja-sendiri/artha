@@ -1,0 +1,264 @@
+import { useId, useRef, useState } from 'react';
+import {
+  AlertCircleIcon,
+  BugIcon,
+  ChevronDownIcon,
+  ExternalLinkIcon,
+  RefreshCwIcon,
+  RotateCcwIcon,
+} from 'lucide-react';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '@/components/ui/empty';
+import { Skeleton } from '@/components/ui/skeleton';
+import type { BugReportResource } from '@/features/bug-report/types/schema';
+import {
+  formatBugReportDate,
+  getBugReportCategoryLabel,
+  getBugReportStatusMeta,
+  getSafeBugReportIssueUrl,
+} from '@/features/bug-report/utils/bug-report-formatters';
+
+const DESCRIPTION_COLLAPSED_CLASS = 'line-clamp-3';
+const DESCRIPTION_EXPANDED_CLASS = 'whitespace-pre-wrap break-words';
+
+export function BugReportsLoadingSkeleton() {
+  return (
+    <div aria-busy="true" aria-label="Memuat daftar laporan bug" className="flex flex-col gap-3">
+      {[0, 1, 2].map((index) => (
+        <div
+          key={index}
+          className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4"
+        >
+          <div className="flex items-center justify-between gap-3">
+            <Skeleton className="h-4 w-2/5 rounded-sm motion-reduce:animate-none" />
+            <Skeleton className="h-5 w-20 rounded-full motion-reduce:animate-none" />
+          </div>
+          <Skeleton className="h-3 w-full rounded-sm motion-reduce:animate-none" />
+          <Skeleton className="h-3 w-3/4 rounded-sm motion-reduce:animate-none" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export interface BugReportsEmptyStateProps {
+  readonly onStartReport?: () => void;
+}
+
+export function BugReportsEmptyState({ onStartReport }: BugReportsEmptyStateProps) {
+  return (
+    <Empty className="rounded-xl border border-dashed border-border bg-card py-12">
+      <EmptyHeader>
+        <EmptyMedia variant="icon">
+          <BugIcon className="size-5" aria-hidden="true" />
+        </EmptyMedia>
+        <EmptyTitle>Belum ada laporan bug</EmptyTitle>
+        <EmptyDescription>
+          Laporan yang Anda kirim melalui formulir di atas akan tampil di sini beserta status
+          dan tautan issue GitHub-nya.
+        </EmptyDescription>
+      </EmptyHeader>
+      {onStartReport !== undefined ? (
+        <EmptyContent>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={onStartReport}
+            className="min-h-11 cursor-pointer sm:min-h-9"
+          >
+            Tulis laporan pertama
+          </Button>
+        </EmptyContent>
+      ) : null}
+    </Empty>
+  );
+}
+
+export interface BugReportsErrorAlertProps {
+  readonly message: string;
+  readonly onRetry?: (() => void) | undefined;
+}
+
+export function BugReportsErrorAlert({ message, onRetry }: BugReportsErrorAlertProps) {
+  return (
+    <Alert
+      variant="destructive"
+      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border-destructive/30 bg-destructive/10 px-4 py-3"
+    >
+      <AlertDescription className="flex items-center gap-2 text-red-800 dark:text-red-200">
+        <AlertCircleIcon className="size-4 shrink-0" aria-hidden="true" />
+        <span>{message}</span>
+      </AlertDescription>
+      {onRetry !== undefined ? (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={onRetry}
+          className="min-h-11 cursor-pointer sm:min-h-9"
+        >
+          <RefreshCwIcon className="size-3.5" aria-hidden="true" />
+          Coba lagi
+        </Button>
+      ) : null}
+    </Alert>
+  );
+}
+
+function BugReportDescription({ description }: { readonly description: string }) {
+  const [expanded, setExpanded] = useState(false);
+  const descriptionId = useId();
+  const shouldCollapse = description.length > 220 || description.split('\n').length > 3;
+  if (!shouldCollapse) {
+    return (
+      <p className="whitespace-pre-wrap break-words text-sm text-muted-foreground">{description}</p>
+    );
+  }
+  return (
+    <div className="flex flex-col gap-1">
+      <p
+        id={descriptionId}
+        className={`text-sm text-muted-foreground ${expanded ? DESCRIPTION_EXPANDED_CLASS : DESCRIPTION_COLLAPSED_CLASS}`}
+      >
+        {description}
+      </p>
+      <button
+        type="button"
+        aria-expanded={expanded}
+        aria-controls={descriptionId}
+        onClick={() => setExpanded((prev) => !prev)}
+        className="inline-flex min-h-11 w-fit cursor-pointer items-center gap-1 text-xs font-medium text-primary underline-offset-4 hover:underline focus-visible:rounded-xs focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none sm:min-h-0"
+      >
+        {expanded ? 'Tampilkan lebih sedikit' : 'Selengkapnya'}
+        <ChevronDownIcon
+          className={`size-3.5 transition-transform ${expanded ? 'rotate-180' : ''}`}
+          aria-hidden="true"
+        />
+      </button>
+    </div>
+  );
+}
+
+export interface BugReportListProps {
+  readonly items: readonly BugReportResource[];
+  readonly onRetry?: ((id: string) => Promise<{ readonly ok: boolean; readonly error: string | null }>) | undefined;
+}
+
+export function BugReportList({ items, onRetry }: BugReportListProps) {
+  const [retryingId, setRetryingId] = useState<string | null>(null);
+  const [retryErrorId, setRetryErrorId] = useState<string | null>(null);
+  const [retryError, setRetryError] = useState<string | null>(null);
+  const retryingRef = useRef<string | null>(null);
+  const activeRetryingId =
+    retryingId !== null && items.some((item) => item.id === retryingId && item.status === 'failed')
+      ? retryingId
+      : null;
+
+  async function handleRetry(id: string): Promise<void> {
+    if (retryingRef.current !== null || onRetry === undefined) {
+      return;
+    }
+    retryingRef.current = id;
+    setRetryingId(id);
+    setRetryErrorId(null);
+    setRetryError(null);
+    const result = await onRetry(id);
+    retryingRef.current = null;
+    setRetryingId(null);
+    if (!result.ok) {
+      setRetryErrorId(id);
+      setRetryError(result.error ?? 'Gagal mengirim ulang laporan bug.');
+    }
+  }
+
+  return (
+    <ul className="flex flex-col gap-3">
+      {items.map((report) => {
+        const statusMeta = getBugReportStatusMeta(report.status);
+        const issueUrl = getSafeBugReportIssueUrl(report);
+        const canRetry = report.status === 'failed' && report.github_issue_url === null && onRetry !== undefined;
+        const isRetrying = activeRetryingId === report.id;
+        return (
+          <li key={report.id}>
+            <article className="flex flex-col gap-2 rounded-xl border border-border bg-card p-4">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="text-xs font-medium text-muted-foreground">
+                    {report.code} · {formatBugReportDate(report.created_at)}
+                  </p>
+                  <h3 className="break-words text-sm font-semibold text-foreground">
+                    {report.title}
+                  </h3>
+                </div>
+                <Badge variant={statusMeta.variant} className="shrink-0">
+                  {statusMeta.label}
+                </Badge>
+              </div>
+              <p className="text-xs font-medium text-muted-foreground">
+                Kategori: {getBugReportCategoryLabel(report.category)}
+              </p>
+              <BugReportDescription description={report.description} />
+              {report.error_message !== null ? (
+                <p className="text-xs text-red-800 dark:text-red-200">{report.error_message}</p>
+              ) : null}
+              {retryErrorId === report.id && retryError !== null ? (
+                <p role="alert" className="text-xs text-red-800 dark:text-red-200">
+                  {retryError}
+                </p>
+              ) : null}
+              <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                <span className="min-w-0 break-all">ID permintaan: {report.request_id}</span>
+                {report.page_url !== null ? (
+                  <span className="min-w-0 break-all">Halaman: {report.page_url}</span>
+                ) : null}
+                {issueUrl !== null ? (
+                  <a
+                    href={issueUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex min-h-11 items-center gap-1 font-medium text-primary underline underline-offset-4 hover:text-primary/80 focus-visible:rounded-xs focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none sm:min-h-0"
+                  >
+                    <span>
+                      Issue GitHub
+                      {report.github_issue_number !== null
+                        ? ` #${report.github_issue_number}`
+                        : ''}
+                    </span>
+                    <ExternalLinkIcon className="size-3.5 shrink-0" aria-hidden="true" />
+                  </a>
+                ) : null}
+              </div>
+              {canRetry ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={isRetrying || activeRetryingId !== null}
+                    onClick={() => void handleRetry(report.id)}
+                    className="min-h-11 cursor-pointer disabled:pointer-events-auto disabled:cursor-not-allowed sm:min-h-9"
+                  >
+                    <RotateCcwIcon
+                      className={isRetrying ? 'size-3.5 animate-spin motion-reduce:animate-none' : 'size-3.5'}
+                      aria-hidden="true"
+                    />
+                    {isRetrying ? 'Mengirim ulang...' : 'Kirim ulang'}
+                  </Button>
+                </div>
+              ) : null}
+            </article>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}

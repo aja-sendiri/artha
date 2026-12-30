@@ -1,0 +1,244 @@
+import { describe, expect, test } from 'bun:test';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { apiRequest, type ApiRequestOptions } from '@/lib/api-client';
+import {
+  createBugReport as createBugReportApi,
+  listBugReports,
+  retryBugReport as retryBugReportApi,
+} from '@/features/bug-report/api/bug-reports-api';
+import {
+  BugReportForm,
+} from '@/features/bug-report/components/bug-report-form';
+import {
+  BugReportList,
+  BugReportsEmptyState,
+  BugReportsErrorAlert,
+  BugReportsLoadingSkeleton,
+} from '@/features/bug-report/components/bug-reports-list-states';
+import {
+  BUG_DESCRIPTION_MIN,
+  BUG_TITLE_MIN,
+  bugReportResourceSchema,
+  createBugReportRequestId,
+  hasBugReportFormErrors,
+  isBugReportResource,
+  isBugReportsListResource,
+  validateBugReportFields,
+  type BugReportResource,
+} from '@/features/bug-report/types/schema';
+import {
+  formatBugReportDate,
+  getBugReportCategoryLabel,
+  getBugReportStatusMeta,
+  getSafeBugReportIssueUrl,
+  isBugReportInProgress,
+} from '@/features/bug-report/utils/bug-report-formatters';
+
+const REPORT: BugReportResource = {
+  id: '70000000-0000-4000-8000-000000000001',
+  code: 'BUG-00001',
+  title: 'Tombol simpan tidak merespons',
+  description: 'Saat menekan simpan, halaman tidak berubah.',
+  category: 'ui',
+  page_url: 'http://localhost:5173/approvals',
+  user_agent: 'Mozilla/5.0 Test',
+  status: 'synced',
+  request_id: 'req-1',
+  github_issue_number: 12,
+  github_issue_url: 'https://github.com/aja-sendiri/artha/issues/12',
+  error_message: null,
+  synced_at: '2026-12-30T10:00:00.000Z',
+  retry_count: 0,
+  created_at: '2026-12-30T10:00:00.000Z',
+  updated_at: '2026-12-30T10:00:00.000Z',
+};
+
+describe('bug-report validation helpers', () => {
+  test('accepts valid title and description within bounds', () => {
+    expect(
+      hasBugReportFormErrors(
+        validateBugReportFields({
+          title: 'Tombol simpan rusak',
+          description: 'Saat menekan simpan, halaman tidak berubah.',
+        }),
+      ),
+    ).toBe(false);
+  });
+
+  test('rejects short, long, and empty fields with Indonesian messages', () => {
+    const errors = validateBugReportFields({ title: 'ab', description: 'pendek' });
+    expect(errors.title).toContain(`minimal ${BUG_TITLE_MIN}`);
+    expect(errors.description).toContain(`minimal ${BUG_DESCRIPTION_MIN}`);
+    expect(validateBugReportFields({ title: '   ', description: '   ' }).title).toBeDefined();
+    expect(
+      validateBugReportFields({ title: 'x'.repeat(121), description: 'Deskripsi valid.' }).title,
+    ).toContain('maksimal');
+    expect(
+      validateBugReportFields({ title: 'Judul valid', description: 'x'.repeat(4001) }).description,
+    ).toContain('maksimal');
+  });
+
+  test('creates unique request ids', () => {
+    const first = createBugReportRequestId();
+    const second = createBugReportRequestId();
+    expect(first.length).toBeGreaterThan(8);
+    expect(first).not.toBe(second);
+  });
+});
+
+describe('bug-report API and schemas', () => {
+  test('validates report resources and list payloads', () => {
+    expect(bugReportResourceSchema.safeParse(REPORT).success).toBe(true);
+    expect(isBugReportResource(REPORT)).toBe(true);
+    expect(isBugReportResource({ ...REPORT, status: 'unknown' })).toBe(false);
+    expect(isBugReportsListResource({ items: [REPORT] })).toBe(true);
+    expect(isBugReportsListResource({ items: [{ ...REPORT, id: 'not-a-uuid' }] })).toBe(false);
+  });
+
+  test('routes list and create calls through apiRequest with workspace and payload', async () => {
+    const calls: Array<{ path: string; options: unknown }> = [];
+    const fakeRequest: typeof apiRequest = async <T>(
+      path: string,
+      validator: (value: unknown) => value is T,
+      options?: ApiRequestOptions,
+    ): Promise<T> => {
+      calls.push({ path, options });
+      const candidate = path.includes('retry') || options?.body !== undefined
+        ? REPORT
+        : { items: [REPORT] };
+      if (!validator(candidate)) {
+        throw new Error('Unexpected fake response shape');
+      }
+      return candidate;
+    };
+
+    const list = await listBugReports({ workspaceId: 'ws-1', limit: 10 }, fakeRequest);
+    expect(list.items).toHaveLength(1);
+    expect(calls[0]?.path).toBe('/api/bug-reports?limit=10');
+
+    const created = await createBugReportApi(
+      'ws-1',
+      {
+        title: 'Judul valid',
+        description: 'Deskripsi bug yang lengkap.',
+        category: 'chat',
+        page_url: 'http://localhost:5173/chat',
+        user_agent: 'Mozilla/5.0 Test',
+        request_id: 'req-9',
+      },
+      fakeRequest,
+    );
+    expect(created.code).toBe('BUG-00001');
+    const createCall = calls[1];
+    expect(createCall?.path).toBe('/api/bug-reports');
+    const options = createCall?.options as { method: string; body: string; workspaceId: string };
+    expect(options.method).toBe('POST');
+    expect(options.workspaceId).toBe('ws-1');
+    expect(JSON.parse(options.body)).toEqual({
+      title: 'Judul valid',
+      description: 'Deskripsi bug yang lengkap.',
+      category: 'chat',
+      page_url: 'http://localhost:5173/chat',
+      user_agent: 'Mozilla/5.0 Test',
+      request_id: 'req-9',
+    });
+
+    const retried = await retryBugReportApi('ws-1', REPORT.id, fakeRequest);
+    expect(retried.id).toBe(REPORT.id);
+    expect(calls[2]?.path).toBe(`/api/bug-reports/${REPORT.id}/retry`);
+    const retryOptions = calls[2]?.options as { method: string; workspaceId: string };
+    expect(retryOptions.method).toBe('POST');
+    expect(retryOptions.workspaceId).toBe('ws-1');
+  });
+});
+
+describe('bug-report formatters', () => {
+  test('maps statuses and rejects unsafe issue URLs', () => {
+    expect(getBugReportStatusMeta('queued').label).toBe('Menunggu diproses');
+    expect(getBugReportStatusMeta('synced').variant).toBe('default');
+    expect(isBugReportInProgress('queued')).toBe(true);
+    expect(isBugReportInProgress('failed')).toBe(false);
+    expect(getSafeBugReportIssueUrl(REPORT)).toBe('https://github.com/aja-sendiri/artha/issues/12');
+    expect(
+      getSafeBugReportIssueUrl({ ...REPORT, github_issue_url: 'javascript:alert(1)' }),
+    ).toBeNull();
+    expect(getBugReportCategoryLabel('ui')).toBe('Tampilan / UI');
+    expect(getBugReportCategoryLabel('chat')).toBe('Chat AI');
+    expect(formatBugReportDate('bukan-tanggal')).toBe('bukan-tanggal');
+  });
+});
+
+describe('bug-report components', () => {
+  test('renders the form with accessible labels, category field, and public repo notice', () => {
+    const html = renderToStaticMarkup(
+      createElement(BugReportForm, {
+        activeWorkspaceId: 'ws-1',
+        isRefreshing: false,
+        onSubmit: async () => ({ ok: true, error: null }),
+      }),
+    );
+    expect(html).toContain('for="bug-report-title"');
+    expect(html).toContain('for="bug-report-description"');
+    expect(html).toContain('bug-report-category');
+    expect(html).toContain('issue publik');
+    expect(html).toContain('Kirim laporan bug');
+    expect(html).not.toContain('—');
+  });
+
+  test('renders list, empty, loading, and error states', () => {
+    const listHtml = renderToStaticMarkup(createElement(BugReportList, { items: [REPORT] }));
+    expect(listHtml).toContain('Terkirim ke GitHub');
+    expect(listHtml).toContain('BUG-00001');
+    expect(listHtml).toContain('#12');
+    expect(listHtml).toContain('Kategori: Tampilan / UI');
+
+    const failedHtml = renderToStaticMarkup(
+      createElement(BugReportList, {
+        items: [
+          {
+            ...REPORT,
+            status: 'failed',
+            github_issue_number: null,
+            github_issue_url: null,
+            error_message: 'Integrasi GitHub belum dikonfigurasi.',
+          },
+        ],
+        onRetry: async () => ({ ok: true, error: null }),
+      }),
+    );
+    expect(failedHtml).toContain('Perlu ditinjau');
+    expect(failedHtml).toContain('Integrasi GitHub belum dikonfigurasi.');
+    expect(failedHtml).toContain('Kirim ulang');
+
+    const longDescription = 'x'.repeat(300);
+    const collapsedHtml = renderToStaticMarkup(
+      createElement(BugReportList, {
+        items: [
+          { ...REPORT, id: '70000000-0000-4000-8000-000000000001', description: longDescription },
+          { ...REPORT, id: '70000000-0000-4000-8000-000000000002', description: longDescription },
+        ],
+      }),
+    );
+    expect(collapsedHtml).toContain('line-clamp-3');
+    expect(collapsedHtml).toContain('Selengkapnya');
+    expect(collapsedHtml).toContain('aria-expanded="false"');
+    expect(collapsedHtml).toContain('min-h-11');
+    const descIds = [...collapsedHtml.matchAll(/aria-controls="([^"]+)"/g)].map((m) => m[1]);
+    expect(descIds).toHaveLength(2);
+    expect(descIds[0]).not.toBe(descIds[1]);
+    expect(collapsedHtml).not.toContain('id="bug-report-description-text"');
+
+    expect(
+      renderToStaticMarkup(createElement(BugReportsEmptyState, { onStartReport: () => undefined })),
+    ).toContain('Belum ada laporan bug');
+    expect(renderToStaticMarkup(createElement(BugReportsLoadingSkeleton))).toContain(
+      'aria-busy="true"',
+    );
+    const errorHtml = renderToStaticMarkup(
+      createElement(BugReportsErrorAlert, { message: 'Gagal memuat.', onRetry: () => undefined }),
+    );
+    expect(errorHtml).toContain('Gagal memuat.');
+    expect(errorHtml).toContain('Coba lagi');
+  });
+});

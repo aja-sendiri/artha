@@ -117,14 +117,16 @@ export function TermsContent() {
                 className="font-medium text-primary underline underline-offset-4 hover:text-primary/80 focus-visible:rounded-xs focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
               >
                 {env.supportEmail}
-              </a>{' '}
-              atau melalui repositori resmi GitHub pengelola di{' '}
+              </a>
+              , melalui halaman <em>Laporkan Bug</em> di dalam aplikasi Artha setelah masuk ke akun
+              Anda, atau melalui repositori resmi GitHub pengelola di{' '}
             </>
           ) : (
             <>
               Saat ini Artha tidak menampilkan alamat <em>email</em> legal terpisah di repositori
               publik. Pertanyaan, laporan kendala, atau masukan terkait ketentuan layanan dapat
-              disampaikan melalui repositori resmi GitHub pengelola di{' '}
+              disampaikan melalui halaman <em>Laporkan Bug</em> di dalam aplikasi Artha setelah masuk
+              ke akun Anda, atau melalui repositori resmi GitHub pengelola di{' '}
             </>
           )}
           <a

@@ -63,8 +63,6 @@ interface ThemeMenuOption {
   readonly icon: LucideIcon;
 }
 
-const BUG_REPORT_URL = 'https://github.com/aja-sendiri/artha/issues/new';
-
 const THEME_MENU_OPTIONS: readonly ThemeMenuOption[] = [
   { value: 'system', label: 'Sistem', icon: MonitorIcon },
   { value: 'light', label: 'Terang', icon: SunIcon },
@@ -231,10 +229,10 @@ function NavbarProfileMenu({
           <DropdownMenuSeparator />
 
           <DropdownMenuItem asChild className="min-h-11 gap-2 md:min-h-9">
-            <a href={BUG_REPORT_URL} target="_blank" rel="noopener noreferrer">
+            <Link to="/bug-report">
               <BugIcon className="size-4" aria-hidden="true" />
-              <span>Laporkan bug</span>
-            </a>
+              <span>Laporkan Bug</span>
+            </Link>
           </DropdownMenuItem>
 
           {onSignOut !== undefined ? (

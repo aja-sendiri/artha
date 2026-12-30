@@ -65,6 +65,11 @@ const GoogleCalendarCallbackPage = lazy(() =>
     default: m.GoogleCalendarCallbackPage,
   })),
 );
+const BugReportPage = lazy(() =>
+  import('@/features/bug-report/pages/bug-report.page').then((m) => ({
+    default: m.BugReportPage,
+  })),
+);
 
 export interface FeatureRouteEntry {
   readonly path: string;
@@ -80,6 +85,7 @@ const FEATURE_ROUTES: readonly FeatureRouteEntry[] = [
   { path: '/settings/gmail', Component: GmailCallbackPage },
   { path: '/settings/integrations/google', Component: GoogleWorkspaceCallbackPage },
   { path: '/settings/integrations/google-calendar', Component: GoogleCalendarCallbackPage },
+  { path: '/bug-report', Component: BugReportPage },
 ];
 
 function RouteFallback() {

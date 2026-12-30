@@ -4,6 +4,7 @@ import { AppException } from '../exceptions/app-exception.js';
 import { nullableTimestampSchema, timestampSchema } from '../lib/db-helpers.js';
 import type {
   AgentRunJobPayload,
+  BugReportSyncJobPayload,
   EnqueueJobOptions,
   EnqueueSyncGmailResult,
   EnqueueSyncGoogleFileResult,
@@ -46,6 +47,7 @@ const jobRowSchema = z.object({
     'scheduled_task_run',
     'read_image',
     'sync_google_file',
+    'bug_report_sync',
   ]),
   workspace_id: z.string().nullable().default(null),
   payload: z.record(z.string(), z.unknown()).default({}),
@@ -291,6 +293,25 @@ export function createPostgresJobQueue(executor: SqlQueryExecutor): JobQueue {
         { ...payload },
         `read_image:${payload.context_file_id}`,
         { maxAttempts: READ_IMAGE_MAX_ATTEMPTS },
+      );
+    },
+
+    async enqueueBugReportSync(
+      payload: BugReportSyncJobPayload,
+      options?: EnqueueJobOptions,
+    ): Promise<JobRecord> {
+      const idempotencyKey = options?.idempotencyKey ?? `bug_report_sync:${payload.bug_report_id}`;
+      return enqueueJob(
+        'bug_report_sync',
+        payload.workspace_id,
+        { userId: payload.user_id, refId: payload.bug_report_id },
+        {
+          bug_report_id: payload.bug_report_id,
+          user_id: payload.user_id,
+          workspace_id: payload.workspace_id,
+        },
+        idempotencyKey,
+        options,
       );
     },
 

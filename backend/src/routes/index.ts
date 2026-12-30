@@ -18,6 +18,7 @@ import { contactsRoute } from '../modules/contacts/contacts.route.js';
 import { googleWorkspaceRoute } from '../modules/google-workspace/google-workspace.route.js';
 import { googleCalendarRoute } from '../modules/google-calendar/google-calendar.route.js';
 import { telegramRoute } from '../modules/telegram/telegram.route.js';
+import { bugReportsRoute } from '../modules/bug-reports/bug-reports.route.js';
 
 export const apiRoutes = new Hono();
 
@@ -40,3 +41,4 @@ apiRoutes.route('/contacts', contactsRoute);
 apiRoutes.route('/google-workspace', googleWorkspaceRoute);
 apiRoutes.route('/google-calendar', googleCalendarRoute);
 apiRoutes.route('/telegram', telegramRoute);
+apiRoutes.route('/bug-reports', bugReportsRoute);
