@@ -1,10 +1,7 @@
-import { useCallback } from 'react';
-import { FolderOpenIcon } from 'lucide-react';
+import { useCallback, useMemo } from 'react';
 import { debounce, useQueryStates } from 'nuqs';
-import { Link } from 'react-router';
 import { DataTabs, type DataTabItem } from '@/components/custom/data-tabs';
 import { PageHeader } from '@/components/custom/page-header';
-import { Button } from '@/components/ui/button';
 import { AuditLogSection } from '@/features/settings/components/audit-log-section';
 import { integrationConnectorParser } from '@/features/settings/components/integrations/integrations-catalog';
 import { IntegrationsSection } from '@/features/settings/components/integrations/integrations-section';
@@ -12,6 +9,7 @@ import { NotificationSettingsSection } from '@/features/settings/components/noti
 import { ThemeSettingsSection } from '@/features/settings/components/theme-settings-section';
 import { WorkspacePoliciesSection } from '@/features/settings/components/workspace-policies-section';
 import { WorkspaceSettingsSection } from '@/features/workspaces';
+import { useSetHeaderBreadcrumb } from '@/layouts/header-breadcrumb-context';
 import {
   DEFAULT_LIMIT,
   DEFAULT_PAGE,
@@ -50,6 +48,13 @@ export function SettingsPage() {
     clearOnDefault: true,
   });
   const tab: VisibleSettingsTab = urlState.tab === 'email' ? 'integrasi' : urlState.tab;
+  const activeTabLabel =
+    TAB_ITEMS.find((item) => item.value === tab)?.label ?? 'Workspace';
+  const breadcrumbDetail = useMemo(
+    () => ({ parentTo: '/settings', label: activeTabLabel }),
+    [activeTabLabel],
+  );
+  useSetHeaderBreadcrumb(breadcrumbDetail);
 
   const handleAuditSearchChange = useCallback(
     (nextQuery: string, immediate = false) => {
@@ -98,16 +103,6 @@ export function SettingsPage() {
       <PageHeader
         title="Pengaturan"
         description="Atur workspace, integrasi layanan, dan preferensi Anda."
-        trailing={
-          tab === 'integrasi' ? (
-            <Button asChild variant="outline" className="min-h-11 cursor-pointer sm:min-h-9">
-              <Link to="/files">
-                <FolderOpenIcon data-icon="inline-start" />
-                Kelola di Files
-              </Link>
-            </Button>
-          ) : undefined
-        }
       />
       <DataTabs
         value={tab}

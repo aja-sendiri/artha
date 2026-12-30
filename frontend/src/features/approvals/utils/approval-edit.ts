@@ -1,4 +1,15 @@
-import type { ActionDraft } from '@/features/approvals/types/schema';
+import {
+  isManualOnlyExternalActionType,
+  type ActionDraft,
+} from '@/features/approvals/types/schema';
+
+export function canEditApprovalDraft(draft: ActionDraft | null): boolean {
+  return (
+    draft !== null &&
+    draft.status === 'pending_review' &&
+    !isManualOnlyExternalActionType(draft.action_type)
+  );
+}
 import { payloadItemSchema } from './approval-formatters';
 
 export interface ApprovalEditItem {
@@ -56,7 +67,9 @@ export function getApprovalEditFields(draft: ActionDraft) {
     isStock,
     isMessage,
     hasTotal: !isStock && !isMessage,
-    hasEmailSubject: typeof draft.payload?.email_subject === 'string',
+    hasEmailSubject:
+      typeof draft.payload?.email_subject === 'string' ||
+      typeof draft.payload?.subject === 'string',
     hasEmailBody: typeof draft.payload?.email_body === 'string',
   };
 }
@@ -78,7 +91,7 @@ export function toApprovalEditForm(draft: ActionDraft): ApprovalEditForm {
     dueDate: toText(payload.due_date),
     message: toText(payload.message),
     messageHtml: toText(payload.message_html),
-    emailSubject: toText(payload.email_subject),
+    emailSubject: toText(payload.email_subject ?? payload.subject),
     emailBody: toText(payload.email_body),
     emailBodyHtml: toText(payload.email_body_html),
     items: rawItems.flatMap((raw, index) => {

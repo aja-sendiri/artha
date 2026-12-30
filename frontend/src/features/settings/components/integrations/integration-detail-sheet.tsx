@@ -1,6 +1,7 @@
 import {
   AlertTriangleIcon,
   CheckCircle2Icon,
+  ChevronRightIcon,
   CopyIcon,
   FolderOpenIcon,
   MessageSquareIcon,
@@ -22,26 +23,50 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet';
+import type { GoogleCalendarListItem } from '@/features/settings/api/google-calendar-api';
+import type {
+  TelegramLinkUrlResult,
+  TelegramStatus,
+} from '@/features/settings/api/telegram-api';
+import { GoogleWorkspaceProductSubdetail } from '@/features/settings/components/integrations/google-workspace-product-subdetail';
 import type { IntegrationConnectionState } from '@/features/settings/components/integrations/integration-card';
 import {
-  GoogleWorkspaceProductIcons,
+  CalendarConnectorControls,
+  TelegramConnectorControls,
+} from '@/features/settings/components/integrations/integration-connector-controls';
+import {
+  GoogleWorkspaceProductIcon,
   IntegrationIcon,
 } from '@/features/settings/components/integrations/integration-icon';
-import type { IntegrationCatalogItem } from '@/features/settings/components/integrations/integrations-catalog';
+import {
+  GOOGLE_WORKSPACE_PRODUCTS,
+  type GoogleWorkspaceProductId,
+  type IntegrationCatalogItem,
+} from '@/features/settings/components/integrations/integrations-catalog';
 import { cn } from '@/lib/utils';
 
 export interface IntegrationDetailSheetProps {
   readonly item: IntegrationCatalogItem | null;
   readonly state: IntegrationConnectionState;
-  readonly email: string | null;
+  readonly subtitle: string | null;
   readonly lastError: string | null;
   readonly configured: boolean;
   readonly loadError: string | null;
   readonly busy: boolean;
+  readonly defaultCalendarId?: string;
+  readonly calendars?: readonly GoogleCalendarListItem[];
+  readonly calendarsLoading?: boolean;
+  readonly telegramStatus?: TelegramStatus | null;
+  readonly telegramLink?: TelegramLinkUrlResult | null;
   readonly onOpenChange: (open: boolean) => void;
   readonly onConnect: () => void;
   readonly onDisconnect: () => void;
   readonly onRetry: () => void;
+  readonly onChangeDefaultCalendar?: (calendarId: string) => void;
+  readonly onRefreshCalendars?: () => void;
+  readonly onCreateTelegramLink?: () => void;
+  readonly onRefreshTelegramStatus?: () => void;
+  readonly onToggleTelegramNotifications?: (enabled: boolean) => void;
 }
 
 const STATUS_BADGE: Record<
@@ -50,8 +75,7 @@ const STATUS_BADGE: Record<
 > = {
   connected: {
     label: 'Terhubung',
-    className:
-      'border-success-border bg-success-soft text-success-soft-foreground',
+    className: 'border-success-border bg-success-soft text-success-soft-foreground',
   },
   needs_reconnect: {
     label: 'Perlu hubungkan ulang',
@@ -72,20 +96,44 @@ const STATUS_BADGE: Record<
   },
 };
 
+function disconnectDescription(id: IntegrationCatalogItem['id'] | undefined): string {
+  if (id === 'google-workspace') {
+    return 'Snapshot file yang sudah tersimpan di Files tetap aman, tetapi akses baca dan edit langsung ke Google Drive, Sheets, dan Docs akan berhenti.';
+  }
+  if (id === 'google-calendar') {
+    return 'Artha tidak lagi dapat membaca atau mengajukan perubahan ke Google Calendar Anda hingga dihubungkan kembali.';
+  }
+  if (id === 'telegram') {
+    return 'Bot Artha tidak lagi mengirim notifikasi persetujuan ke akun atau grup Telegram ini.';
+  }
+  return 'Artha tidak lagi dapat membaca kotak masuk langsung atau mengirim email dari akun Gmail ini hingga dihubungkan kembali.';
+}
+
 export function IntegrationDetailSheet({
   item,
   state,
-  email,
+  subtitle,
   lastError,
   configured,
   loadError,
   busy,
+  defaultCalendarId = 'primary',
+  calendars = [],
+  calendarsLoading = false,
+  telegramStatus = null,
+  telegramLink = null,
   onOpenChange,
   onConnect,
   onDisconnect,
   onRetry,
+  onChangeDefaultCalendar,
+  onRefreshCalendars,
+  onCreateTelegramLink,
+  onRefreshTelegramStatus,
+  onToggleTelegramNotifications,
 }: IntegrationDetailSheetProps) {
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [activeProductId, setActiveProductId] = useState<GoogleWorkspaceProductId | null>(null);
 
   async function handleCopyPrompt(prompt: string): Promise<void> {
     try {
@@ -100,12 +148,23 @@ export function IntegrationDetailSheet({
 
   const connected = state === 'connected' || state === 'needs_reconnect';
   const badge = STATUS_BADGE[state];
+  const activeProduct =
+    item?.id === 'google-workspace' && activeProductId !== null
+      ? (GOOGLE_WORKSPACE_PRODUCTS.find((p) => p.id === activeProductId) ?? null)
+      : null;
 
   return (
     <>
       <Sheet open={item !== null} onOpenChange={onOpenChange}>
         <SheetContent className="flex w-full flex-col gap-0 sm:max-w-lg">
-          {item !== null ? (
+          {item !== null && activeProduct !== null ? (
+            <GoogleWorkspaceProductSubdetail
+              product={activeProduct}
+              state={state}
+              email={subtitle}
+              onBack={() => setActiveProductId(null)}
+            />
+          ) : item !== null ? (
             <>
               <SheetHeader className="border-b border-border pb-4">
                 <div className="flex items-start gap-3.5 pr-8">
@@ -149,15 +208,70 @@ export function IntegrationDetailSheet({
                     <AlertTitle>Koneksi perlu diperbarui</AlertTitle>
                     <AlertDescription>
                       {lastError ??
-                        'Izin akses terputus atau perlu diperbarui. Klik Hubungkan ulang agar kembali aktif.'}
+                        'Izin akses terputus atau perlu diperbarui. Hubungkan ulang agar kembali aktif.'}
                     </AlertDescription>
                   </Alert>
                 ) : null}
 
                 <section className="flex flex-col gap-3">
                   <p className="text-sm leading-relaxed text-foreground">{item.fullDescription}</p>
-                  {item.id === 'google-workspace' ? <GoogleWorkspaceProductIcons /> : null}
                 </section>
+
+                {item.id === 'google-workspace' ? (
+                  <section className="flex flex-col gap-2.5">
+                    <h3 className="text-sm font-medium text-foreground">Layanan tercakup</h3>
+                    <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border">
+                      {GOOGLE_WORKSPACE_PRODUCTS.map((product) => (
+                        <li key={product.id}>
+                          <button
+                            type="button"
+                            onClick={() => setActiveProductId(product.id)}
+                            className="group flex min-h-14 w-full cursor-pointer items-center gap-3 px-3.5 py-2.5 text-left transition-colors hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset"
+                          >
+                            <GoogleWorkspaceProductIcon productId={product.id} size="sm" />
+                            <span className="flex min-w-0 flex-1 flex-col">
+                              <span className="text-sm font-medium text-foreground group-hover:text-primary">
+                                {product.name}
+                              </span>
+                              <span className="line-clamp-1 text-xs text-muted-foreground">
+                                {product.shortDescription}
+                              </span>
+                            </span>
+                            <ChevronRightIcon
+                              aria-hidden="true"
+                              className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-primary"
+                            />
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                ) : null}
+
+                {item.id === 'google-calendar' ? (
+                  <CalendarConnectorControls
+                    state={state}
+                    defaultCalendarId={defaultCalendarId}
+                    calendars={calendars}
+                    calendarsLoading={calendarsLoading}
+                    busy={busy}
+                    onChangeDefaultCalendar={(id) => onChangeDefaultCalendar?.(id)}
+                    onRefreshCalendars={() => onRefreshCalendars?.()}
+                  />
+                ) : null}
+
+                {item.id === 'telegram' ? (
+                  <TelegramConnectorControls
+                    status={telegramStatus}
+                    state={state}
+                    configured={configured}
+                    linkResult={telegramLink}
+                    busy={busy}
+                    onCreateLink={() => onCreateTelegramLink?.()}
+                    onRefreshStatus={() => onRefreshTelegramStatus?.()}
+                    onToggleNotifications={(enabled) => onToggleTelegramNotifications?.(enabled)}
+                  />
+                ) : null}
 
                 <section className="flex flex-col gap-2.5">
                   <h3 className="text-sm font-medium text-foreground">
@@ -179,7 +293,7 @@ export function IntegrationDetailSheet({
                   </ul>
                 </section>
 
-                {item.examplePrompts.length > 0 ? (
+                {item.examplePrompts.length > 0 && item.id !== 'google-workspace' ? (
                   <section className="flex flex-col gap-2.5">
                     <div className="flex items-center justify-between gap-2">
                       <h3 className="text-sm font-medium text-foreground">Coba minta di Chat AI</h3>
@@ -214,7 +328,7 @@ export function IntegrationDetailSheet({
                   </section>
                 ) : null}
 
-                {item.tools.length > 0 ? (
+                {item.tools.length > 0 && item.id !== 'google-workspace' ? (
                   <section className="flex flex-col gap-2.5">
                     <div className="flex items-center gap-2">
                       <ShieldCheckIcon aria-hidden="true" className="size-4 text-muted-foreground" />
@@ -252,8 +366,12 @@ export function IntegrationDetailSheet({
                   <DetailGrid>
                     <DetailItem label="Penyedia" value={item.provider} />
                     <DetailItem label="Kategori" value={item.category} />
-                    {connected && email !== null ? (
-                      <DetailItem label="Akun terhubung" value={email} fullWidth />
+                    {connected && subtitle !== null ? (
+                      <DetailItem
+                        label={item.id === 'telegram' ? 'Akun / grup tertaut' : 'Akun terhubung'}
+                        value={subtitle}
+                        fullWidth
+                      />
                     ) : null}
                     <DetailItem label="Model akses" value={item.accessSummary} fullWidth />
                   </DetailGrid>
@@ -261,7 +379,9 @@ export function IntegrationDetailSheet({
 
                 {item.availability === 'available' && !configured ? (
                   <p className="text-xs text-muted-foreground">
-                    Kredensial OAuth Google belum diisi di server ini.
+                    {item.id === 'telegram'
+                      ? 'Bot Telegram belum dikonfigurasi di server ini.'
+                      : 'Kredensial OAuth Google belum diisi di server ini.'}
                   </p>
                 ) : null}
               </div>
@@ -279,11 +399,7 @@ export function IntegrationDetailSheet({
                 ) : connected ? (
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     {item.manageLink !== undefined ? (
-                      <Button
-                        asChild
-                        variant="outline"
-                        className="min-h-11 cursor-pointer sm:min-h-9"
-                      >
+                      <Button asChild variant="outline" className="min-h-11 cursor-pointer sm:min-h-9">
                         <Link to={item.manageLink.to}>
                           <FolderOpenIcon data-icon="inline-start" />
                           {item.manageLink.label}
@@ -293,15 +409,17 @@ export function IntegrationDetailSheet({
                       <span />
                     )}
                     <div className="flex flex-wrap items-center gap-2">
-                      <Button
-                        type="button"
-                        variant={state === 'needs_reconnect' ? 'default' : 'outline'}
-                        disabled={busy || !configured}
-                        onClick={onConnect}
-                        className="min-h-11 cursor-pointer disabled:cursor-not-allowed sm:min-h-9"
-                      >
-                        Hubungkan ulang
-                      </Button>
+                      {item.id !== 'telegram' ? (
+                        <Button
+                          type="button"
+                          variant={state === 'needs_reconnect' ? 'default' : 'outline'}
+                          disabled={busy || !configured}
+                          onClick={onConnect}
+                          className="min-h-11 cursor-pointer disabled:cursor-not-allowed sm:min-h-9"
+                        >
+                          Hubungkan ulang
+                        </Button>
+                      ) : null}
                       <Button
                         type="button"
                         variant="destructive"
@@ -313,14 +431,14 @@ export function IntegrationDetailSheet({
                       </Button>
                     </div>
                   </div>
+                ) : item.id === 'telegram' ? (
+                  <p className="text-center text-xs text-muted-foreground">
+                    Gunakan tombol Buat tautan Telegram di atas untuk mulai menghubungkan bot.
+                  </p>
                 ) : (
                   <div className="flex flex-wrap items-center justify-end gap-2">
                     {item.manageLink !== undefined ? (
-                      <Button
-                        asChild
-                        variant="outline"
-                        className="min-h-11 cursor-pointer sm:min-h-9"
-                      >
+                      <Button asChild variant="outline" className="min-h-11 cursor-pointer sm:min-h-9">
                         <Link to={item.manageLink.to}>
                           <FolderOpenIcon data-icon="inline-start" />
                           {item.manageLink.label}
@@ -347,11 +465,7 @@ export function IntegrationDetailSheet({
         open={confirmOpen}
         onOpenChange={setConfirmOpen}
         title={item !== null ? `Putuskan ${item.name}?` : 'Putuskan integrasi?'}
-        description={
-          item?.id === 'google-workspace'
-            ? 'Snapshot file yang sudah tersimpan di Files tetap aman, tetapi akses baca dan edit langsung ke Google Drive akan berhenti.'
-            : 'Artha tidak lagi dapat membaca kotak masuk langsung atau mengirim email dari akun Gmail ini hingga dihubungkan kembali.'
-        }
+        description={disconnectDescription(item?.id)}
         confirmLabel="Putuskan"
         cancelLabel="Batal"
         variant="destructive"

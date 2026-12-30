@@ -1,7 +1,11 @@
 import { ChevronRightIcon } from 'lucide-react';
+import { ListItemCard } from '@/components/custom/list-item-card';
 import { Badge } from '@/components/ui/badge';
 import type { IntegrationCatalogItem } from '@/features/settings/components/integrations/integrations-catalog';
-import { IntegrationIcon } from '@/features/settings/components/integrations/integration-icon';
+import {
+  GoogleWorkspaceMiniIcons,
+  IntegrationIcon,
+} from '@/features/settings/components/integrations/integration-icon';
 import { cn } from '@/lib/utils';
 
 export type IntegrationConnectionState =
@@ -19,14 +23,9 @@ export interface IntegrationCardProps {
 }
 
 const BADGE_CONFIG: Record<
-  Exclude<IntegrationConnectionState, 'disconnected'>,
+  Exclude<IntegrationConnectionState, 'connected' | 'disconnected'>,
   { readonly label: string; readonly className: string }
 > = {
-  connected: {
-    label: 'Terhubung',
-    className:
-      'border-success-border bg-success-soft text-success-soft-foreground',
-  },
   needs_reconnect: {
     label: 'Perlu hubungkan ulang',
     className:
@@ -48,12 +47,13 @@ export function IntegrationCard({
   subtitle = null,
   onSelect,
 }: IntegrationCardProps) {
-  const badge = state === 'disconnected' ? null : BADGE_CONFIG[state];
+  const badge =
+    state === 'connected' || state === 'disconnected' ? null : BADGE_CONFIG[state];
 
   return (
-    <article
+    <ListItemCard
       className={cn(
-        'group relative flex min-h-20 items-center gap-3.5 rounded-xl border border-border bg-card p-4 transition-colors duration-150 ease-in-out hover:border-foreground/20 motion-reduce:transition-none',
+        'flex min-h-20 items-center gap-3.5 p-4',
         state === 'coming_soon' && 'opacity-80',
       )}
     >
@@ -79,10 +79,13 @@ export function IntegrationCard({
           {subtitle !== null && subtitle !== '' ? subtitle : item.shortDescription}
         </p>
       </div>
+      {item.id === 'google-workspace' ? (
+        <GoogleWorkspaceMiniIcons className="hidden shrink-0 sm:inline-flex" />
+      ) : null}
       <ChevronRightIcon
         aria-hidden="true"
         className="size-4 shrink-0 text-muted-foreground transition-[color,transform] duration-150 group-hover:translate-x-0.5 group-hover:text-primary motion-reduce:transition-none"
       />
-    </article>
+    </ListItemCard>
   );
 }

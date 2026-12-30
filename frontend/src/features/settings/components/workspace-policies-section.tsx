@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { RefreshCwIcon, ShieldCheckIcon, Trash2Icon } from 'lucide-react';
 import { toast } from 'sonner';
 import { ConfirmActionDialog } from '@/components/custom/confirm-action-dialog';
+import { ListItemCard, ListStack } from '@/components/custom/list-item-card';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -13,7 +14,7 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { isGoogleWorkspaceActionType } from '@/features/approvals/types/schema';
+import { isManualOnlyExternalActionType } from '@/features/approvals/types/schema';
 import {
   formatTimestampId,
   resolveCanonicalActionLabel,
@@ -30,7 +31,7 @@ export function WorkspacePoliciesSection() {
   const [revokingActionType, setRevokingActionType] = useState<string | null>(null);
 
   const visiblePolicies = policies.filter(
-    (item) => !isGoogleWorkspaceActionType(item.action_type),
+    (item) => !isManualOnlyExternalActionType(item.action_type),
   );
 
   const handleConfirmRevoke = async () => {
@@ -66,7 +67,7 @@ export function WorkspacePoliciesSection() {
               Izin Otomatis Agen
             </CardTitle>
             <CardDescription>
-              Jenis aksi yang Anda izinkan berjalan otomatis di mode Otomatis. Aksi Google Workspace selalu meminta persetujuan manual.
+              Jenis aksi yang Anda izinkan berjalan otomatis di mode Otomatis. Aksi Google Workspace dan Google Calendar selalu meminta persetujuan manual.
             </CardDescription>
           </div>
           <Button
@@ -114,12 +115,14 @@ export function WorkspacePoliciesSection() {
             Belum ada izin otomatis aktif. Semua draf aksi akan menunggu persetujuan manual Anda.
           </p>
         ) : (
-          <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border">
+          <ListStack as="ul">
             {visiblePolicies.map((policy) => {
               const label = resolveCanonicalActionLabel(policy.action_type);
               const isRevoking = revokingActionType === policy.action_type;
               return (
-                <li
+                <ListItemCard
+                  as="li"
+                  interactive={false}
                   key={policy.id}
                   className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
                 >
@@ -145,10 +148,10 @@ export function WorkspacePoliciesSection() {
                     <Trash2Icon className="size-3.5" aria-hidden="true" />
                     {isRevoking ? 'Mencabut...' : 'Cabut izin'}
                   </Button>
-                </li>
+                </ListItemCard>
               );
             })}
-          </ul>
+          </ListStack>
         )}
       </CardContent>
 

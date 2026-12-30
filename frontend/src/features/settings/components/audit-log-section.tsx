@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { RefreshCwIcon, SearchIcon, XIcon } from 'lucide-react';
+import { ListItemCard, ListStack } from '@/components/custom/list-item-card';
 import { ListPagination } from '@/components/custom/list-pagination';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -44,13 +45,14 @@ interface AuditLogListProps extends AuditLogSectionProps {
 
 function AuditLogSkeleton() {
   return (
-    <ul
-      className="divide-y divide-border rounded-lg border border-border"
-      aria-busy="true"
-      aria-label="Memuat audit log"
-    >
+    <ListStack as="ul" aria-busy="true" aria-label="Memuat audit log">
       {[0, 1, 2, 3].map((index) => (
-        <li key={index} className="flex items-center justify-between gap-4 px-4 py-3">
+        <ListItemCard
+          as="li"
+          interactive={false}
+          key={index}
+          className="flex items-center justify-between gap-4 px-4 py-3"
+        >
           <div className="flex min-w-0 flex-1 items-center gap-3">
             <Skeleton className="size-9 shrink-0 rounded-lg motion-reduce:animate-none" />
             <div className="flex flex-1 flex-col gap-1.5">
@@ -59,9 +61,9 @@ function AuditLogSkeleton() {
             </div>
           </div>
           <Skeleton className="h-3 w-24 shrink-0 rounded-sm motion-reduce:animate-none" />
-        </li>
+        </ListItemCard>
       ))}
-    </ul>
+    </ListStack>
   );
 }
 
@@ -156,7 +158,7 @@ function AuditLogList({
       </div>
 
       {filtered.length === 0 ? (
-        <Empty className="rounded-xl border border-dashed border-border bg-card py-10">
+        <Empty className="min-h-64 rounded-xl border border-dashed border-border bg-card py-12">
           <EmptyHeader>
             <EmptyMedia variant="icon">
               <SearchIcon className="size-5" aria-hidden="true" />
@@ -185,11 +187,11 @@ function AuditLogList({
         </Empty>
       ) : (
         <>
-          <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border">
+          <ListStack as="ul">
             {pagedItems.map((item) => (
               <AuditLogRow key={item.id} item={item} onSelect={setSelectedItem} />
             ))}
-          </ul>
+          </ListStack>
           <ListPagination
             total={filtered.length}
             page={safePage}

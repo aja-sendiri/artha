@@ -1,4 +1,5 @@
 import {
+  CalendarIcon,
   CheckIcon,
   ChevronRightIcon,
   FileIcon,
@@ -7,6 +8,7 @@ import {
   PackageIcon,
   PencilIcon,
   RotateCcwIcon,
+  SendIcon,
   ShieldOffIcon,
   Trash2Icon,
   TriangleAlertIcon,
@@ -16,6 +18,7 @@ import {
   XIcon,
   type LucideIcon,
 } from 'lucide-react';
+import { ListItemCard } from '@/components/custom/list-item-card';
 import { extractAuditNote, formatAuditEventLabel, formatTimestampId } from '@/features/approvals';
 import type { AuditLogs } from '@/features/settings/types/schema';
 import { cn } from '@/lib/utils';
@@ -35,6 +38,10 @@ const EVENT_ICONS: Record<string, LucideIcon> = {
   gmail_disconnected: UnplugIcon,
   google_workspace_connected: FileIcon,
   google_workspace_disconnected: UnplugIcon,
+  google_calendar_connected: CalendarIcon,
+  google_calendar_disconnected: UnplugIcon,
+  telegram_connected: SendIcon,
+  telegram_disconnected: UnplugIcon,
   google_file_linked: FileIcon,
   google_file_synced: CheckIcon,
   google_file_unlinked: UnplugIcon,
@@ -75,7 +82,7 @@ export function AuditLogRow({
   const isApproved = Icon === CheckIcon;
 
   return (
-    <li className="group relative flex min-h-16 items-center gap-3 px-4 py-3 transition-colors duration-150 motion-reduce:transition-none">
+    <ListItemCard as="li" className="flex min-h-16 items-center gap-3 px-4 py-3">
       <span
         className={cn(
           'flex size-9 shrink-0 items-center justify-center rounded-lg border',
@@ -114,6 +121,6 @@ export function AuditLogRow({
         aria-hidden="true"
         className="size-4 shrink-0 text-muted-foreground transition-[color,transform] duration-150 group-hover:translate-x-0.5 group-hover:text-primary motion-reduce:transition-none"
       />
-    </li>
+    </ListItemCard>
   );
 }

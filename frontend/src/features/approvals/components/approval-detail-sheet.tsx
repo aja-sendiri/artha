@@ -14,7 +14,6 @@ import { ConfirmActionDialog } from '@/components/custom/confirm-action-dialog';
 import { DetailGrid, DetailItem } from '@/components/custom/detail-item';
 import { StatusBadge, type SemanticStatus } from '@/components/custom/status-badge';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import {
@@ -36,9 +35,9 @@ import {
   resolveDraftRiskLevel,
 } from '@/features/approvals/utils/approval-formatters';
 import { getMissingEmailWarning } from '@/features/approvals/utils/approval-detail-helpers';
+import { canEditApprovalDraft } from '@/features/approvals/utils/approval-edit';
 import { ApprovalDetailContext } from './approval-detail-context';
 import { ApprovalEditForm } from './approval-edit-form';
-import { RiskLevelBadge } from './approval-meta-badges';
 import { ApprovalPayloadPreview } from './approval-payload-preview';
 
 export interface ApprovalDetailSheetProps {
@@ -84,12 +83,16 @@ export function ApprovalDetailSheet({
   const isRejected = draft?.status === 'rejected';
   const isFailed = draft?.status === 'failed';
   const isExecuting = draft?.status === 'executing';
+  const canEdit = canEditApprovalDraft(draft);
   const canDelete = isPending || isRejected;
   const [editingDraftId, setEditingDraftId] = useState<string | null>(null);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const emailWarning = draft === null ? null : getMissingEmailWarning(draft);
-  const isEditing = open && isPending && draft.id === editingDraftId;
+  const isEditing = open && canEdit && draft !== null && draft.id === editingDraftId;
+  const riskLevel = draft === null ? null : resolveDraftRiskLevel(draft);
+  const hasReviewedAt = draft?.reviewed_at !== null && draft?.reviewed_at !== undefined;
+  const hasExecutedAt = draft?.executed_at !== null && draft?.executed_at !== undefined;
 
   const handleConfirmDelete = async () => {
     if (draft === null || isDeleting) {
@@ -132,11 +135,8 @@ export function ApprovalDetailSheet({
         )}
         <SheetHeader className="border-b border-border pr-12">
           {draft !== null ? (
-            <div className="flex flex-col gap-2">
+            <div className="flex flex-col gap-1.5">
               <div className="flex flex-wrap items-center gap-2">
-                <Badge variant="secondary">
-                  {resolveCanonicalActionLabel(draft.action_type)}
-                </Badge>
                 <StatusBadge
                   status={STATUS_TO_SEMANTIC[draft.status]}
                   {...(isExecuting
@@ -147,12 +147,15 @@ export function ApprovalDetailSheet({
                       }
                     : {})}
                 />
-                <RiskLevelBadge riskLevel={resolveDraftRiskLevel(draft)} />
+                <span className="text-xs text-muted-foreground">
+                  {resolveCanonicalActionLabel(draft.action_type)}
+                  {riskLevel === 'high' ? ' · Risiko tinggi' : ''}
+                </span>
               </div>
               <SheetTitle>{draft.title}</SheetTitle>
-              <SheetDescription>
-                {draft.summary ?? 'Tinjau rincian sebelum mengambil keputusan.'}
-              </SheetDescription>
+              {draft.summary !== null ? (
+                <SheetDescription>{draft.summary}</SheetDescription>
+              ) : null}
             </div>
           ) : (
             <>
@@ -249,15 +252,18 @@ export function ApprovalDetailSheet({
               <Separator />
 
               <section className="flex flex-col gap-2">
-                <h3 className="text-sm font-medium text-foreground">Riwayat Waktu &amp; Info</h3>
+                <h3 className="text-xs font-medium text-muted-foreground">Waktu</h3>
                 <DetailGrid>
-                  <DetailItem label="Kode Aksi" value={draft.action_type} mono />
                   <DetailItem label="Dibuat" value={formatTimestampId(draft.created_at)} />
-                  <DetailItem label="Ditinjau" value={formatTimestampId(draft.reviewed_at)} />
-                  <DetailItem label="Dieksekusi" value={formatTimestampId(draft.executed_at)} />
+                  {hasReviewedAt && (
+                    <DetailItem label="Ditinjau" value={formatTimestampId(draft.reviewed_at)} />
+                  )}
+                  {hasExecutedAt && (
+                    <DetailItem label="Dieksekusi" value={formatTimestampId(draft.executed_at)} />
+                  )}
                   {(draft.retry_count ?? 0) > 0 && (
                     <DetailItem
-                      label="Jumlah Percobaan Ulang"
+                      label="Percobaan Ulang"
                       value={String(draft.retry_count)}
                       mono
                     />
@@ -281,44 +287,66 @@ export function ApprovalDetailSheet({
             }
           >
             {isPending && (
-              <div className={isMobile ? 'grid grid-cols-2 gap-2' : 'flex flex-wrap items-center gap-2'}>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  disabled={isDeleting}
-                  onClick={() => setConfirmDeleteOpen(true)}
-                  className="col-span-2 min-h-11 cursor-pointer text-destructive hover:bg-destructive/10 hover:text-destructive disabled:cursor-not-allowed sm:min-h-9"
-                >
-                  <Trash2Icon data-icon="inline-start" />
-                  {isDeleting ? 'Menghapus...' : 'Hapus'}
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setEditingDraftId(draft.id)}
-                  className="col-span-2 min-h-11 cursor-pointer sm:min-h-9"
-                >
-                  <PencilIcon data-icon="inline-start" />
-                  Edit draf
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => onRequestDecision(draft, 'reject')}
-                  className="min-h-11 cursor-pointer sm:min-h-9"
-                >
-                  <XIcon data-icon="inline-start" />
-                  Tolak
-                </Button>
-                <Button
-                  type="button"
-                  variant="default"
-                  onClick={() => onRequestDecision(draft, 'approve')}
-                  className="min-h-11 cursor-pointer sm:min-h-9"
-                >
-                  <CheckIcon data-icon="inline-start" />
-                  {isMobile ? 'Setujui' : 'Setujui & Jalankan'}
-                </Button>
+              <div
+                className={
+                  isMobile
+                    ? 'grid grid-cols-2 gap-2'
+                    : 'flex w-full items-center justify-between gap-2'
+                }
+              >
+                <div className={isMobile ? 'col-span-2 grid grid-cols-2 gap-2' : 'flex items-center gap-1.5'}>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size={isMobile ? 'default' : 'icon'}
+                    disabled={isDeleting}
+                    aria-label="Hapus draf"
+                    title="Hapus draf"
+                    onClick={() => setConfirmDeleteOpen(true)}
+                    className={
+                      isMobile
+                        ? 'min-h-11 cursor-pointer text-destructive hover:bg-destructive/10 hover:text-destructive disabled:cursor-not-allowed'
+                        : 'size-9 cursor-pointer text-destructive hover:bg-destructive/10 hover:text-destructive disabled:cursor-not-allowed'
+                    }
+                  >
+                    <Trash2Icon data-icon={isMobile ? 'inline-start' : undefined} />
+                    {isMobile ? (isDeleting ? 'Menghapus...' : 'Hapus') : null}
+                  </Button>
+                  {canEdit && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size={isMobile ? 'default' : 'sm'}
+                      onClick={() => setEditingDraftId(draft.id)}
+                      className="min-h-11 cursor-pointer sm:min-h-9"
+                    >
+                      <PencilIcon data-icon="inline-start" />
+                      {isMobile ? 'Edit draf' : 'Edit'}
+                    </Button>
+                  )}
+                </div>
+                <div className={isMobile ? 'col-span-2 grid grid-cols-2 gap-2' : 'flex items-center gap-2'}>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size={isMobile ? 'default' : 'sm'}
+                    onClick={() => onRequestDecision(draft, 'reject')}
+                    className="min-h-11 cursor-pointer sm:min-h-9"
+                  >
+                    <XIcon data-icon="inline-start" />
+                    Tolak
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="default"
+                    size={isMobile ? 'default' : 'sm'}
+                    onClick={() => onRequestDecision(draft, 'approve')}
+                    className="min-h-11 cursor-pointer sm:min-h-9"
+                  >
+                    <CheckIcon data-icon="inline-start" />
+                    Setujui
+                  </Button>
+                </div>
               </div>
             )}
             {isRejected && (

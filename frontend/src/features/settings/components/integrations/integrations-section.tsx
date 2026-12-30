@@ -1,4 +1,6 @@
 import { SearchIcon, XIcon } from 'lucide-react';
+import { useEffect, useRef } from 'react';
+import { useSearchParams } from 'react-router';
 import { useQueryState } from 'nuqs';
 import { Button } from '@/components/ui/button';
 import {
@@ -20,38 +22,70 @@ import {
   INTEGRATIONS_CATALOG,
   integrationConnectorParser,
   matchesIntegrationSearch,
+  resolveLegacyIntegrationConnector,
   type IntegrationCatalogItem,
 } from '@/features/settings/components/integrations/integrations-catalog';
 import { useIntegrationsStatus } from '@/features/settings/hooks/useIntegrationsStatus';
 
-const SKELETON_CARDS = [0, 1] as const;
+const SKELETON_CARDS = [0, 1, 2, 3] as const;
 
 export interface IntegrationsSectionProps {
   readonly searchQuery: string;
   readonly onSearchQueryChange: (nextQuery: string, immediate?: boolean) => void;
 }
 
+interface ResolvedIntegrationMeta {
+  readonly state: IntegrationConnectionState;
+  readonly subtitle: string | null;
+  readonly lastError: string | null;
+  readonly configured: boolean;
+  readonly loadError: string | null;
+}
+
 export function IntegrationsSection({
   searchQuery,
   onSearchQueryChange,
 }: IntegrationsSectionProps) {
+  const [searchParams] = useSearchParams();
   const [selectedParam, setSelectedParam] = useQueryState(
     'connector',
     integrationConnectorParser.withOptions({ history: 'push', shallow: true, clearOnDefault: true }),
   );
   const status = useIntegrationsStatus();
 
-  function resolveItemMeta(item: IntegrationCatalogItem): {
-    readonly state: IntegrationConnectionState;
-    readonly email: string | null;
-    readonly lastError: string | null;
-    readonly configured: boolean;
-    readonly loadError: string | null;
-  } {
+  const requestedCalendarsRef = useRef(false);
+
+  useEffect(() => {
+    const rawConnector = searchParams.get('connector');
+    if (rawConnector === 'webhook-telegram') {
+      const target = resolveLegacyIntegrationConnector(rawConnector);
+      if (target !== null) {
+        void setSelectedParam(target, { history: 'replace' });
+      }
+    }
+  }, [searchParams, setSelectedParam]);
+
+  useEffect(() => {
+    if (
+      selectedParam === 'google-calendar' &&
+      status.calendarStatus?.connected === true &&
+      !status.calendarStatus.needs_reconnect &&
+      status.calendars.length === 0 &&
+      !requestedCalendarsRef.current
+    ) {
+      requestedCalendarsRef.current = true;
+      void status.loadCalendars();
+    }
+    if (status.calendarStatus?.connected !== true) {
+      requestedCalendarsRef.current = false;
+    }
+  }, [selectedParam, status]);
+
+  function resolveItemMeta(item: IntegrationCatalogItem): ResolvedIntegrationMeta {
     if (item.availability === 'coming_soon') {
       return {
         state: 'coming_soon',
-        email: null,
+        subtitle: null,
         lastError: null,
         configured: false,
         loadError: null,
@@ -63,7 +97,7 @@ export function IntegrationsSection({
       if (gmail === null) {
         return {
           state: status.gmailError !== null ? 'unavailable' : 'disconnected',
-          email: null,
+          subtitle: null,
           lastError: null,
           configured: false,
           loadError: status.gmailError,
@@ -72,7 +106,7 @@ export function IntegrationsSection({
       if (gmail.email !== null) {
         return {
           state: gmail.needs_reconnect ? 'needs_reconnect' : 'connected',
-          email: gmail.email,
+          subtitle: gmail.email,
           lastError: gmail.last_sync_error ?? null,
           configured: gmail.available,
           loadError: null,
@@ -80,9 +114,71 @@ export function IntegrationsSection({
       }
       return {
         state: gmail.available ? 'disconnected' : 'unavailable',
-        email: null,
+        subtitle: null,
         lastError: null,
         configured: gmail.available,
+        loadError: null,
+      };
+    }
+
+    if (item.id === 'google-calendar') {
+      const calendar = status.calendarStatus;
+      if (calendar === null) {
+        return {
+          state: status.calendarError !== null ? 'unavailable' : 'disconnected',
+          subtitle: null,
+          lastError: null,
+          configured: false,
+          loadError: status.calendarError,
+        };
+      }
+      if (calendar.connected && calendar.email !== null) {
+        return {
+          state: calendar.needs_reconnect ? 'needs_reconnect' : 'connected',
+          subtitle: calendar.email,
+          lastError: calendar.last_error,
+          configured: calendar.configured,
+          loadError: null,
+        };
+      }
+      return {
+        state: calendar.configured ? 'disconnected' : 'unavailable',
+        subtitle: null,
+        lastError: null,
+        configured: calendar.configured,
+        loadError: null,
+      };
+    }
+
+    if (item.id === 'telegram') {
+      const telegram = status.telegramStatus;
+      if (telegram === null) {
+        return {
+          state: status.telegramError !== null ? 'unavailable' : 'disconnected',
+          subtitle: null,
+          lastError: null,
+          configured: false,
+          loadError: status.telegramError,
+        };
+      }
+      if (telegram.connected) {
+        const display =
+          telegram.telegram_username !== null
+            ? `@${telegram.telegram_username}`
+            : (telegram.display_name ?? 'Telegram terhubung');
+        return {
+          state: telegram.needs_reconnect ? 'needs_reconnect' : 'connected',
+          subtitle: display,
+          lastError: telegram.last_error,
+          configured: telegram.configured,
+          loadError: null,
+        };
+      }
+      return {
+        state: telegram.configured ? 'disconnected' : 'unavailable',
+        subtitle: null,
+        lastError: null,
+        configured: telegram.configured,
         loadError: null,
       };
     }
@@ -91,7 +187,7 @@ export function IntegrationsSection({
     if (workspace === null) {
       return {
         state: status.workspaceError !== null ? 'unavailable' : 'disconnected',
-        email: null,
+        subtitle: null,
         lastError: null,
         configured: false,
         loadError: status.workspaceError,
@@ -100,7 +196,7 @@ export function IntegrationsSection({
     if (workspace.connected && workspace.email !== null) {
       return {
         state: workspace.needs_reconnect ? 'needs_reconnect' : 'connected',
-        email: workspace.email,
+        subtitle: workspace.email,
         lastError: workspace.last_error,
         configured: workspace.configured,
         loadError: null,
@@ -108,7 +204,7 @@ export function IntegrationsSection({
     }
     return {
       state: workspace.configured ? 'disconnected' : 'unavailable',
-      email: null,
+      subtitle: null,
       lastError: null,
       configured: workspace.configured,
       loadError: null,
@@ -139,6 +235,14 @@ export function IntegrationsSection({
 
   function handleSelect(item: IntegrationCatalogItem): void {
     void setSelectedParam(item.id);
+    if (
+      item.id === 'google-calendar' &&
+      status.calendarStatus?.connected === true &&
+      !status.calendarStatus.needs_reconnect &&
+      status.calendars.length === 0
+    ) {
+      void status.loadCalendars();
+    }
   }
 
   function handleCloseSheet(open: boolean): void {
@@ -149,38 +253,33 @@ export function IntegrationsSection({
 
   return (
     <div className="flex min-w-0 flex-col gap-6">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-        <div className="relative min-w-0 flex-1">
-          <SearchIcon
-            aria-hidden="true"
-            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-          />
-          <Input
-            type="search"
-            value={searchQuery}
-            onChange={(event) => {
-              onSearchQueryChange(event.target.value);
-            }}
-            placeholder="Cari integrasi..."
-            aria-label="Cari integrasi"
-            className="min-h-11 pr-11 pl-9 sm:min-h-9 sm:pr-9"
-          />
-          {searchQuery !== '' ? (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              aria-label="Hapus pencarian integrasi"
-              onClick={() => onSearchQueryChange('', true)}
-              className="absolute top-1/2 right-1 size-11 -translate-y-1/2 cursor-pointer text-muted-foreground hover:text-foreground sm:size-7"
-            >
-              <XIcon className="size-4" aria-hidden="true" />
-            </Button>
-          ) : null}
-        </div>
-        <p className="text-xs text-muted-foreground">
-          Klik integrasi untuk melihat detail, contoh prompt, dan izin akses.
-        </p>
+      <div className="relative min-w-0 w-full">
+        <SearchIcon
+          aria-hidden="true"
+          className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+        />
+        <Input
+          type="search"
+          value={searchQuery}
+          onChange={(event) => {
+            onSearchQueryChange(event.target.value);
+          }}
+          placeholder="Cari integrasi..."
+          aria-label="Cari integrasi"
+          className="min-h-11 pr-11 pl-9 sm:min-h-9 sm:pr-9"
+        />
+        {searchQuery !== '' ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            aria-label="Hapus pencarian integrasi"
+            onClick={() => onSearchQueryChange('', true)}
+            className="absolute top-1/2 right-1 size-11 -translate-y-1/2 cursor-pointer text-muted-foreground hover:text-foreground sm:size-7"
+          >
+            <XIcon className="size-4" aria-hidden="true" />
+          </Button>
+        ) : null}
       </div>
 
       {status.loading ? (
@@ -202,7 +301,7 @@ export function IntegrationsSection({
           </div>
         </section>
       ) : filtered.length === 0 ? (
-        <Empty className="rounded-xl border border-dashed border-border bg-card py-12">
+        <Empty className="min-h-64 rounded-xl border border-dashed border-border bg-card py-12">
           <EmptyHeader>
             <EmptyMedia variant="icon">
               <SearchIcon className="size-5" aria-hidden="true" />
@@ -236,7 +335,7 @@ export function IntegrationsSection({
                       key={item.id}
                       item={item}
                       state={meta.state}
-                      subtitle={meta.email}
+                      subtitle={meta.subtitle}
                       onSelect={handleSelect}
                     />
                   );
@@ -283,19 +382,27 @@ export function IntegrationsSection({
       )}
 
       <IntegrationDetailSheet
+        key={selectedItem?.id ?? 'closed'}
         item={selectedItem}
         state={selectedMeta?.state ?? 'disconnected'}
-        email={selectedMeta?.email ?? null}
+        subtitle={selectedMeta?.subtitle ?? null}
         lastError={selectedMeta?.lastError ?? null}
         configured={selectedMeta?.configured ?? false}
         loadError={selectedMeta?.loadError ?? null}
         busy={selectedItem !== null && status.busyId === selectedItem.id}
+        defaultCalendarId={status.calendarStatus?.default_calendar_id ?? 'primary'}
+        calendars={status.calendars}
+        calendarsLoading={status.calendarsLoading}
+        telegramStatus={status.telegramStatus}
+        telegramLink={status.telegramLink}
         onOpenChange={handleCloseSheet}
         onConnect={() => {
           if (selectedItem?.id === 'gmail') {
             status.connectGmail();
           } else if (selectedItem?.id === 'google-workspace') {
             void status.connectWorkspace();
+          } else if (selectedItem?.id === 'google-calendar') {
+            void status.connectCalendar();
           }
         }}
         onDisconnect={() => {
@@ -303,9 +410,20 @@ export function IntegrationsSection({
             void status.disconnectGmail();
           } else if (selectedItem?.id === 'google-workspace') {
             void status.disconnectWorkspace();
+          } else if (selectedItem?.id === 'google-calendar') {
+            void status.disconnectCalendar();
+          } else if (selectedItem?.id === 'telegram') {
+            void status.disconnectTelegram();
           }
         }}
         onRetry={status.retry}
+        onChangeDefaultCalendar={(calendarId) => void status.updateCalendarDefault(calendarId)}
+        onRefreshCalendars={() => void status.loadCalendars()}
+        onCreateTelegramLink={() => void status.createTelegramLink()}
+        onRefreshTelegramStatus={() => void status.refreshTelegramStatus()}
+        onToggleTelegramNotifications={(enabled) =>
+          void status.toggleTelegramNotifications(enabled)
+        }
       />
     </div>
   );

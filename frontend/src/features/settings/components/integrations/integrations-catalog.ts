@@ -4,15 +4,28 @@ export const INTEGRATION_IDS = [
   'google-workspace',
   'gmail',
   'google-calendar',
-  'webhook-telegram',
+  'telegram',
+  'webhook',
 ] as const;
 
 export type IntegrationId = (typeof INTEGRATION_IDS)[number];
+
+export const GOOGLE_WORKSPACE_PRODUCT_IDS = ['drive', 'sheets', 'docs'] as const;
+export type GoogleWorkspaceProductId = (typeof GOOGLE_WORKSPACE_PRODUCT_IDS)[number];
 
 export const integrationConnectorParser = createEnumFilterParser(
   ['none', ...INTEGRATION_IDS] as const,
   'none',
 );
+
+export function resolveLegacyIntegrationConnector(
+  raw: string | null,
+): IntegrationId | null {
+  if (raw === 'webhook-telegram') {
+    return 'telegram';
+  }
+  return INTEGRATION_IDS.find((id) => id === raw) ?? null;
+}
 
 export type IntegrationAvailability = 'available' | 'coming_soon';
 export type IntegrationPermission = 'read' | 'approval';
@@ -21,6 +34,17 @@ export interface IntegrationToolSummary {
   readonly label: string;
   readonly description: string;
   readonly permission: IntegrationPermission;
+}
+
+export interface GoogleWorkspaceProductItem {
+  readonly id: GoogleWorkspaceProductId;
+  readonly name: string;
+  readonly shortDescription: string;
+  readonly fullDescription: string;
+  readonly capabilities: readonly string[];
+  readonly examplePrompts: readonly string[];
+  readonly tools: readonly IntegrationToolSummary[];
+  readonly manageLink: { readonly to: string; readonly label: string };
 }
 
 export interface IntegrationCatalogItem {
@@ -38,6 +62,93 @@ export interface IntegrationCatalogItem {
   readonly tools: readonly IntegrationToolSummary[];
   readonly manageLink?: { readonly to: string; readonly label: string };
 }
+
+export const GOOGLE_WORKSPACE_PRODUCTS: readonly GoogleWorkspaceProductItem[] = [
+  {
+    id: 'drive',
+    name: 'Google Drive',
+    shortDescription: 'Tautkan file pilihan lewat Google Picker dengan izin terbatas.',
+    fullDescription:
+      'Menghubungkan Google Drive dengan cakupan drive.file sehingga Artha hanya dapat melihat file yang Anda pilih sendiri melalui Google Picker tanpa mengakses seluruh isi Drive Anda.',
+    capabilities: [
+      'Menautkan spreadsheet dan dokumen Google pilihan ke halaman Files pada workspace aktif.',
+      'Menyinkronkan snapshot isi file secara otomatis agar konteks cepat tersedia di Chat AI.',
+      'Memutuskan tautan file kapan saja tanpa menghapus file asli di Google Drive.',
+    ],
+    examplePrompts: [
+      'Baca daftar Google Sheets dan Docs yang sudah saya tautkan',
+      'Periksa status sinkronisasi file Google Drive saya',
+    ],
+    tools: [
+      {
+        label: 'Lihat file tertaut',
+        description: 'Menampilkan daftar spreadsheet dan dokumen Google pada workspace aktif.',
+        permission: 'read',
+      },
+    ],
+    manageLink: { to: '/files', label: 'Kelola di Files' },
+  },
+  {
+    id: 'sheets',
+    name: 'Google Sheets',
+    shortDescription: 'Baca sel langsung, tambah baris, ubah rentang, atau buat spreadsheet baru.',
+    fullDescription:
+      'Membaca isi spreadsheet tertaut secara langsung dari Google Sheets dan menyiapkan perubahan baris atau sel melalui draf Persetujuan manual dengan pratinjau sebelum diterapkan.',
+    capabilities: [
+      'Membaca rentang sel dan daftar tab spreadsheet secara langsung di Chat AI.',
+      'Menyusun draf penambahan baris, pembaruan sel, atau pembuatan spreadsheet baru.',
+      'Menerapkan perubahan ke file asli hanya setelah disetujui manual per draf.',
+    ],
+    examplePrompts: [
+      'Baca tab rekap penjualan di Google Sheets yang sudah ditautkan',
+      'Tambahkan catatan penjualan hari ini ke spreadsheet rekap',
+      'Buat spreadsheet baru untuk rekap pengadaan bulan ini',
+    ],
+    tools: [
+      {
+        label: 'Baca Google Sheets',
+        description: 'Membaca isi sel terbaru secara langsung dari spreadsheet tertaut.',
+        permission: 'read',
+      },
+      {
+        label: 'Buat atau ubah Google Sheets',
+        description: 'Wajib disetujui manual per draf dengan pratinjau perubahan.',
+        permission: 'approval',
+      },
+    ],
+    manageLink: { to: '/files', label: 'Kelola di Files' },
+  },
+  {
+    id: 'docs',
+    name: 'Google Docs',
+    shortDescription: 'Baca teks dokumen, revisi isi, atau buat dokumen operasional baru.',
+    fullDescription:
+      'Membaca teks terbaru dari dokumen Google Docs tertaut dan mengajukan revisi teks atau dokumen baru melalui draf Persetujuan manual agar isi asli selalu terkendali.',
+    capabilities: [
+      'Membaca isi dokumen SOP, kontrak, atau catatan pemasok secara langsung.',
+      'Menyusun draf revisi teks atau pembuatan dokumen Google Docs baru.',
+      'Menjaga revisi tetap aman karena setiap edit melalui halaman Persetujuan.',
+    ],
+    examplePrompts: [
+      'Ringkas isi dokumen SOP pemasok yang sudah saya tautkan',
+      'Perbarui bagian catatan pembayaran di dokumen Google Docs tertaut',
+      'Buat dokumen baru untuk daftar periksa stok mingguan',
+    ],
+    tools: [
+      {
+        label: 'Baca Google Docs',
+        description: 'Membaca teks dan nomor revisi terbaru dari dokumen tertaut.',
+        permission: 'read',
+      },
+      {
+        label: 'Buat atau edit Google Docs',
+        description: 'Wajib disetujui manual per draf dengan pratinjau teks.',
+        permission: 'approval',
+      },
+    ],
+    manageLink: { to: '/files', label: 'Kelola di Files' },
+  },
+];
 
 export const INTEGRATIONS_CATALOG: readonly IntegrationCatalogItem[] = [
   {
@@ -81,14 +192,14 @@ export const INTEGRATIONS_CATALOG: readonly IntegrationCatalogItem[] = [
   },
   {
     id: 'google-workspace',
-    name: 'Google Drive, Sheets & Docs',
+    name: 'Google Workspace',
     provider: 'Google',
     category: 'Produktivitas',
-    shortDescription: 'Tautkan file pilihan untuk dibaca dan diedit langsung lewat persetujuan.',
+    shortDescription: 'Google Drive, Sheets, dan Docs dalam satu koneksi izin terbatas.',
     fullDescription:
-      'Tautkan spreadsheet dan dokumen Google pilihan Anda melalui Google Picker. Artha AI hanya memiliki akses ke file yang Anda pilih sendiri, dapat membaca isinya secara langsung, dan selalu meminta persetujuan manual sebelum mengubah file asli.',
+      'Satu koneksi OAuth 2.0 terbatas (drive.file) untuk Google Drive, Google Sheets, dan Google Docs. Artha AI hanya mengakses file yang Anda pilih sendiri melalui Google Picker, lalu pilih layanan di bawah untuk melihat detail dan contoh prompt masing-masing.',
     availability: 'available',
-    accessSummary: 'OAuth 2.0 terbatas (Hanya file yang dipilih)',
+    accessSummary: 'OAuth 2.0 terbatas (1 koneksi drive.file bersama)',
     keywords: [
       'google',
       'workspace',
@@ -101,9 +212,9 @@ export const INTEGRATIONS_CATALOG: readonly IntegrationCatalogItem[] = [
       'file',
     ],
     capabilities: [
-      'Menautkan Google Sheets dan Google Docs pilihan Anda ke halaman Files.',
+      'Menghubungkan Google Drive, Sheets, dan Docs sekaligus dalam satu izin terbatas.',
       'Membaca isi sel spreadsheet dan teks dokumen secara langsung di Chat AI.',
-      'Mengajukan penambahan baris, pembaruan sel, atau revisi dokumen dengan pratinjau perubahan sebelum disetujui.',
+      'Mengajukan perubahan file asli melalui draf Persetujuan manual tanpa izin otomatis.',
     ],
     examplePrompts: [
       'Baca daftar Google Sheets dan Docs yang sudah saya tautkan',
@@ -123,7 +234,7 @@ export const INTEGRATIONS_CATALOG: readonly IntegrationCatalogItem[] = [
       },
       {
         label: 'Buat atau ubah Sheets & Docs',
-        description: 'Wajib disetujui manual per draf dengan pratinjau diff (tanpa izin otomatis).',
+        description: 'Wajib disetujui manual per draf dengan pratinjau perubahan.',
         permission: 'approval',
       },
     ],
@@ -134,33 +245,79 @@ export const INTEGRATIONS_CATALOG: readonly IntegrationCatalogItem[] = [
     name: 'Google Calendar',
     provider: 'Google',
     category: 'Jadwal',
-    shortDescription: 'Jadwalkan pengingat restock, jatuh tempo faktur, dan pengiriman.',
+    shortDescription: 'Baca jadwal operasional dan ajukan pengingat restock lewat persetujuan.',
     fullDescription:
-      'Integrasi ini sedang disiapkan agar Artha AI dapat membantu menyusun pengingat operasional seperti jadwal restock, jatuh tempo tagihan, dan pengiriman pemasok langsung ke Google Calendar Anda.',
-    availability: 'coming_soon',
-    accessSummary: 'Segera hadir',
-    keywords: ['calendar', 'kalender', 'jadwal', 'pengingat', 'google', 'event'],
+      'Hubungkan Google Calendar dengan izin terpisah agar Artha AI dapat membaca kalender Anda, lalu membuat atau memperbarui jadwal seperti restock, jatuh tempo tagihan, dan pengiriman pemasok hanya setelah Anda setujui secara manual.',
+    availability: 'available',
+    accessSummary: 'OAuth 2.0 terpisah (calendar.events.owned & daftar kalender)',
+    keywords: ['calendar', 'kalender', 'jadwal', 'pengingat', 'agenda', 'google', 'event'],
     capabilities: [
-      'Menjadwalkan pengingat jatuh tempo invoice dari draf yang sudah disetujui.',
-      'Melihat jadwal pengiriman dan pengadaan mingguan langsung dari Chat AI.',
+      'Menampilkan daftar kalender dan jadwal operasional pada rentang waktu pilihan.',
+      'Menyiapkan draf event baru atau pembaruan jadwal di zona waktu Asia/Jakarta (WIB).',
+      'Membuat atau mengubah jadwal tanpa mengirim undangan otomatis hingga disetujui manual.',
     ],
-    examplePrompts: [],
-    tools: [],
+    examplePrompts: [
+      'Lihat jadwal pengiriman dan pengingat untuk minggu ini',
+      'Buat pengingat jatuh tempo tagihan pemasok besok pukul 09.00 WIB',
+      'Pindahkan jadwal evaluasi stok ke Jumat pukul 14.00 WIB',
+    ],
+    tools: [
+      {
+        label: 'Lihat daftar kalender',
+        description: 'Membaca daftar kalender yang tersedia pada akun Google Anda.',
+        permission: 'read',
+      },
+      {
+        label: 'Baca jadwal kalender',
+        description: 'Membaca event dalam rentang waktu tertentu secara langsung.',
+        permission: 'read',
+      },
+      {
+        label: 'Buat atau ubah jadwal',
+        description: 'Wajib disetujui manual per draf (sendUpdates=none, tanpa izin otomatis).',
+        permission: 'approval',
+      },
+    ],
   },
   {
-    id: 'webhook-telegram',
-    name: 'Webhook & Telegram',
+    id: 'telegram',
+    name: 'Telegram Bot',
+    provider: 'Telegram',
+    category: 'Notifikasi',
+    shortDescription: 'Terima notifikasi draf persetujuan baru langsung ke Telegram Anda.',
+    fullDescription:
+      'Tautkan akun atau grup Telegram Anda ke bot resmi Artha melalui tautan sekali pakai. Telegram hanya mengirim notifikasi satu arah berisi tombol untuk membuka halaman Persetujuan, sehingga keputusan keuangan tetap dilakukan dengan aman di aplikasi Artha.',
+    availability: 'available',
+    accessSummary: 'Bot resmi Artha (notifikasi satu arah via deep link)',
+    keywords: ['telegram', 'bot', 'notifikasi', 'alert', 'pesan', 'chat', 'grup'],
+    capabilities: [
+      'Menautkan chat pribadi atau grup Telegram dengan token sekali pakai berlaku 10 menit.',
+      'Mengirim ringkasan saat draf baru masuk ke antrean Persetujuan.',
+      'Menjaga keamanan finansial karena tombol hanya mengarah ke halaman Persetujuan di Artha.',
+    ],
+    examplePrompts: [],
+    tools: [
+      {
+        label: 'Kirim notifikasi persetujuan',
+        description: 'Notifikasi satu arah berisi ringkasan singkat dan tautan ke halaman Persetujuan.',
+        permission: 'read',
+      },
+    ],
+  },
+  {
+    id: 'webhook',
+    name: 'Webhook',
     provider: 'Pihak ketiga',
     category: 'Otomasi',
-    shortDescription: 'Picu webhook atau kirim ringkasan otomatis ke bot Telegram Anda.',
+    shortDescription: 'Picu endpoint HTTPS eksternal setelah draf disetujui atau dijalankan.',
     fullDescription:
-      'Integrasi ini sedang disiapkan untuk menghubungkan hasil persetujuan atau ringkasan harian Artha ke sistem eksternal melalui webhook dan notifikasi bot Telegram.',
+      'Integrasi ini sedang disiapkan untuk mengirim payload bertanda tangan ke endpoint HTTPS eksternal atau sistem ERP/akuntansi Anda setelah aksi disetujui di Artha.',
     availability: 'coming_soon',
     accessSummary: 'Segera hadir',
-    keywords: ['webhook', 'telegram', 'bot', 'notifikasi', 'otomasi', 'api'],
+    keywords: ['webhook', 'otomasi', 'api', 'http', 'erp', 'callback', 'integrasi'],
     capabilities: [
-      'Mengirim ringkasan operasional harian ke grup Telegram tim.',
-      'Memicu endpoint webhook eksternal setelah draf disetujui.',
+      'Mengirim event perubahan status draf ke endpoint HTTPS terdaftar.',
+      'Memvalidasi keaslian permintaan dengan signature rahasia.',
     ],
     examplePrompts: [],
     tools: [],

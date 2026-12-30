@@ -31,6 +31,8 @@ export const APPROVAL_URL_ACTION_TYPES = [
   'google_sheet_update_range',
   'google_doc_create',
   'google_doc_edit_text',
+  'google_calendar_event_create',
+  'google_calendar_event_update',
 ] as const satisfies readonly ApprovalActionTypeFilter[];
 
 export const APPROVAL_PAGE_LIMITS = [20, 50, 100] as const;

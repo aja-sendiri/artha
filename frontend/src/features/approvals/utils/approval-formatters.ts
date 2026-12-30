@@ -13,6 +13,8 @@ export const ACTION_TYPE_DISPLAY_LABELS: Record<ApprovalActionType, string> = {
   google_sheet_update_range: 'Ubah sel Google Sheets',
   google_doc_create: 'Buat Google Docs',
   google_doc_edit_text: 'Edit Google Docs',
+  google_calendar_event_create: 'Buat jadwal Google Calendar',
+  google_calendar_event_update: 'Ubah jadwal Google Calendar',
 };
 
 export function resolveCanonicalActionLabel(actionType: string): string {
@@ -28,6 +30,8 @@ export function resolveCanonicalActionLabel(actionType: string): string {
     case 'google_sheet_update_range':
     case 'google_doc_create':
     case 'google_doc_edit_text':
+    case 'google_calendar_event_create':
+    case 'google_calendar_event_update':
       return ACTION_TYPE_DISPLAY_LABELS[actionType];
     default:
       return 'Aksi lainnya';
@@ -93,6 +97,7 @@ const KNOWN_PREVIEW_KEYS = new Set([
   'message',
   'message_html',
   'email_subject',
+  'subject',
   'email_body',
   'email_body_html',
   'items',
@@ -215,7 +220,7 @@ export function parsePayloadPreview(
     channel: readFirstString(safePayload, ['channel']),
     message: readFirstString(safePayload, ['message']),
     messageHtml: readFirstString(safePayload, ['message_html']),
-    emailSubject: readFirstString(safePayload, ['email_subject']),
+    emailSubject: readFirstString(safePayload, ['email_subject', 'subject']),
     emailBody: readFirstString(safePayload, ['email_body']),
     emailBodyHtml: readFirstString(safePayload, ['email_body_html']),
     items,

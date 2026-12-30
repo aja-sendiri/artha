@@ -38,6 +38,8 @@ const ACTION_TYPE_OPTIONS: ReadonlyArray<{
   { value: 'google_sheet_update_range', label: 'Ubah sel Google Sheets' },
   { value: 'google_doc_create', label: 'Buat Google Docs' },
   { value: 'google_doc_edit_text', label: 'Edit Google Docs' },
+  { value: 'google_calendar_event_create', label: 'Buat jadwal Google Calendar' },
+  { value: 'google_calendar_event_update', label: 'Ubah jadwal Google Calendar' },
 ];
 
 export function ApprovalToolbar({

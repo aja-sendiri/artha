@@ -1,7 +1,11 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { env } from '@/config/env';
 
-const OAUTH_CALLBACK_PATHS = new Set(['/settings/gmail', '/settings/integrations/google']);
+const OAUTH_CALLBACK_PATHS = new Set([
+  '/settings/gmail',
+  '/settings/integrations/google',
+  '/settings/integrations/google-calendar',
+]);
 
 export function shouldDetectSessionInUrl(pathname: string): boolean {
   const normalized = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
