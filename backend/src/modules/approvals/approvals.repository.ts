@@ -1,3 +1,4 @@
+import { notifyPendingApprovalViaTelegram } from '../../jobs/handlers/telegram-approval-notifier.js';
 import { AppException } from '../../exceptions/app-exception.js';
 import { isUniqueViolation } from '../../lib/db-helpers.js';
 import { getSupabaseAdmin } from '../../lib/supabase.js';
@@ -220,6 +221,7 @@ export const supabaseApprovalsRepository: ApprovalsRepository = {
     if (error !== null) {
       console.error('Failed to write pending review notification:', error.message);
     }
+    void notifyPendingApprovalViaTelegram(draft);
   },
 
   async updatePendingContent(

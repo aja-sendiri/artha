@@ -7,6 +7,10 @@ const SEND_URL = 'https://gmail.googleapis.com/gmail/v1/users/me/messages/send';
 export const GMAIL_SEND_SCOPE = 'https://www.googleapis.com/auth/gmail.send';
 export const GMAIL_READONLY_SCOPE = 'https://www.googleapis.com/auth/gmail.readonly';
 export const DRIVE_FILE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
+export const CALENDAR_EVENTS_OWNED_SCOPE =
+  'https://www.googleapis.com/auth/calendar.events.owned';
+export const CALENDAR_LIST_READONLY_SCOPE =
+  'https://www.googleapis.com/auth/calendar.calendarlist.readonly';
 const TIMEOUT_MS = 30_000;
 
 const codeResponseSchema = z.object({
@@ -35,6 +39,13 @@ export class GoogleWorkspaceReconnectError extends Error {
   public constructor() {
     super('Koneksi Google Workspace terputus. Hubungkan ulang di Pengaturan > Integrasi.');
     this.name = 'GoogleWorkspaceReconnectError';
+  }
+}
+
+export class GoogleCalendarReconnectError extends Error {
+  public constructor() {
+    super('Koneksi Google Calendar terputus. Hubungkan ulang di Pengaturan > Integrasi.');
+    this.name = 'GoogleCalendarReconnectError';
   }
 }
 
@@ -78,6 +89,27 @@ export function hasOnlyDriveFileWorkspaceScope(scopes: readonly string[]): boole
   );
 }
 
+export function hasRequiredCalendarScopes(scopes: readonly string[]): boolean {
+  return (
+    scopes.includes(CALENDAR_EVENTS_OWNED_SCOPE) &&
+    scopes.includes(CALENDAR_LIST_READONLY_SCOPE)
+  );
+}
+
+export function hasOnlyCalendarWorkspaceScopes(scopes: readonly string[]): boolean {
+  if (!hasRequiredCalendarScopes(scopes)) {
+    return false;
+  }
+  return scopes.every(
+    (scope) =>
+      scope === 'openid' ||
+      scope === 'email' ||
+      scope === 'https://www.googleapis.com/auth/userinfo.email' ||
+      scope === CALENDAR_EVENTS_OWNED_SCOPE ||
+      scope === CALENDAR_LIST_READONLY_SCOPE,
+  );
+}
+
 export function isGoogleConfigured(): boolean {
   return env.googleClientId !== '' && env.googleClientSecret !== '' && env.appEncryptionKey !== '';
 }
@@ -88,6 +120,10 @@ function redirectUri(): string {
 
 export function buildGoogleWorkspaceRedirectUri(): string {
   return new URL('/settings/integrations/google', env.frontendUrl).toString();
+}
+
+export function buildGoogleCalendarRedirectUri(): string {
+  return new URL('/settings/integrations/google-calendar', env.frontendUrl).toString();
 }
 
 export function buildGoogleAuthUrlWithOptions(options: GoogleAuthUrlOptions): string {
@@ -121,6 +157,15 @@ export function buildGoogleWorkspaceAuthUrl(state: string): string {
     state,
     redirectUri: buildGoogleWorkspaceRedirectUri(),
     scopes: ['openid', 'email', DRIVE_FILE_SCOPE],
+    includeGrantedScopes: false,
+  });
+}
+
+export function buildGoogleCalendarAuthUrl(state: string): string {
+  return buildGoogleAuthUrlWithOptions({
+    state,
+    redirectUri: buildGoogleCalendarRedirectUri(),
+    scopes: ['openid', 'email', CALENDAR_EVENTS_OWNED_SCOPE, CALENDAR_LIST_READONLY_SCOPE],
     includeGrantedScopes: false,
   });
 }
@@ -196,6 +241,18 @@ export async function exchangeGoogleWorkspaceCode(code: string): Promise<GoogleG
   return grant;
 }
 
+export async function exchangeGoogleCalendarCode(code: string): Promise<GoogleGrant | null> {
+  const grant = await exchangeGoogleCodeWithOptions({
+    code,
+    redirectUri: buildGoogleCalendarRedirectUri(),
+    requiredScope: CALENDAR_EVENTS_OWNED_SCOPE,
+  });
+  if (grant === null || !hasOnlyCalendarWorkspaceScopes(grant.grantedScopes)) {
+    return null;
+  }
+  return grant;
+}
+
 export async function revokeGoogleToken(refreshToken: string): Promise<void> {
   const response = await postForm(REVOKE_URL, { token: refreshToken });
   if (!response.ok) throw new Error(`Google token revoke failed with status ${response.status}.`);
@@ -222,6 +279,17 @@ export async function refreshWorkspaceAccessToken(refreshToken: string): Promise
   } catch (error: unknown) {
     if (error instanceof GmailReconnectError) {
       throw new GoogleWorkspaceReconnectError();
+    }
+    throw error;
+  }
+}
+
+export async function refreshCalendarAccessToken(refreshToken: string): Promise<string> {
+  try {
+    return await refreshAccessToken(refreshToken);
+  } catch (error: unknown) {
+    if (error instanceof GmailReconnectError) {
+      throw new GoogleCalendarReconnectError();
     }
     throw error;
   }

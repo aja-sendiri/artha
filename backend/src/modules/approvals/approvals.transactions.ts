@@ -3,7 +3,7 @@ import type { JobQueue, SqlQueryExecutor } from '../../jobs/job-queue.dto.js';
 import { getJobQueue, getJobSqlClient } from '../../jobs/job-queue.js';
 import { createBunSqlExecutor } from '../../jobs/postgres-job-queue.js';
 import {
-  isGoogleWorkspaceActionType,
+  isManualOnlyExternalActionType,
   type ActionDraftRowDto,
   type ApprovalPermissionScope,
   type AuditLogInputDto,
@@ -79,7 +79,7 @@ export async function decideApprovalInTransaction(
   );
 
   if (nextStatus === 'approved') {
-    const canPersistPolicy = !isGoogleWorkspaceActionType(updated.action_type);
+    const canPersistPolicy = !isManualOnlyExternalActionType(updated.action_type);
     if (
       canPersistPolicy &&
       permissionScope === 'session' &&

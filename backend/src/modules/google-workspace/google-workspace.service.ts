@@ -22,6 +22,10 @@ import {
   refreshWorkspaceAccessToken,
   revokeGoogleToken,
 } from '../../lib/google-oauth.js';
+import {
+  shouldRevokeGoogleProjectGrant,
+  type GoogleRevokeGuard,
+} from '../../lib/google-revoke-guard.js';
 import type { ApprovalsRepository, AuditLogInputDto } from '../approvals/approvals.dto.js';
 import { supabaseApprovalsRepository } from '../approvals/approvals.repository.js';
 import { ensureDefaultWorkspace } from '../workspaces/workspaces.service.js';
@@ -193,6 +197,7 @@ export async function disconnectGoogleWorkspace(
   oauth: GoogleWorkspaceOAuthClient = defaultOAuthClient,
   audit: AuditRecorder = supabaseApprovalsRepository,
   resolveDefaultWorkspaceId: DefaultWorkspaceResolver = defaultWorkspaceResolver,
+  shouldRevoke: GoogleRevokeGuard = shouldRevokeGoogleProjectGrant,
 ): Promise<void> {
   const connection = await repo.find(userId);
   if (connection === null) return;
@@ -205,6 +210,10 @@ export async function disconnectGoogleWorkspace(
     event: 'google_workspace_disconnected',
     metadata: { email: connection.email },
   });
+  const canRevoke = await shouldRevoke(userId, 'google_workspace');
+  if (!canRevoke) {
+    return;
+  }
   try {
     await oauth.revokeToken(decryptSecret(connection.refresh_token_encrypted));
   } catch (error: unknown) {

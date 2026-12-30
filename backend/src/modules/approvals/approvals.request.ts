@@ -30,6 +30,8 @@ export const approvalActionTypeSchema = z.enum([
   'google_sheet_update_range',
   'google_doc_create',
   'google_doc_edit_text',
+  'google_calendar_event_create',
+  'google_calendar_event_update',
 ]);
 
 const approvalIdParamSchema = z.object({

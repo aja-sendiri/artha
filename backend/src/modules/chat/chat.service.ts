@@ -90,6 +90,8 @@ const DRAFT_TOOL_NAMES = new Set([
   'draft_google_sheet_update_range',
   'draft_google_doc_create',
   'draft_google_doc_edit_text',
+  'draft_google_calendar_event_create',
+  'draft_google_calendar_event_update',
 ]);
 
 function extractDraftIdsFromToolCalls(toolCalls: readonly ToolCallRecord[]): string[] {

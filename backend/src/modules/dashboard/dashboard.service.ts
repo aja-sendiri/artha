@@ -59,6 +59,8 @@ const ACTION_TYPE_LABELS: Record<ApprovalActionType, string> = {
   google_sheet_update_range: 'Ubah sel Google Sheets',
   google_doc_create: 'Buat Google Docs',
   google_doc_edit_text: 'Edit Google Docs',
+  google_calendar_event_create: 'Buat jadwal Google Calendar',
+  google_calendar_event_update: 'Ubah jadwal Google Calendar',
 };
 
 const SOURCE_TYPE_LABELS = new Map<string, string>([

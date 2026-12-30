@@ -19,7 +19,9 @@ export type ApprovalActionType =
   | 'google_sheet_append_rows'
   | 'google_sheet_update_range'
   | 'google_doc_create'
-  | 'google_doc_edit_text';
+  | 'google_doc_edit_text'
+  | 'google_calendar_event_create'
+  | 'google_calendar_event_update';
 
 export const GOOGLE_WORKSPACE_ACTION_TYPES: readonly ApprovalActionType[] = [
   'google_sheet_create',
@@ -29,10 +31,27 @@ export const GOOGLE_WORKSPACE_ACTION_TYPES: readonly ApprovalActionType[] = [
   'google_doc_edit_text',
 ];
 
+export const GOOGLE_CALENDAR_ACTION_TYPES: readonly ApprovalActionType[] = [
+  'google_calendar_event_create',
+  'google_calendar_event_update',
+];
+
 const GOOGLE_WORKSPACE_ACTION_TYPE_SET = new Set<string>(GOOGLE_WORKSPACE_ACTION_TYPES);
+const GOOGLE_CALENDAR_ACTION_TYPE_SET = new Set<string>(GOOGLE_CALENDAR_ACTION_TYPES);
 
 export function isGoogleWorkspaceActionType(actionType: string): boolean {
   return GOOGLE_WORKSPACE_ACTION_TYPE_SET.has(actionType);
+}
+
+export function isGoogleCalendarActionType(actionType: string): boolean {
+  return GOOGLE_CALENDAR_ACTION_TYPE_SET.has(actionType);
+}
+
+export function isManualOnlyExternalActionType(actionType: string): boolean {
+  return (
+    GOOGLE_WORKSPACE_ACTION_TYPE_SET.has(actionType) ||
+    GOOGLE_CALENDAR_ACTION_TYPE_SET.has(actionType)
+  );
 }
 
 export type ApprovalDecisionType = 'approve' | 'reject';

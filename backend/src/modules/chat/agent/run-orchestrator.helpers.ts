@@ -9,6 +9,10 @@ import { createActionDraftTool } from '../tools/draft-tool.js';
 import type { FileContextRepository } from '../tools/file-context.dto.js';
 import { createReadFileContextTool } from '../tools/file-context.tool.js';
 import { createGmailTools, type GmailLiveReadClient } from '../tools/gmail-tools.js';
+import { createGoogleCalendarDraftTools } from '../tools/google-calendar-draft-tools.js';
+import { createGoogleCalendarReadTools } from '../tools/google-calendar-tools.js';
+import { supabaseGoogleCalendarConnectionRepository } from '../../google-calendar/google-calendar.repository.js';
+import type { GoogleCalendarConnectionRepository } from '../../google-calendar/google-calendar.dto.js';
 import { createGoogleWorkspaceDraftTools } from '../tools/google-workspace-draft-tools.js';
 import { createGoogleWorkspaceReadTools } from '../tools/google-workspace-tools.js';
 import {
@@ -79,6 +83,7 @@ export interface BuildOrchestratorToolsInput {
   readonly googleWorkspaceConnRepo?: GoogleWorkspaceConnectionRepository | undefined;
   readonly googleDriveFilesRepo?: GoogleDriveFilesRepository | undefined;
   readonly googleFileSyncQueue?: GoogleFileSyncQueue | undefined;
+  readonly googleCalendarConnRepo?: GoogleCalendarConnectionRepository | undefined;
   readonly policyRepo?: Pick<ActionPolicyRepository, 'isActionAllowed'> | undefined;
   readonly jobQueue?: JobQueue | undefined;
   readonly onAskUserRequested?: ((payload: AskUserPayload) => void) | undefined;
@@ -223,6 +228,44 @@ export function buildOrchestratorTools(input: BuildOrchestratorToolsInput): Tool
   tools.draft_google_doc_edit_text = wrapToolForObservability(
     'draft_google_doc_edit_text',
     gwDraftTools.draft_google_doc_edit_text,
+    observableContext,
+  );
+
+  const calendarConnRepo =
+    input.googleCalendarConnRepo ?? supabaseGoogleCalendarConnectionRepository;
+  const gcalReadTools = createGoogleCalendarReadTools({
+    userId: input.userId,
+    connRepo: calendarConnRepo,
+  });
+  tools.list_google_calendars = wrapToolForObservability(
+    'list_google_calendars',
+    gcalReadTools.list_google_calendars,
+    observableContext,
+  );
+  tools.read_google_calendar_events = wrapToolForObservability(
+    'read_google_calendar_events',
+    gcalReadTools.read_google_calendar_events,
+    observableContext,
+  );
+
+  const gcalDraftTools = createGoogleCalendarDraftTools({
+    userId: input.userId,
+    workspaceId: input.workspaceId,
+    sessionId: input.conversationId,
+    messageId: input.triggerMessageId,
+    runId: input.runId,
+    mode: input.mode ?? 'manual',
+    approvalsRepo: input.readRepos.approvals,
+    connRepo: calendarConnRepo,
+  });
+  tools.draft_google_calendar_event_create = wrapToolForObservability(
+    'draft_google_calendar_event_create',
+    gcalDraftTools.draft_google_calendar_event_create,
+    observableContext,
+  );
+  tools.draft_google_calendar_event_update = wrapToolForObservability(
+    'draft_google_calendar_event_update',
+    gcalDraftTools.draft_google_calendar_event_update,
     observableContext,
   );
 

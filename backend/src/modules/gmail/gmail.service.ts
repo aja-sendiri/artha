@@ -13,6 +13,10 @@ import {
   isGoogleConfigured,
   revokeGoogleToken,
 } from '../../lib/google-oauth.js';
+import {
+  shouldRevokeGoogleProjectGrant,
+  type GoogleRevokeGuard,
+} from '../../lib/google-revoke-guard.js';
 import type { AuthRepository } from '../auth/auth.dto.js';
 import { supabaseAuthRepository } from '../auth/auth.service.js';
 import type {
@@ -152,6 +156,7 @@ export async function disconnectGmail(
   repo: GmailRepository = supabaseGmailRepository,
   google: GoogleClient = googleClient,
   audit: AuditRecorder = supabaseAuthRepository,
+  shouldRevoke: GoogleRevokeGuard = shouldRevokeGoogleProjectGrant,
 ): Promise<void> {
   const connection = await repo.find(userId);
   if (connection === null) return;
@@ -164,6 +169,10 @@ export async function disconnectGmail(
     event: 'gmail_disconnected',
     metadata: { email: connection.email },
   });
+  const canRevoke = await shouldRevoke(userId, 'gmail');
+  if (!canRevoke) {
+    return;
+  }
   try {
     await google.revokeToken(decryptSecret(connection.refresh_token_encrypted));
   } catch (error: unknown) {

@@ -5,7 +5,9 @@ import { buildContactEmail } from '../../../jobs/handlers/send-email.content.js'
 import type { JobQueue } from '../../../jobs/job-queue.dto.js';
 import { validateStockActionPayload } from '../../approvals/approvals-payload.js';
 import {
+  isGoogleCalendarActionType,
   isGoogleWorkspaceActionType,
+  isManualOnlyExternalActionType,
   type ActionDraftRowDto,
   type ApprovalsRepository,
   type AuditLogInputDto,
@@ -92,6 +94,13 @@ export function createActionDraftTool(context: DraftToolContext) {
           ok: false,
           error:
             'Gunakan tool khusus draft_google_sheet_* atau draft_google_doc_* untuk draf Google Workspace.',
+        };
+      }
+      if (isGoogleCalendarActionType(data.action_type)) {
+        return {
+          ok: false,
+          error:
+            'Gunakan tool khusus draft_google_calendar_event_create atau draft_google_calendar_event_update untuk draf Google Calendar.',
         };
       }
       const sanitizedPayload = sanitizeDraftPayload(data.payload);
@@ -253,7 +262,7 @@ export function createActionDraftTool(context: DraftToolContext) {
       }
 
       let shouldAutoApprove = false;
-      if (duplicateWarning === null && !isGoogleWorkspaceActionType(data.action_type)) {
+      if (duplicateWarning === null && !isManualOnlyExternalActionType(data.action_type)) {
         if (mode === 'allow') {
           shouldAutoApprove = true;
         } else if (mode === 'auto' && context.policyRepo !== undefined) {

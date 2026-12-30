@@ -17,6 +17,9 @@ export interface EnvConfig {
   readonly gmailAppPassword: string;
   readonly googleClientId: string;
   readonly googleClientSecret: string;
+  readonly telegramBotToken: string;
+  readonly telegramBotUsername: string;
+  readonly telegramWebhookSecret: string;
   readonly aiProvider: AiProvider;
   readonly aiBaseUrl: string;
   readonly aiApiKey: string;
@@ -215,6 +218,9 @@ export function loadEnvConfig(source: NodeJS.ProcessEnv = process.env): EnvConfi
     gmailAppPassword: source.GMAIL_APP_PASSWORD?.replace(/\s+/g, '') ?? '',
     googleClientId: source.GOOGLE_CLIENT_ID?.trim() ?? '',
     googleClientSecret: source.GOOGLE_CLIENT_SECRET?.trim() ?? '',
+    telegramBotToken: source.TELEGRAM_BOT_TOKEN?.trim() ?? '',
+    telegramBotUsername: (source.TELEGRAM_BOT_USERNAME?.trim() ?? '').replace(/^@+/, ''),
+    telegramWebhookSecret: source.TELEGRAM_WEBHOOK_SECRET?.trim() ?? '',
     aiProvider: parseAiProvider(source.AI_PROVIDER),
     aiBaseUrl: parseAiBaseUrl(source.AI_BASE_URL),
     aiApiKey: source.AI_API_KEY?.trim() ?? '',
@@ -277,6 +283,14 @@ export function isSupabaseConfigured(config: EnvConfig = env): boolean {
 
 export function isDatabaseConfigured(source: NodeJS.ProcessEnv = process.env): boolean {
   return parsePostgresUrl(source.DATABASE_URL).ok;
+}
+
+export function isTelegramConfigured(config: EnvConfig = env): boolean {
+  return (
+    config.telegramBotToken !== '' &&
+    config.telegramBotUsername !== '' &&
+    config.telegramWebhookSecret !== ''
+  );
 }
 
 export function isAiConfigured(config: EnvConfig = env): boolean {

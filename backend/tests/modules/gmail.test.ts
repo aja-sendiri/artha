@@ -232,7 +232,7 @@ describe('gmail connection', () => {
         last_sync_error: null,
         needs_reconnect: false,
       });
-      await disconnectGmail(USER_ID, repo, google, audit);
+      await disconnectGmail(USER_ID, repo, google, audit, async () => true);
       expect(rows.size).toBe(0);
       expect(events).toEqual(['gmail_disconnected']);
       expect(revoked).toEqual(revokeError === undefined ? ['refresh-1'] : []);

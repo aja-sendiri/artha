@@ -152,6 +152,7 @@ describe('google-workspace service', () => {
         },
       },
       async () => 'ws-default',
+      async () => true,
     );
 
     expect(store.get()).toBeNull();

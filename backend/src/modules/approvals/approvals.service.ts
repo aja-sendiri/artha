@@ -4,7 +4,9 @@ import { isEmptyRichHtml, sanitizeEmailHtml } from '../../lib/email-rich-html.js
 import { applyDraftEdit } from './approvals-edit.js';
 import { validateStockActionPayload } from './approvals-payload.js';
 import {
+  isGoogleCalendarActionType,
   isGoogleWorkspaceActionType,
+  isManualOnlyExternalActionType,
   type ActionDraftRowDto,
   type ApprovalDecisionDto,
   type ApprovalsListWithMetaDto,
@@ -85,6 +87,12 @@ export async function createApproval(
     throw new AppException(
       400,
       'Draf Google Workspace hanya dapat dibuat melalui alur agen Google Workspace.',
+    );
+  }
+  if (isGoogleCalendarActionType(input.action_type)) {
+    throw new AppException(
+      400,
+      'Draf Google Calendar hanya dapat dibuat melalui alur agen Google Calendar.',
     );
   }
 
@@ -205,10 +213,10 @@ export async function decideApproval(
     if (existingForPolicy === null) {
       throw new AppException(404, 'Approval draft not found');
     }
-    if (isGoogleWorkspaceActionType(existingForPolicy.action_type)) {
+    if (isManualOnlyExternalActionType(existingForPolicy.action_type)) {
       throw new AppException(
         400,
-        'Aksi Google Workspace wajib disetujui secara manual setiap kali dan tidak dapat diizinkan otomatis.',
+        'Aksi eksternal Google wajib disetujui secara manual setiap kali dan tidak dapat diizinkan otomatis.',
       );
     }
   }
