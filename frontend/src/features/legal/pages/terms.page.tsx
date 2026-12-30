@@ -101,7 +101,8 @@ export function TermsContent() {
         <p>
           Saat ini Artha tidak menyediakan alamat <em>email</em> legal terpisah di dalam repositori
           publik. Pertanyaan, laporan kendala, atau masukan terkait ketentuan layanan dapat
-          disampaikan melalui repositori resmi GitHub pengelola di{' '}
+          disampaikan melalui halaman <em>Laporkan Bug</em> di dalam aplikasi Artha setelah masuk
+          ke akun Anda, atau melalui repositori resmi GitHub pengelola di{' '}
           <a
             href={LEGAL_REPOSITORY_URL}
             target="_blank"

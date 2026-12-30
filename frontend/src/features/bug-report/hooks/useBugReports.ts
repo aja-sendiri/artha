@@ -1,0 +1,143 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { toast } from 'sonner';
+import { createBugReport, listBugReports } from '@/features/bug-report/api/bug-reports-api';
+import type { BugReportResource } from '@/features/bug-report/types/schema';
+
+interface LoadedBugReportsState {
+  readonly workspaceId: string;
+  readonly requestKey: number;
+  readonly items: BugReportResource[];
+  readonly error: string | null;
+}
+
+export interface UseBugReportsResult {
+  readonly items: BugReportResource[];
+  readonly showSkeleton: boolean;
+  readonly isRefreshing: boolean;
+  readonly loadError: string | null;
+  readonly retryLoad: () => void;
+  readonly submitReport: (input: {
+    readonly title: string;
+    readonly description: string;
+    readonly request_id: string;
+  }) => Promise<{ readonly ok: boolean; readonly error: string | null; readonly created?: BugReportResource | undefined }>;
+}
+
+export function useBugReports(activeWorkspaceId: string | null): UseBugReportsResult {
+  const [loadedState, setLoadedState] = useState<LoadedBugReportsState | null>(null);
+  const [requestKey, setRequestKey] = useState(0);
+  const activeWorkspaceRef = useRef<string | null>(activeWorkspaceId);
+  const workspaceGenRef = useRef(0);
+
+  useEffect(() => {
+    if (activeWorkspaceRef.current !== activeWorkspaceId) {
+      workspaceGenRef.current += 1;
+    }
+    activeWorkspaceRef.current = activeWorkspaceId;
+  }, [activeWorkspaceId]);
+
+  useEffect(() => {
+    if (activeWorkspaceId === null) {
+      return;
+    }
+    const controller = new AbortController();
+    const workspaceId = activeWorkspaceId;
+    const currentKey = requestKey;
+
+    listBugReports({ workspaceId, signal: controller.signal })
+      .then((response) => {
+        if (controller.signal.aborted || activeWorkspaceRef.current !== workspaceId) {
+          return;
+        }
+        setLoadedState({
+          workspaceId,
+          requestKey: currentKey,
+          items: response.items,
+          error: null,
+        });
+      })
+      .catch((err: unknown) => {
+        if (controller.signal.aborted || activeWorkspaceRef.current !== workspaceId) {
+          return;
+        }
+        const message =
+          err instanceof Error ? err.message : 'Gagal memuat daftar laporan bug.';
+        setLoadedState((prev) => ({
+          workspaceId,
+          requestKey: currentKey,
+          items: prev !== null && prev.workspaceId === workspaceId ? prev.items : [],
+          error: message,
+        }));
+      });
+
+    return () => {
+      controller.abort();
+    };
+  }, [activeWorkspaceId, requestKey]);
+
+  const hasCurrentWorkspaceData =
+    activeWorkspaceId !== null &&
+    loadedState !== null &&
+    loadedState.workspaceId === activeWorkspaceId;
+
+  const isCurrentRequestLoaded =
+    hasCurrentWorkspaceData && loadedState.requestKey === requestKey;
+
+  const showSkeleton = activeWorkspaceId !== null && !hasCurrentWorkspaceData;
+  const isRefreshing = hasCurrentWorkspaceData && !isCurrentRequestLoaded;
+  const items = useMemo(
+    () => (hasCurrentWorkspaceData && loadedState !== null ? loadedState.items : []),
+    [hasCurrentWorkspaceData, loadedState],
+  );
+  const loadError =
+    hasCurrentWorkspaceData && loadedState !== null ? loadedState.error : null;
+
+  const retryLoad = useCallback(() => {
+    setRequestKey((prev) => prev + 1);
+  }, []);
+
+  const submitReport = useCallback(
+    async (input: {
+      readonly title: string;
+      readonly description: string;
+      readonly request_id: string;
+    }) => {
+      if (activeWorkspaceId === null) {
+        return { ok: false, error: 'Workspace aktif belum tersedia.' };
+      }
+      const originWorkspaceId = activeWorkspaceId;
+      const originGen = workspaceGenRef.current;
+      try {
+        const created = await createBugReport(originWorkspaceId, input);
+        if (workspaceGenRef.current !== originGen) {
+          return { ok: false, error: null };
+        }
+        setLoadedState((prev) =>
+          prev !== null && prev.workspaceId === originWorkspaceId
+            ? { ...prev, items: [created, ...prev.items] }
+            : prev,
+        );
+        toast.success(`Laporan bug ${created.code} berhasil dikirim.`);
+        return { ok: true, error: null, created };
+      } catch (err: unknown) {
+        if (workspaceGenRef.current !== originGen) {
+          return { ok: false, error: null };
+        }
+        return {
+          ok: false,
+          error: err instanceof Error ? err.message : 'Gagal mengirim laporan bug.',
+        };
+      }
+    },
+    [activeWorkspaceId],
+  );
+
+  return {
+    items,
+    showSkeleton,
+    isRefreshing,
+    loadError,
+    retryLoad,
+    submitReport,
+  };
+}

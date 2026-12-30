@@ -87,6 +87,7 @@ Routes mount under `/api` in [backend/src/app.ts](../backend/src/app.ts) (`corsM
 - `/api/products`: `GET /`, `POST /`, `PUT /:id` (`requireAuth` + `requireWorkspace`; lists at most 1000. `PUT` needs `expected_stock_qty` and returns `409` when the stock changed meanwhile or the SKU is taken)
 - `/api/contacts`: `GET /`, `POST /`, `PUT /:id` (`requireAuth` + `requireWorkspace`; lists at most 1000)
 - `/api/skills`: `GET /`, `GET /:id`, `POST /`, `PATCH /:id`, `DELETE /:id` (`requireAuth` + `requireWorkspace`)
+- `/api/bug-reports`: `GET /`, `POST /` (`requireAuth` + `requireWorkspace`; `POST` validates `title` 3-120 and `description` 10-4000 chars, stores a `BUG-00001`-style code and `request_id` in `bug_reports`, enqueues `bug_report_sync` on `job_queue`; `GET` lists only the caller's reports in the active workspace ordered newest first, `limit` 1-50 default 20). [bug-report-sync.ts](../backend/src/jobs/handlers/bug-report-sync.ts) creates the GitHub issue via [github-issues.ts](../backend/src/lib/github-issues.ts), marks the row `synced`, then emails `BUG_REPORT_NOTIFY_EMAIL` through the shared Gmail sender; retryable GitHub errors retry up to 3 attempts and then mark `failed` while keeping the row
 - `/api/preferences`: `GET` and `PUT` on `/` (user) and `/workspace` (active workspace)
 - `/api/dashboard`: `GET /`, `PUT /layout`
 
@@ -130,6 +131,9 @@ Routes mount under `/api` in [backend/src/app.ts](../backend/src/app.ts) (`corsM
 | `WORKER_CONCURRENCY` | `src/config/env.ts` | Max concurrent worker jobs (default `2`, range `1..20`) |
 | `CHAT_DAILY_RUN_LIMIT` | `src/config/env.ts` | Per-user daily `POST /api/chat/messages` quota (default `50`, range `1..1000`) |
 | `CHAT_BURST_RUN_LIMIT_PER_MIN` | `src/config/env.ts` | Per-user 1-minute burst quota (default `10`, range `1..120`) |
+| `GITHUB_TOKEN` | `src/config/env.ts`, `src/lib/github-issues.ts` | Server-only fine-grained token with `Issues: Read and write` on the bug repository; empty marks new reports `failed` with a configuration message instead of retrying |
+| `GITHUB_BUG_REPOSITORY` | `src/config/env.ts`, `src/lib/github-issues.ts` | Target `owner/repo` for bug issues (default `aja-sendiri/artha`) |
+| `BUG_REPORT_NOTIFY_EMAIL` | `src/config/env.ts`, `src/jobs/handlers/bug-report-sync.ts` | Developer inbox notified after the GitHub issue is created through `GMAIL_USER`; empty skips the email |
 
 ## Testing Pattern
 

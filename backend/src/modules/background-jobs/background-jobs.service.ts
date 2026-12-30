@@ -29,6 +29,7 @@ const backgroundJobRowsSchema = z.array(
       'sync_gmail',
       'scheduled_task_run',
       'read_image',
+      'bug_report_sync',
     ]),
     ref_id: z.string().nullable(),
     status: z.enum(['queued', 'running', 'retrying', 'completed', 'dead']),

@@ -2,6 +2,7 @@ import type { ComponentType } from 'react';
 import { Navigate, Route, Routes } from 'react-router';
 import { getDefaultRoutePath } from '@/config/navigation';
 import { ApprovalsPage, type UseApprovalsResult } from '@/features/approvals';
+import { BugReportPage } from '@/features/bug-report';
 import { ChatPage } from '@/features/chat';
 import { DashboardPage } from '@/features/dashboard';
 import { FilesPage } from '@/features/files';
@@ -23,6 +24,7 @@ const FEATURE_ROUTES: readonly FeatureRouteEntry[] = [
   { path: '/skills', Component: SkillsPage },
   { path: '/settings', Component: SettingsPage },
   { path: '/settings/gmail', Component: GmailCallbackPage },
+  { path: '/bug-report', Component: BugReportPage },
 ];
 
 export interface AppRoutesProps {

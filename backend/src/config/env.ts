@@ -26,6 +26,9 @@ export interface EnvConfig {
   readonly workerConcurrency: number;
   readonly chatDailyRunLimit: number;
   readonly chatBurstRunLimitPerMin: number;
+  readonly githubToken: string;
+  readonly githubBugRepository: string;
+  readonly bugReportNotifyEmail: string;
 }
 
 const DEFAULT_AI_MAX_STEPS = 6;
@@ -51,6 +54,8 @@ const MAX_CHAT_DAILY_RUN_LIMIT = 1_000;
 const DEFAULT_CHAT_BURST_RUN_LIMIT_PER_MIN = 10;
 const MIN_CHAT_BURST_RUN_LIMIT_PER_MIN = 1;
 const MAX_CHAT_BURST_RUN_LIMIT_PER_MIN = 120;
+
+const DEFAULT_GITHUB_BUG_REPOSITORY = 'aja-sendiri/artha';
 
 function parsePort(rawPort: string | undefined): number {
   const parsed = Number(rawPort ?? 3000);
@@ -158,6 +163,17 @@ function parseAppEncryptionKey(rawKey: string | undefined): string {
   return trimmed;
 }
 
+function parseGithubBugRepository(rawRepo: string | undefined): string {
+  const trimmed = rawRepo?.trim() ?? '';
+  if (trimmed === '') {
+    return DEFAULT_GITHUB_BUG_REPOSITORY;
+  }
+  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(trimmed)) {
+    throw new Error('GITHUB_BUG_REPOSITORY must look like "owner/repo".');
+  }
+  return trimmed;
+}
+
 export function loadEnvConfig(source: NodeJS.ProcessEnv = process.env): EnvConfig {
   return {
     port: parsePort(source.PORT),
@@ -218,6 +234,9 @@ export function loadEnvConfig(source: NodeJS.ProcessEnv = process.env): EnvConfi
       MIN_CHAT_BURST_RUN_LIMIT_PER_MIN,
       MAX_CHAT_BURST_RUN_LIMIT_PER_MIN,
     ),
+    githubToken: source.GITHUB_TOKEN?.trim() ?? '',
+    githubBugRepository: parseGithubBugRepository(source.GITHUB_BUG_REPOSITORY),
+    bugReportNotifyEmail: source.BUG_REPORT_NOTIFY_EMAIL?.trim() ?? '',
   };
 }
 
