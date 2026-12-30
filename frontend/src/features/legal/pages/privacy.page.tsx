@@ -1,5 +1,6 @@
 import { ExternalLinkIcon } from 'lucide-react';
 import { Link } from 'react-router';
+import { env } from '@/config/env';
 import {
   LEGAL_REPOSITORY_URL,
   LegalPageLayout,
@@ -27,6 +28,10 @@ export function PrivacyContent() {
           <li>
             Metadata, isi pesan, dan lampiran Gmail hanya jika Anda secara eksplisit menghubungkan
             integrasi Gmail dari halaman Pengaturan.
+          </li>
+          <li>
+            Metadata dan isi berkas Google Sheets atau Google Docs yang Anda pilih melalui{' '}
+            <em>Google Picker</em> atau yang dibuat melalui draf aksi yang Anda setujui.
           </li>
         </ul>
       </LegalSection>
@@ -62,25 +67,39 @@ export function PrivacyContent() {
         </p>
       </LegalSection>
 
-      <LegalSection number="4" title="Integrasi Google dan Gmail">
+      <LegalSection number="4" title="Integrasi Google, Gmail, dan Layanan Email">
         <p>
           Integrasi Gmail bersifat opsional dan hanya aktif setelah persetujuan eksplisit Anda
           melalui <em>Google OAuth</em>. Akses yang diminta dibatasi pada izin baca kotak masuk (
           <em>gmail.readonly</em>) dan pengiriman <em>email</em> (<em>gmail.send</em>).
         </p>
         <p>
-          Artha tidak menggunakan data Gmail untuk periklanan atau menjualnya kepada pihak ketiga.
-          Anda dapat memutus koneksi Gmail kapan saja melalui halaman Pengaturan maupun mencabut
-          izin aplikasi dari akun Google Anda.
+          Integrasi Google Workspace juga bersifat opsional menggunakan ruang lingkup terbatas (
+          <em>drive.file</em>) bersama <em>Google Picker</em>, sehingga Artha hanya mengakses
+          berkas yang secara eksplisit Anda pilih atau buat lewat draf persetujuan. Untuk mengirim
+          notifikasi sistem dan kode autentikasi, alamat <em>email</em> penerima dapat diteruskan ke
+          layanan <em>email</em> transaksional (seperti Resend atau SMTP yang dikonfigurasi
+          pengelola server).
+        </p>
+        <p>
+          Artha tidak menggunakan data Google untuk periklanan atau menjualnya kepada pihak ketiga.
+          Anda dapat memutus koneksi kapan saja melalui halaman Pengaturan maupun mencabut izin
+          aplikasi dari akun Google Anda.
         </p>
       </LegalSection>
 
-      <LegalSection number="5" title="Penyimpanan, Keamanan, dan Isolasi Data">
+      <LegalSection number="5" title="Penyimpanan Lokal, Cookie Fungsional, dan Keamanan">
         <p>
-          Akses ke layanan dilindungi autentikasi token sesi. Di sisi server dan basis data, data
-          dibatasi menggunakan isolasi kepemilikan per pengguna serta per <em>workspace</em>,
-          dilengkapi kebijakan <em>Row Level Security</em> (RLS) pada tabel sensitif untuk mencegah
-          akses lintas akun yang tidak sah.
+          Akses ke layanan dilindungi autentikasi token sesi. Di sisi peramban, Artha hanya
+          memakai penyimpanan fungsional tanpa pelacak iklan, yaitu <em>cookie</em> kondisi bilah
+          sisi (<em>sidebar_state</em>), <em>localStorage</em> untuk preferensi tema, pemilihan{' '}
+          <em>workspace</em> aktif, serta draf teks pesan yang belum terkirim, dan{' '}
+          <em>sessionStorage</em> sementara saat verifikasi kode OTP (bermasa berlaku 10 menit).
+        </p>
+        <p>
+          Di sisi server dan basis data, data dibatasi menggunakan isolasi kepemilikan per pengguna
+          serta per <em>workspace</em>, dilengkapi kebijakan <em>Row Level Security</em> (RLS) pada
+          tabel sensitif untuk mencegah akses lintas akun yang tidak sah.
         </p>
         <p>
           Meskipun langkah pengamanan teknis diterapkan, tidak ada sistem transmisi atau penyimpanan
@@ -90,11 +109,17 @@ export function PrivacyContent() {
       </LegalSection>
 
       <LegalSection number="6" title="Hak Pengguna dan Penghapusan Data">
-        <p>Anda memiliki kendali penuh untuk mengelola data di dalam akun Artha Anda, meliputi:</p>
+        <p>Anda memiliki kendali untuk mengelola data di dalam akun Artha Anda, meliputi:</p>
         <ul className="list-disc space-y-1.5 pl-5">
           <li>Mengunduh atau menghapus berkas konteks yang pernah diunggah.</li>
-          <li>Menghapus riwayat percakapan <em>chat</em> sesuai kebutuhan.</li>
-          <li>Memutus integrasi Gmail kapan saja melalui halaman Pengaturan.</li>
+          <li>
+            Memutar ulang (<em>rewind</em>) percakapan <em>chat</em> ke pesan sebelumnya sesuai
+            kebutuhan.
+          </li>
+          <li>Menghapus draf persetujuan yang masih menunggu tinjauan atau sudah ditolak.</li>
+          <li>
+            Memutus integrasi Gmail maupun Google Workspace kapan saja melalui halaman Pengaturan.
+          </li>
           <li>Menghapus <em>workspace</em> beserta data operasional di dalamnya.</li>
         </ul>
       </LegalSection>
@@ -109,8 +134,21 @@ export function PrivacyContent() {
             className="font-medium text-primary underline underline-offset-4 hover:text-primary/80 focus-visible:rounded-xs focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
           >
             Syarat & Ketentuan
-          </Link>{' '}
-          atau hubungi pengelola melalui repositori resmi GitHub di{' '}
+          </Link>
+          {env.supportEmail !== null ? (
+            <>
+              , kirim <em>email</em> ke{' '}
+              <a
+                href={`mailto:${env.supportEmail}`}
+                className="font-medium text-primary underline underline-offset-4 hover:text-primary/80 focus-visible:rounded-xs focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
+              >
+                {env.supportEmail}
+              </a>
+              , atau hubungi pengelola melalui repositori resmi GitHub di{' '}
+            </>
+          ) : (
+            <>, atau hubungi pengelola melalui repositori resmi GitHub di </>
+          )}
           <a
             href={LEGAL_REPOSITORY_URL}
             target="_blank"

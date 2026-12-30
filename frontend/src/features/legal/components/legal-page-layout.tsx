@@ -27,7 +27,7 @@ interface LegalDocumentMeta {
   readonly lastUpdated: string;
 }
 
-export const LEGAL_LAST_UPDATED = '25 Desember 2026';
+export const LEGAL_LAST_UPDATED = '30 Desember 2026';
 export const LEGAL_REPOSITORY_URL = 'https://github.com/aja-sendiri/artha';
 
 const LEGAL_DOCUMENTS: Readonly<Record<LegalDocumentKey, LegalDocumentMeta>> = {
