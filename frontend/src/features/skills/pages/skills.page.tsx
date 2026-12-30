@@ -3,6 +3,7 @@ import { PlusIcon } from 'lucide-react';
 import { useNavigate } from 'react-router';
 import { ConfirmActionDialog } from '@/components/custom/confirm-action-dialog';
 import { DataTabs, type DataTabItem } from '@/components/custom/data-tabs';
+import { ListStack } from '@/components/custom/list-item-card';
 import { ListPagination } from '@/components/custom/list-pagination';
 import { PageHeader } from '@/components/custom/page-header';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -198,7 +199,7 @@ export function SkillsPage() {
   }, [navigate]);
 
   return (
-    <div className="flex min-w-0 flex-col gap-6">
+    <div className="flex min-w-0 flex-1 flex-col gap-6">
       <PageHeader
         title="Skills"
         description="Kelola instruksi bawaan dan kustom untuk dipanggil sebagai perintah"
@@ -216,7 +217,7 @@ export function SkillsPage() {
       />
 
       <DataTabs value={statusFilter} onValueChange={setStatusFilter} tabs={filterTabs}>
-        <div className="flex min-w-0 flex-col gap-4">
+        <div className="flex min-w-0 flex-1 flex-col gap-4">
           <SkillsToolbar
             searchQuery={searchQuery}
             hasActiveFilter={hasActiveFilter}
@@ -258,7 +259,7 @@ export function SkillsPage() {
             />
           ) : filteredItems.length > 0 ? (
             <>
-              <div className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card md:hidden">
+              <ListStack className="md:hidden">
                 {pagedItems.map((skill) => (
                   <SkillRowMobile
                     key={skill.id}
@@ -270,7 +271,7 @@ export function SkillsPage() {
                     }}
                   />
                 ))}
-              </div>
+              </ListStack>
 
               <div className="hidden grid-cols-2 gap-4 md:grid lg:grid-cols-3">
                 {pagedItems.map((skill) => (

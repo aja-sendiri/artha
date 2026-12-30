@@ -4,6 +4,7 @@ import { useOptimisticSearchParams } from 'nuqs/adapters/react-router/v8';
 import { BellIcon, CheckCheckIcon, RefreshCwIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { DataTabs, type DataTabItem } from '@/components/custom/data-tabs';
+import { ListItemCard, ListStack } from '@/components/custom/list-item-card';
 import { PageHeader } from '@/components/custom/page-header';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -148,7 +149,7 @@ export function NotificationsPage({ notifications }: NotificationsPageProps) {
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex min-w-0 flex-1 flex-col gap-6">
       <PageHeader
         title="Notifikasi"
         description="Riwayat status draf persetujuan dan email terkirim."
@@ -191,19 +192,20 @@ export function NotificationsPage({ notifications }: NotificationsPageProps) {
         }
       >
         {feed.status === 'loading' ? (
-          <div
-            aria-busy="true"
-            aria-label="Memuat daftar notifikasi"
-            className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card"
-          >
+          <ListStack aria-busy="true" aria-label="Memuat daftar notifikasi">
             {SKELETON_ITEMS.map((index) => (
-              <div key={index} className="flex flex-col gap-2 px-4 py-3.5">
+              <ListItemCard
+                as="div"
+                interactive={false}
+                key={index}
+                className="flex flex-col gap-2 px-4 py-3.5"
+              >
                 <Skeleton className="h-4 w-1/3 rounded-sm motion-reduce:animate-none" />
                 <Skeleton className="h-3.5 w-4/5 rounded-sm motion-reduce:animate-none" />
                 <Skeleton className="h-3 w-24 rounded-sm motion-reduce:animate-none" />
-              </div>
+              </ListItemCard>
             ))}
-          </div>
+          </ListStack>
         ) : feed.status === 'error' ? (
           <Alert variant="destructive">
             <AlertTitle>Gagal memuat notifikasi</AlertTitle>
@@ -222,7 +224,7 @@ export function NotificationsPage({ notifications }: NotificationsPageProps) {
             </AlertDescription>
           </Alert>
         ) : outOfRange ? (
-          <Empty className="border border-dashed border-border bg-card">
+          <Empty className="min-h-64 rounded-xl border border-dashed border-border bg-card py-12">
             <EmptyHeader>
               <EmptyMedia variant="icon">
                 <BellIcon />
@@ -244,7 +246,7 @@ export function NotificationsPage({ notifications }: NotificationsPageProps) {
             </EmptyContent>
           </Empty>
         ) : feed.items.length === 0 ? (
-          <Empty className="border border-dashed border-border bg-card">
+          <Empty className="min-h-64 rounded-xl border border-dashed border-border bg-card py-12">
             <EmptyHeader>
               <EmptyMedia variant="icon">
                 <BellIcon />
@@ -278,7 +280,7 @@ export function NotificationsPage({ notifications }: NotificationsPageProps) {
             {groupNotificationsByDay(feed.items).map((group) => (
               <section key={group.label} className="flex flex-col gap-2">
                 <h2 className="text-sm font-semibold text-foreground">{group.label}</h2>
-                <div className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
+                <ListStack>
                   {group.items.map((item) => (
                     <NotificationItemCard
                       key={item.id}
@@ -289,7 +291,7 @@ export function NotificationsPage({ notifications }: NotificationsPageProps) {
                       onMarkRead={handleMarkRead}
                     />
                   ))}
-                </div>
+                </ListStack>
               </section>
             ))}
             <NotificationPagination

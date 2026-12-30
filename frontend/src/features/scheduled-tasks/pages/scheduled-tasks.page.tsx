@@ -3,6 +3,7 @@ import { PlusIcon, RefreshCwIcon, SearchIcon, XIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { ConfirmActionDialog } from '@/components/custom/confirm-action-dialog';
 import { DataTabs, type DataTabItem } from '@/components/custom/data-tabs';
+import { ListStack } from '@/components/custom/list-item-card';
 import { ListPagination } from '@/components/custom/list-pagination';
 import { PageHeader } from '@/components/custom/page-header';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -223,7 +224,7 @@ export function ScheduledTasksPage() {
   }, [deleteTarget, removeTask, selectedTaskIdForRuns]);
 
   return (
-    <div className="flex min-w-0 flex-col gap-6">
+    <div className="flex min-w-0 flex-1 flex-col gap-6">
       <PageHeader
         title="Otomasi"
         description="Atur eksekusi berkala agen AI. Semua draf aksi tetap menunggu persetujuan Anda."
@@ -258,7 +259,7 @@ export function ScheduledTasksPage() {
         value={statusFilter}
         onValueChange={setStatusFilter}
       >
-        <div className="flex min-w-0 flex-col gap-4">
+        <div className="flex min-w-0 flex-1 flex-col gap-4">
           <div className="relative w-full">
             <SearchIcon
               aria-hidden="true"
@@ -315,7 +316,7 @@ export function ScheduledTasksPage() {
               onCreateNew={handleOpenCreate}
             />
           ) : (
-            <div className="flex flex-col gap-3">
+            <ListStack>
               {pagedItems.map((task) => {
                 const isBusy = busyTaskIds.has(task.id);
                 return (
@@ -351,7 +352,7 @@ export function ScheduledTasksPage() {
                 onPageChange={setPage}
                 onLimitChange={setLimit}
               />
-            </div>
+            </ListStack>
           )}
         </div>
       </DataTabs>

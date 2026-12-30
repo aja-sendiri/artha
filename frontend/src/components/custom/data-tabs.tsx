@@ -112,7 +112,7 @@ export function DataTabs<T extends string>({
   }
 
   return (
-    <Tabs value={value} onValueChange={handleValueChange} className="min-w-0 gap-4">
+    <Tabs value={value} onValueChange={handleValueChange} className="flex min-w-0 flex-1 flex-col gap-4">
       <div
         className={
           trailing !== undefined
@@ -196,7 +196,7 @@ export function DataTabs<T extends string>({
         </div>
         {trailing}
       </div>
-      <TabsContent value={value} className="min-w-0">
+      <TabsContent value={value} className="flex min-w-0 flex-1 flex-col">
         {children}
       </TabsContent>
     </Tabs>

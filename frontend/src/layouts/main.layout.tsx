@@ -36,6 +36,7 @@ import {
 } from '@/components/ui/sidebar';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useTheme, type ThemePreference } from '@/hooks/useTheme';
+import { useWorkspace } from '@/features/workspaces';
 import { HeaderBreadcrumb } from '@/layouts/header-breadcrumb';
 import {
   HeaderBreadcrumbContext,
@@ -279,6 +280,7 @@ export function MainLayout({
   onSignOut,
   fullHeight = false,
 }: MainLayoutProps) {
+  const { activeWorkspace } = useWorkspace();
   const [breadcrumbDetail, setBreadcrumbDetail] =
     useState<HeaderBreadcrumbDetail | null>(null);
   const breadcrumbContextValue = useMemo(
@@ -301,7 +303,11 @@ export function MainLayout({
             <header className="relative mx-2 flex h-14 shrink-0 items-center justify-between gap-2 rounded-md border border-border bg-card px-2.5 shadow-none md:rounded-lg md:px-5">
               <div className="flex min-w-0 items-center gap-2">
                 <SidebarTrigger className="relative size-7 rounded-md after:absolute after:-inset-2 hover:bg-primary/15 hover:text-primary dark:hover:bg-primary/20 dark:hover:text-primary md:hidden" />
-                <HeaderBreadcrumb pageTitle={pageTitle} detail={breadcrumbDetail} />
+                <HeaderBreadcrumb
+                  pageTitle={pageTitle}
+                  detail={breadcrumbDetail}
+                  workspaceName={activeWorkspace?.name ?? null}
+                />
               </div>
               <div className="flex items-center gap-4 md:gap-2">
                 {notificationsSlot}
@@ -320,7 +326,7 @@ export function MainLayout({
               className={
                 fullHeight
                   ? 'flex min-h-0 w-full min-w-0 flex-1 flex-col'
-                  : 'flex w-full min-w-0 flex-col gap-6'
+                  : 'flex w-full min-w-0 flex-1 flex-col gap-6'
               }
             >
               {children}

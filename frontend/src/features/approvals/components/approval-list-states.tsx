@@ -146,42 +146,41 @@ export function ApprovalListOutOfRange({
   onPageChange,
 }: ApprovalListOutOfRangeProps) {
   return (
-    <Card>
-      <CardContent>
-        <Empty role="status">
-          <EmptyHeader>
-            <EmptyMedia variant="icon">
-              <CheckSquareIcon />
-            </EmptyMedia>
-            <EmptyTitle>Halaman tidak tersedia</EmptyTitle>
-            <EmptyDescription>
-              Halaman {page} melebihi total {totalPages} halaman untuk filter saat ini.
-            </EmptyDescription>
-          </EmptyHeader>
-          <EmptyContent className="gap-2 sm:flex-row sm:justify-center">
-            {onPageChange !== undefined && maxReachablePage > 1 && (
-              <Button
-                type="button"
-                onClick={() => onPageChange(maxReachablePage)}
-                className="min-h-11 w-full cursor-pointer sm:min-h-9 sm:w-auto"
-              >
-                Ke halaman terakhir ({maxReachablePage})
-              </Button>
-            )}
-            {onPageChange !== undefined && (
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => onPageChange(1)}
-                className="min-h-11 w-full cursor-pointer sm:min-h-9 sm:w-auto"
-              >
-                Kembali ke halaman 1
-              </Button>
-            )}
-          </EmptyContent>
-        </Empty>
-      </CardContent>
-    </Card>
+    <Empty
+      role="status"
+      className="min-h-64 rounded-xl border border-dashed border-border bg-card py-12"
+    >
+      <EmptyHeader>
+        <EmptyMedia variant="icon">
+          <CheckSquareIcon />
+        </EmptyMedia>
+        <EmptyTitle>Halaman tidak tersedia</EmptyTitle>
+        <EmptyDescription>
+          Halaman {page} melebihi total {totalPages} halaman untuk filter saat ini.
+        </EmptyDescription>
+      </EmptyHeader>
+      <EmptyContent className="gap-2 sm:flex-row sm:justify-center">
+        {onPageChange !== undefined && maxReachablePage > 1 && (
+          <Button
+            type="button"
+            onClick={() => onPageChange(maxReachablePage)}
+            className="min-h-11 w-full cursor-pointer sm:min-h-9 sm:w-auto"
+          >
+            Ke halaman terakhir ({maxReachablePage})
+          </Button>
+        )}
+        {onPageChange !== undefined && (
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => onPageChange(1)}
+            className="min-h-11 w-full cursor-pointer sm:min-h-9 sm:w-auto"
+          >
+            Kembali ke halaman 1
+          </Button>
+        )}
+      </EmptyContent>
+    </Empty>
   );
 }
 
@@ -204,50 +203,48 @@ export function ApprovalListEmpty({
 }: ApprovalListEmptyProps) {
   const empty = EMPTY_COPY[activeTab];
   return (
-    <Card>
-      <CardContent>
-        <Empty role="status">
-          <EmptyHeader>
-            <EmptyMedia variant="icon">
-              <CheckSquareIcon />
-            </EmptyMedia>
-            <EmptyTitle>
-              {hasActiveFilter ? 'Tidak ada hasil yang cocok' : empty.title}
-            </EmptyTitle>
-            <EmptyDescription>
-              {hasActiveFilter
-                ? 'Coba ubah kata kunci pencarian atau filter tipe aksi untuk melihat draf lain.'
-                : empty.description}
-            </EmptyDescription>
-          </EmptyHeader>
-          <EmptyContent className="gap-2 sm:flex-row sm:justify-center">
-            {hasActiveFilter && (
-              <Button
-                type="button"
-                variant="outline"
-                onClick={onResetFilters}
-                className="min-h-11 w-full cursor-pointer sm:min-h-9 sm:w-auto"
-              >
-                Reset filter
-              </Button>
-            )}
-            <Button
-              type="button"
-              variant="outline"
-              onClick={onRefresh}
-              disabled={isBusy}
-              className="min-h-11 w-full cursor-pointer sm:min-h-9 sm:w-auto"
-            >
-              {isBusy ? (
-                <Loader2Icon data-icon="inline-start" className="animate-spin motion-reduce:animate-none" />
-              ) : (
-                <RefreshCwIcon data-icon="inline-start" />
-              )}
-              {isRefreshing ? 'Memperbarui' : 'Muat ulang data'}
-            </Button>
-          </EmptyContent>
-        </Empty>
-      </CardContent>
-    </Card>
+    <Empty
+      role="status"
+      className="min-h-64 rounded-xl border border-dashed border-border bg-card py-12"
+    >
+      <EmptyHeader>
+        <EmptyMedia variant="icon">
+          <CheckSquareIcon />
+        </EmptyMedia>
+        <EmptyTitle>
+          {hasActiveFilter ? 'Tidak ada hasil yang cocok' : empty.title}
+        </EmptyTitle>
+        <EmptyDescription>
+          {hasActiveFilter
+            ? 'Coba ubah kata kunci pencarian atau filter tipe aksi untuk melihat draf lain.'
+            : empty.description}
+        </EmptyDescription>
+      </EmptyHeader>
+      <EmptyContent className="gap-2 sm:flex-row sm:justify-center">
+        {hasActiveFilter && (
+          <Button
+            type="button"
+            variant="outline"
+            onClick={onResetFilters}
+            className="min-h-11 w-full cursor-pointer sm:min-h-9 sm:w-auto"
+          >
+            Reset filter
+          </Button>
+        )}
+        <Button
+          type="button"
+          onClick={onRefresh}
+          disabled={isBusy}
+          className="min-h-11 w-full cursor-pointer sm:min-h-9 sm:w-auto"
+        >
+          {isBusy ? (
+            <Loader2Icon data-icon="inline-start" className="animate-spin motion-reduce:animate-none" />
+          ) : (
+            <RefreshCwIcon data-icon="inline-start" />
+          )}
+          {isRefreshing ? 'Memperbarui' : 'Muat ulang data'}
+        </Button>
+      </EmptyContent>
+    </Empty>
   );
 }

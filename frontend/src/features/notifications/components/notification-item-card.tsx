@@ -1,4 +1,5 @@
 import { CheckIcon, ChevronRightIcon } from 'lucide-react';
+import { ListItemCard } from '@/components/custom/list-item-card';
 import { Button } from '@/components/ui/button';
 import { NotificationKindIcon } from '@/features/notifications/components/notification-kind-icon';
 import type { NotificationItem } from '@/features/notifications/types/schema';
@@ -21,11 +22,11 @@ export function NotificationItemCard({
   onMarkRead,
 }: NotificationItemCardProps) {
   return (
-    <article
+    <ListItemCard
       id={`notification-${item.id}`}
       data-highlighted={isHighlighted ? 'true' : undefined}
       className={cn(
-        'group relative flex min-h-16 scroll-mt-24 items-start gap-3 border-l-[3px] px-4 py-3.5 transition-colors duration-150 first:rounded-tl-[calc(var(--radius-xl)-1px)] last:rounded-bl-[calc(var(--radius-xl)-1px)] motion-reduce:transition-none',
+        'flex min-h-16 scroll-mt-24 items-start gap-3 border-l-[3px] px-4 py-3.5',
         isHighlighted
           ? 'border-l-primary bg-accent hover:bg-accent active:bg-primary/15 dark:bg-accent/55 dark:hover:bg-accent/70'
           : item.is_read
@@ -85,6 +86,6 @@ export function NotificationItemCard({
         aria-hidden="true"
         className="size-4 shrink-0 self-center text-muted-foreground transition-[color,transform] duration-150 group-hover:translate-x-0.5 group-hover:text-primary motion-reduce:transition-none"
       />
-    </article>
+    </ListItemCard>
   );
 }

@@ -1,5 +1,6 @@
 import { useCallback, useState, type ComponentType, type ReactNode } from 'react';
 import { SearchIcon, XIcon, type LucideIcon } from 'lucide-react';
+import { ListItemCard, ListStack } from '@/components/custom/list-item-card';
 import { ListPagination } from '@/components/custom/list-pagination';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -143,7 +144,7 @@ export function InventorySection<T extends { readonly id: string; readonly name:
   }
 
   return (
-    <div className="flex min-w-0 flex-col gap-4">
+    <div className="flex min-w-0 flex-1 flex-col gap-4">
       <div className="relative w-full">
         <SearchIcon
           className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
@@ -191,7 +192,7 @@ export function InventorySection<T extends { readonly id: string; readonly name:
       {showSkeleton ? <InventoryLoadingSkeleton noun={noun} /> : null}
 
       {items !== null && !showSkeleton && visible.length === 0 ? (
-        <Empty className="rounded-xl border border-dashed border-border bg-card py-12">
+        <Empty className="min-h-64 rounded-xl border border-dashed border-border bg-card py-12">
           <EmptyHeader>
             <EmptyMedia variant="icon">
               <Icon className="size-5" aria-hidden="true" />
@@ -220,20 +221,20 @@ export function InventorySection<T extends { readonly id: string; readonly name:
 
       {pagedItems.length > 0 ? (
         <>
-          <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
+          <ListStack as="ul">
             {pagedItems.map((item) => (
-              <li key={item.id}>
+              <ListItemCard as="li" key={item.id}>
                 <button
                   type="button"
                   onClick={() => setEditing({ item })}
-                  className="group flex min-h-16 w-full cursor-pointer items-center justify-between gap-4 px-4 py-3 text-left outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset motion-reduce:transition-none"
+                  className="flex min-h-16 w-full cursor-pointer items-center justify-between gap-4 rounded-xl px-4 py-3 text-left outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset motion-reduce:transition-none"
                 >
                   <span className="sr-only">Edit </span>
                   {renderRow(item)}
                 </button>
-              </li>
+              </ListItemCard>
             ))}
-          </ul>
+          </ListStack>
           <ListPagination
             total={visible.length}
             page={safePage}

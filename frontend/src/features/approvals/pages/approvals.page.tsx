@@ -190,7 +190,7 @@ export function ApprovalsPage({ approvals }: ApprovalsPageProps) {
     approvals.meta?.total ?? approvals.counts[urlState.status] ?? approvals.filteredItems.length;
 
   return (
-    <div className="flex min-w-0 flex-col gap-6">
+    <div className="flex min-w-0 flex-1 flex-col gap-6">
       <PageHeader
         title="Persetujuan"
         description="Tinjau setiap usulan aksi AI sebelum dijalankan ke transaksi dan stok."

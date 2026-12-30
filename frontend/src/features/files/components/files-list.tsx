@@ -1,4 +1,5 @@
 import { DownloadIcon, Trash2Icon } from 'lucide-react';
+import { ListStack } from '@/components/custom/list-item-card';
 import { StatusBadge } from '@/components/custom/status-badge';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
@@ -125,7 +126,7 @@ export function FilesList({
         </table>
       </div>
 
-      <div className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card lg:hidden">
+      <ListStack className="lg:hidden">
         {items.map((file) => (
           <FileRowMobile
             key={file.id}
@@ -136,7 +137,7 @@ export function FilesList({
             onRequestDelete={onRequestDelete}
           />
         ))}
-      </div>
+      </ListStack>
     </>
   );
 }

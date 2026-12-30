@@ -49,7 +49,6 @@ export function WorkspaceSwitcher() {
       : error !== null
         ? 'Gagal memuat'
         : 'Pilih Workspace';
-  const activeSubtitle = activeWorkspace?.is_default ? 'Utama' : 'Workspace';
 
   return (
     <>
@@ -77,7 +76,7 @@ export function WorkspaceSwitcher() {
                   ) : (
                     <div className="grid min-w-0 flex-1 text-left text-sm leading-tight">
                       <span className="truncate text-xs text-muted-foreground">
-                        {activeSubtitle}
+                        Workspace
                       </span>
                       <span className="truncate font-heading font-semibold text-sidebar-foreground">
                         {activeLabel}

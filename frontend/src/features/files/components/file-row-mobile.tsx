@@ -1,4 +1,5 @@
 import { DownloadIcon, EllipsisVerticalIcon, Trash2Icon } from 'lucide-react';
+import { ListItemCard } from '@/components/custom/list-item-card';
 import { StatusBadge } from '@/components/custom/status-badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -35,7 +36,7 @@ export function FileRowMobile({
   const statusConfig = getFileStatusBadgeConfig(file.ai_status);
 
   return (
-    <article className="group relative flex min-w-0 items-center gap-3 py-3 pr-1 pl-4">
+    <ListItemCard className="flex min-w-0 items-center gap-3 py-3 pr-1 pl-4">
       <FileSourceIcon sourceType={file.source_type} />
 
       <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
@@ -84,6 +85,6 @@ export function FileRowMobile({
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-    </article>
+    </ListItemCard>
   );
 }

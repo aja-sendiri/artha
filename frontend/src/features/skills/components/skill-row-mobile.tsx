@@ -1,3 +1,4 @@
+import { ListItemCard } from '@/components/custom/list-item-card';
 import { Switch } from '@/components/ui/switch';
 import { SkillIcon } from '@/features/skills/components/skill-icon';
 import type { SkillResource } from '@/features/skills/types/schema';
@@ -17,9 +18,9 @@ export function SkillRowMobile({
   onToggleEnabled,
 }: SkillRowMobileProps) {
   return (
-    <article
+    <ListItemCard
       className={cn(
-        'group relative flex min-h-16 items-center gap-3 px-4 py-3.5 transition-colors duration-150 ease-in-out active:bg-muted/60 motion-reduce:transition-none',
+        'flex min-h-16 items-center gap-3 px-4 py-3.5 active:bg-muted/60',
         !skill.is_enabled && 'bg-card/70',
       )}
     >
@@ -63,6 +64,6 @@ export function SkillRowMobile({
           className="disabled:cursor-not-allowed"
         />
       </div>
-    </article>
+    </ListItemCard>
   );
 }

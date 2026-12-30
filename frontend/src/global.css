@@ -17,6 +17,7 @@
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
+  --color-chat-user-bubble: var(--chat-user-bubble);
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
@@ -125,6 +126,7 @@
   --terracotta-soft-foreground: #9f2d00;
   --border: #e2e8f0;
   --input: #e2e8f0;
+  --chat-user-bubble: #eaeef3;
   --ring: #115ab2;
   --chart-1: #115ab2;
   --chart-2: var(--terracotta);
@@ -217,6 +219,7 @@
   --terracotta-soft-foreground: #ffb86a;
   --border: #262626;
   --input: #2e2e2e;
+  --chat-user-bubble: #1f1f1f;
   --ring: #5ca3f3;
   --chart-1: #5ca3f3;
   --chart-2: var(--terracotta);
@@ -555,6 +558,11 @@ html {
   scrollbar-gutter: stable;
   scrollbar-width: auto;
   scrollbar-color: auto;
+}
+
+html body[data-scroll-locked] {
+  margin-right: 0 !important;
+  padding-right: 0 !important;
 }
 
 html.dark {

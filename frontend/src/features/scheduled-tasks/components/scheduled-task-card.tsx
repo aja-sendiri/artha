@@ -8,6 +8,7 @@ import {
   Trash2Icon,
   ZapIcon,
 } from 'lucide-react';
+import { ListItemCard } from '@/components/custom/list-item-card';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -42,7 +43,7 @@ export function ScheduledTaskCard({
   const canToggle = task.status === 'active' || task.status === 'paused' || task.status === 'error';
 
   return (
-    <article className="group relative hidden rounded-xl border border-border bg-card p-4 shadow-none transition-colors duration-150 hover:border-foreground/20 motion-reduce:transition-none md:block">
+    <ListItemCard className="hidden p-4 md:block">
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0 flex-1 space-y-1">
           <button
@@ -133,6 +134,6 @@ export function ScheduledTaskCard({
           </DropdownMenu>
         </div>
       </div>
-    </article>
+    </ListItemCard>
   );
 }

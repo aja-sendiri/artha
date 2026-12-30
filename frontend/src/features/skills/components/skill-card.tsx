@@ -1,3 +1,4 @@
+import { ListItemCard } from '@/components/custom/list-item-card';
 import { Switch } from '@/components/ui/switch';
 import { SkillIcon } from '@/features/skills/components/skill-icon';
 import type { SkillResource } from '@/features/skills/types/schema';
@@ -17,9 +18,9 @@ export function SkillCard({
   onToggleEnabled,
 }: SkillCardProps) {
   return (
-    <article
+    <ListItemCard
       className={cn(
-        'group relative flex h-full flex-col gap-3 rounded-xl border border-border bg-card p-5 transition-colors duration-150 ease-in-out hover:border-foreground/20 motion-reduce:transition-none',
+        'flex h-full flex-col gap-3 p-5',
         !skill.is_enabled && 'bg-card/70',
       )}
     >
@@ -74,6 +75,6 @@ export function SkillCard({
       >
         {skill.description !== '' ? skill.description : 'Tanpa deskripsi singkat.'}
       </p>
-    </article>
+    </ListItemCard>
   );
 }

@@ -5,9 +5,9 @@ import {
   RotateCcwIcon,
   XIcon,
 } from 'lucide-react';
+import { ListItemCard } from '@/components/custom/list-item-card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
 import {
   formatRupiahId,
   formatTimestampId,
@@ -40,7 +40,7 @@ export function ApprovalCard({
   const canonicalActionLabel = resolveCanonicalActionLabel(draft.action_type);
 
   return (
-    <Card className="group overflow-hidden rounded-xl py-0 shadow-none transition-colors duration-150 hover:border-foreground/20 motion-reduce:transition-none">
+    <ListItemCard>
       <ApprovalCardMobile
         draft={draft}
         riskLevel={riskLevel}
@@ -157,6 +157,6 @@ export function ApprovalCard({
           )}
         </div>
       </div>
-    </Card>
+    </ListItemCard>
   );
 }

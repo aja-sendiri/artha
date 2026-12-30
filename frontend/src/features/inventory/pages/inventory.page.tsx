@@ -36,7 +36,7 @@ export function InventoryPage() {
   const addLabel = tab === 'products' ? 'Tambah produk' : 'Tambah kontak';
 
   return (
-    <div className="flex min-w-0 flex-col gap-6">
+    <div className="flex min-w-0 flex-1 flex-col gap-6">
       <PageHeader
         title="Stok & Kontak"
         description="Data yang dibaca Artha saat menyusun draf pesanan, tagihan, dan perubahan stok."

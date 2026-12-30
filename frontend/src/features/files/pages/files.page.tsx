@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import googleDriveIcon from '@/assets/integrations/google-drive.svg';
 import { ConfirmActionDialog } from '@/components/custom/confirm-action-dialog';
 import { DataTabs, type DataTabItem } from '@/components/custom/data-tabs';
+import { ListItemCard, ListStack } from '@/components/custom/list-item-card';
 import { PageHeader } from '@/components/custom/page-header';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -205,7 +206,7 @@ export function FilesPage() {
 
   return (
     <div
-      className="relative flex min-h-[calc(100vh-8rem)] min-w-0 flex-col gap-6"
+      className="relative flex min-w-0 flex-1 flex-col gap-6"
       {...dragHandlers}
     >
       <ChatFileDropOverlay fixed visible={isDraggingFiles} label="Lepas file untuk mengunggah" />
@@ -265,7 +266,7 @@ export function FilesPage() {
       />
 
       <DataTabs value={type} onValueChange={setType} tabs={tabs}>
-        <div className="flex min-w-0 flex-col gap-4">
+        <div className="flex min-w-0 flex-1 flex-col gap-4">
           <FilesToolbar
             searchQuery={q}
             onSearchQueryChange={setSearchQuery}
@@ -276,13 +277,14 @@ export function FilesPage() {
           />
 
           {feed.status === 'loading' ? (
-            <div
-              aria-busy="true"
-              aria-label="Memuat daftar file"
-              className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card"
-            >
+            <ListStack aria-busy="true" aria-label="Memuat daftar file">
               {SKELETON_ROWS.map((index) => (
-                <div key={index} className="flex items-center justify-between gap-3 px-4 py-3.5">
+                <ListItemCard
+                  as="div"
+                  interactive={false}
+                  key={index}
+                  className="flex items-center justify-between gap-3 px-4 py-3.5"
+                >
                   <div className="flex min-w-0 flex-1 items-center gap-3">
                     <Skeleton className="size-10 shrink-0 rounded-lg motion-reduce:animate-none" />
                     <div className="flex flex-1 flex-col gap-1.5">
@@ -291,9 +293,9 @@ export function FilesPage() {
                     </div>
                   </div>
                   <Skeleton className="h-8 w-20 shrink-0 rounded-md motion-reduce:animate-none" />
-                </div>
+                </ListItemCard>
               ))}
-            </div>
+            </ListStack>
           ) : feed.status === 'error' ? (
             <Alert variant="destructive">
               <AlertTitle>Gagal memuat daftar file</AlertTitle>
@@ -312,7 +314,7 @@ export function FilesPage() {
               </AlertDescription>
             </Alert>
           ) : outOfRange ? (
-            <Empty className="border border-dashed border-border bg-card">
+            <Empty className="min-h-64 rounded-xl border border-dashed border-border bg-card py-12">
               <EmptyHeader>
                 <EmptyMedia variant="icon">
                   <FolderIcon />
@@ -334,7 +336,7 @@ export function FilesPage() {
               </EmptyContent>
             </Empty>
           ) : feed.items.length === 0 ? (
-            <Empty className="border border-dashed border-border bg-card">
+            <Empty className="min-h-64 rounded-xl border border-dashed border-border bg-card py-12">
               <EmptyHeader>
                 <EmptyMedia variant="icon">
                   <FolderIcon />
