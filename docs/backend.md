@@ -133,7 +133,7 @@ Routes mount under `/api` in [backend/src/app.ts](../backend/src/app.ts) (`corsM
 | `CHAT_BURST_RUN_LIMIT_PER_MIN` | `src/config/env.ts` | Per-user 1-minute burst quota (default `10`, range `1..120`) |
 | `GITHUB_TOKEN` | `src/config/env.ts`, `src/lib/github-issues.ts` | Server-only fine-grained token with `Issues: Read and write` on the bug repository; empty marks new reports `failed` with a configuration message instead of retrying |
 | `GITHUB_BUG_REPOSITORY` | `src/config/env.ts`, `src/lib/github-issues.ts` | Target `owner/repo` for bug issues (default `aja-sendiri/artha`) |
-| `BUG_REPORT_NOTIFY_EMAIL` | `src/config/env.ts`, `src/jobs/handlers/bug-report-sync.ts` | Developer inbox notified after the GitHub issue is created through `GMAIL_USER`; empty skips the email |
+| `BUG_REPORT_NOTIFY_EMAIL` | `src/config/env.ts`, `src/jobs/handlers/bug-report-sync.ts` | One or more developer inboxes separated by commas, notified after the GitHub issue is created through `GMAIL_USER`; invalid entries are skipped and empty skips the email |
 
 ## Testing Pattern
 

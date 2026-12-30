@@ -85,6 +85,17 @@ function isConfigError(error: unknown): boolean {
   );
 }
 
+export function parseNotifyEmails(raw: string): string[] {
+  const recipients: string[] = [];
+  for (const part of raw.split(',')) {
+    const email = parseEmail(part.trim());
+    if (email !== undefined && !recipients.includes(email)) {
+      recipients.push(email);
+    }
+  }
+  return recipients;
+}
+
 export function createBugReportSyncJobHandler(
   deps: BugReportSyncHandlerDeps = {},
 ): JobHandler {
@@ -154,37 +165,43 @@ export function createBugReportSyncJobHandler(
     await repo.updateProgress(job.id, workerId, 80);
     signal.throwIfAborted();
 
-    const to = parseEmail(notifyEmail);
-    if (to === undefined) {
+    const recipients = parseNotifyEmails(notifyEmail);
+    if (recipients.length === 0) {
       return;
     }
     const content = buildDeveloperEmail(report, issue.url);
-    try {
-      await send({
-        to,
-        fromName: 'Artha',
-        subject: content.subject,
-        text: content.text,
-        html: renderEmailHtml({
-          sender: 'Artha',
-          title: content.subject,
+    let failedCount = 0;
+    for (const [index, to] of recipients.entries()) {
+      try {
+        await send({
+          to,
+          fromName: 'Artha',
+          subject: content.subject,
           text: content.text,
-          art: 'message',
-        }),
-        messageKey: job.id,
-      });
-    } catch (error: unknown) {
-      console.error(
-        JSON.stringify({
-          timestamp: new Date().toISOString(),
-          level: 'error',
-          scope: 'bug_report_sync',
-          event: 'developer_email_failed',
-          bug_report_id: reportId,
-          request_id: report.request_id,
-          error: sanitizeJobError(error),
-        }),
-      );
+          html: renderEmailHtml({
+            sender: 'Artha',
+            title: content.subject,
+            text: content.text,
+            art: 'message',
+          }),
+          messageKey: `${job.id}:${index}`,
+        });
+      } catch (error: unknown) {
+        failedCount += 1;
+        console.error(
+          JSON.stringify({
+            timestamp: new Date().toISOString(),
+            level: 'error',
+            scope: 'bug_report_sync',
+            event: 'developer_email_failed',
+            bug_report_id: reportId,
+            request_id: report.request_id,
+            error: sanitizeJobError(error),
+          }),
+        );
+      }
+    }
+    if (failedCount > 0) {
       await repo.markFailed(reportId, userId, workspaceId, EMAIL_FAILURE_MESSAGE);
     }
   };

@@ -4,7 +4,10 @@ import type {
   BugReportSyncRepository,
   BugReportSyncRow,
 } from '../../src/jobs/handlers/bug-report-sync.dto.js';
-import { createBugReportSyncJobHandler } from '../../src/jobs/handlers/bug-report-sync.js';
+import {
+  createBugReportSyncJobHandler,
+  parseNotifyEmails,
+} from '../../src/jobs/handlers/bug-report-sync.js';
 import { createGithubIssue, GithubIssueError, type GithubIssue } from '../../src/lib/github-issues.js';
 import type { OutgoingEmail } from '../../src/lib/mailer.js';
 
@@ -157,7 +160,16 @@ describe('createGithubIssue', () => {
 });
 
 describe('bug_report_sync job handler', () => {
-  test('creates the issue, marks synced, and emails the developer', async () => {
+  test('parses comma-separated notify emails, trims, dedupes, and drops invalid entries', () => {
+    expect(parseNotifyEmails(' dev@example.com , ops@example.com,dev@example.com, ')).toEqual([
+      'dev@example.com',
+      'ops@example.com',
+    ]);
+    expect(parseNotifyEmails('bukan-email, @@@')).toEqual([]);
+    expect(parseNotifyEmails('')).toEqual([]);
+  });
+
+  test('creates the issue, marks synced, and emails every developer', async () => {
     const { state, repo } = setup();
     const sent: OutgoingEmail[] = [];
     const created: Array<{ title: string; body: string; repository: string }> = [];
@@ -165,7 +177,7 @@ describe('bug_report_sync job handler', () => {
       repo,
       token: 'ghp_test',
       repository: 'aja-sendiri/artha',
-      notifyEmail: 'dev@example.com',
+      notifyEmail: 'dev@example.com, ops@example.com',
       createIssue: async (input): Promise<GithubIssue> => {
         created.push({ title: input.title, body: input.body, repository: input.repository });
         return { number: 12, html_url: 'https://github.com/aja-sendiri/artha/issues/12' };
@@ -183,8 +195,9 @@ describe('bug_report_sync job handler', () => {
     expect(created[0]?.body).toContain('Saat menekan simpan, halaman tidak berubah.');
     expect(created[0]?.body).toContain('req-123');
     expect(state.synced).toEqual([{ number: 12, url: 'https://github.com/aja-sendiri/artha/issues/12' }]);
-    expect(sent).toHaveLength(1);
-    expect(sent[0]?.to).toBe('dev@example.com');
+    expect(sent).toHaveLength(2);
+    expect(sent.map((email) => email.to)).toEqual(['dev@example.com', 'ops@example.com']);
+    expect(sent[0]?.messageKey).not.toBe(sent[1]?.messageKey);
     expect(sent[0]?.subject).toContain('BUG-00001');
     expect(sent[0]?.text).toContain('https://github.com/aja-sendiri/artha/issues/12');
   });
@@ -241,17 +254,23 @@ describe('bug_report_sync job handler', () => {
     expect(issueCalls).toBe(0);
 
     const emailFail = setup();
+    const delivered: string[] = [];
     const handler2 = createBugReportSyncJobHandler({
       repo: emailFail.repo,
       token: 'ghp_test',
-      notifyEmail: 'dev@example.com',
+      notifyEmail: 'bad@example.com, ok@example.com',
       createIssue: async () => ({ number: 12, html_url: 'https://github.com/aja-sendiri/artha/issues/12' }),
-      send: async () => {
-        throw new Error('smtp down');
+      send: async (email) => {
+        if (email.to === 'bad@example.com') {
+          throw new Error('smtp down');
+        }
+        delivered.push(email.to);
+        return 'msg';
       },
     });
     await handler2({ ...CONTEXT, job: makeJob() });
     expect(emailFail.state.synced).toHaveLength(1);
+    expect(delivered).toEqual(['ok@example.com']);
     expect(emailFail.state.failed).toEqual([
       'Issue GitHub dibuat, tetapi notifikasi email ke developer gagal terkirim.',
     ]);
