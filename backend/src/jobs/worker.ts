@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { env } from '../config/env.js';
 import { createAgentRunJobHandler } from '../modules/chat/agent/run-orchestrator.js';
 import { createExecuteApprovalJobHandler } from './handlers/execute-approval.js';
+import { createBugReportSyncJobHandler } from './handlers/bug-report-sync.js';
 import { supabaseContextsRepository } from '../modules/contexts/contexts.repository.js';
 import { createReadImageJobHandler } from './handlers/read-image.js';
 import { createSendEmailJobHandler } from './handlers/send-email.js';
@@ -31,6 +32,7 @@ export function createDefaultHandlers(): JobHandlerRegistry {
     sync_gmail: createSyncGmailJobHandler(),
     scheduled_task_run: createScheduledTaskRunJobHandler(),
     read_image: createReadImageJobHandler(),
+    bug_report_sync: createBugReportSyncJobHandler(),
   };
 }
 

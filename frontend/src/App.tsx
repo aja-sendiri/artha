@@ -28,6 +28,9 @@ function resolvePageTitle(pathname: string): string {
   if (pathname === '/settings' || pathname.startsWith('/settings/')) {
     return 'Pengaturan';
   }
+  if (pathname === '/bug-report' || pathname.startsWith('/bug-report/')) {
+    return 'Laporkan Bug';
+  }
   return findNavItemByPath(pathname)?.label ?? 'Artha';
 }
 

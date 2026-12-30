@@ -15,6 +15,7 @@ import { dashboardRoute } from '../modules/dashboard/dashboard.route.js';
 import { scheduledTasksRoute } from '../modules/scheduled-tasks/scheduled-tasks.route.js';
 import { productsRoute } from '../modules/products/products.route.js';
 import { contactsRoute } from '../modules/contacts/contacts.route.js';
+import { bugReportsRoute } from '../modules/bug-reports/bug-reports.route.js';
 
 export const apiRoutes = new Hono();
 
@@ -34,3 +35,4 @@ apiRoutes.route('/dashboard', dashboardRoute);
 apiRoutes.route('/scheduled-tasks', scheduledTasksRoute);
 apiRoutes.route('/products', productsRoute);
 apiRoutes.route('/contacts', contactsRoute);
+apiRoutes.route('/bug-reports', bugReportsRoute);
