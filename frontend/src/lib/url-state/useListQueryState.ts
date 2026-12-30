@@ -17,8 +17,8 @@ type ListQueryKeysMap = UseQueryStatesKeysMap & {
   readonly q: UseQueryStatesKeysMap[string];
   readonly page: UseQueryStatesKeysMap[string];
   readonly limit: UseQueryStatesKeysMap[string];
-  readonly sort: UseQueryStatesKeysMap[string];
-  readonly order: UseQueryStatesKeysMap[string];
+  readonly sort?: UseQueryStatesKeysMap[string];
+  readonly order?: UseQueryStatesKeysMap[string];
 };
 
 export interface UseListQueryStateOptions {

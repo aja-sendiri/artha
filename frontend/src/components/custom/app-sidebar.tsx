@@ -6,6 +6,7 @@ import {
   isNavItemActive,
 } from '@/config/navigation';
 import { WorkspaceSwitcher } from '@/features/workspaces/components/workspace-switcher';
+import { cn } from '@/lib/utils';
 import {
   Sidebar,
   SidebarContent,
@@ -27,9 +28,9 @@ export interface AppSidebarProps {
 
 export function AppSidebar({ pendingApprovalCount }: AppSidebarProps) {
   const { pathname } = useLocation();
-  const { state, toggleSidebar } = useSidebar();
+  const { state, isMobile, toggleSidebar } = useSidebar();
   const navItems = getOrderedSidebarItems();
-  const isCollapsed = state === 'collapsed';
+  const isCollapsed = !isMobile && state === 'collapsed';
   const toggleLabel = isCollapsed ? 'Perluas sidebar' : 'Ciutkan sidebar';
 
   return (
@@ -38,7 +39,27 @@ export function AppSidebar({ pendingApprovalCount }: AppSidebarProps) {
       collapsible="icon"
       className="md:pr-0 [&_[data-slot=sidebar-inner]]:relative [&_[data-slot=sidebar-inner]]:rounded-lg [&_[data-slot=sidebar-inner]]:border [&_[data-slot=sidebar-inner]]:border-sidebar-border [&_[data-slot=sidebar-inner]]:bg-card [&_[data-slot=sidebar-inner]]:shadow-none [&_[data-slot=sidebar-inner]]:ring-0"
     >
-      <SidebarHeader className="shrink-0 justify-center px-2.5 pt-2.5 pb-2">
+      <SidebarHeader className="shrink-0 gap-2 px-2.5 pt-2.5 pb-2">
+        <Link
+          to="/"
+          aria-label="Beranda Artha"
+          className="flex h-8 w-full min-w-0 cursor-pointer items-center gap-0 overflow-hidden rounded-md outline-none transition-colors hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <span className="flex size-8 shrink-0 items-center justify-center">
+            <img
+              src="/favicon.svg"
+              alt=""
+              aria-hidden="true"
+              className="size-6 shrink-0 object-contain"
+            />
+          </span>
+          <span className="min-w-0 flex-1 truncate pr-2.5 text-[15px] font-semibold tracking-tight whitespace-nowrap text-foreground transition-[opacity,max-width,padding] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none group-data-[collapsible=icon]:pointer-events-none group-data-[collapsible=icon]:max-w-0 group-data-[collapsible=icon]:pr-0 group-data-[collapsible=icon]:opacity-0">
+            Artha
+          </span>
+        </Link>
+
+        <SidebarSeparator className="data-horizontal:w-auto" />
+
         <WorkspaceSwitcher />
       </SidebarHeader>
 
@@ -107,7 +128,13 @@ export function AppSidebar({ pendingApprovalCount }: AppSidebarProps) {
               className="size-8 cursor-pointer gap-0 overflow-hidden rounded-lg p-0! text-muted-foreground transition-[background-color,color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:p-0! hover:bg-primary/10 hover:text-primary dark:hover:bg-primary/15 dark:hover:text-primary"
             >
               <span className="flex size-8 shrink-0 items-center justify-center">
-                <PanelLeftIcon className="size-4" aria-hidden="true" />
+                <PanelLeftIcon
+                  className={cn(
+                    'size-4 transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none',
+                    isCollapsed && '-scale-x-100',
+                  )}
+                  aria-hidden="true"
+                />
               </span>
             </SidebarMenuButton>
           </SidebarMenuItem>

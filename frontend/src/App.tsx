@@ -2,6 +2,7 @@ import { useCallback } from 'react';
 import { Route, Routes, useLocation } from 'react-router';
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { PublicOnlyRoute } from '@/components/auth/PublicOnlyRoute';
+import { ErrorBoundary } from '@/components/custom/error-boundary';
 import { TopProgressBar } from '@/components/custom/top-progress-bar';
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -74,7 +75,9 @@ function AuthenticatedShell() {
       onSignOut={user !== null ? handleSignOut : undefined}
       fullHeight={isChatRoute}
     >
-      <AppRoutes approvals={approvals} notifications={notifications} />
+      <ErrorBoundary>
+        <AppRoutes approvals={approvals} notifications={notifications} />
+      </ErrorBoundary>
     </MainLayout>
   );
 }
@@ -83,30 +86,32 @@ function App() {
   const { theme } = useTheme();
 
   return (
-    <TooltipProvider>
-      <TopProgressBar />
-      <Routes>
-        <Route element={<PublicOnlyRoute />}>
-          <Route path="/auth" element={<AuthPage />} />
-        </Route>
-        <Route path="/auth/callback" element={<AuthCallbackPage />} />
-        <Route element={<LegalRouteLayout />}>
-          <Route path="/terms" element={<TermsContent />} />
-          <Route path="/privacy" element={<PrivacyContent />} />
-        </Route>
-        <Route element={<ProtectedRoute />}>
-          <Route
-            path="/*"
-            element={
-              <WorkspaceProvider>
-                <AuthenticatedShell />
-              </WorkspaceProvider>
-            }
-          />
-        </Route>
-      </Routes>
-      <Toaster theme={theme} />
-    </TooltipProvider>
+    <ErrorBoundary>
+      <TooltipProvider>
+        <TopProgressBar />
+        <Routes>
+          <Route element={<PublicOnlyRoute />}>
+            <Route path="/auth" element={<AuthPage />} />
+          </Route>
+          <Route path="/auth/callback" element={<AuthCallbackPage />} />
+          <Route element={<LegalRouteLayout />}>
+            <Route path="/terms" element={<TermsContent />} />
+            <Route path="/privacy" element={<PrivacyContent />} />
+          </Route>
+          <Route element={<ProtectedRoute />}>
+            <Route
+              path="/*"
+              element={
+                <WorkspaceProvider>
+                  <AuthenticatedShell />
+                </WorkspaceProvider>
+              }
+            />
+          </Route>
+        </Routes>
+        <Toaster theme={theme} />
+      </TooltipProvider>
+    </ErrorBoundary>
   );
 }
 

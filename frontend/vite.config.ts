@@ -30,6 +30,17 @@ function syncFeaturesPlugin(): Plugin {
 
 export default defineConfig({
   plugins: [react(), tailwindcss(), syncFeaturesPlugin()],
+  server: {
+    host: true,
+    port: 5173,
+    allowedHosts: ['.tryartha.biz.id', '.trycloudflare.com'],
+    proxy: {
+      '/api': {
+        target: 'http://127.0.0.1:3000',
+        changeOrigin: true,
+      },
+    },
+  },
   css: {
     transformer: 'lightningcss',
     lightningcss: {
@@ -40,6 +51,25 @@ export default defineConfig({
   },
   build: {
     cssMinify: 'lightningcss',
+    rolldownOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes('node_modules/recharts') || id.includes('node_modules/d3-')) {
+            return 'vendor-charts';
+          }
+          if (id.includes('node_modules/@tiptap') || id.includes('node_modules/prosemirror')) {
+            return 'vendor-editor';
+          }
+          if (id.includes('node_modules/react-grid-layout')) {
+            return 'vendor-grid';
+          }
+          if (id.includes('node_modules/@supabase')) {
+            return 'vendor-supabase';
+          }
+          return undefined;
+        },
+      },
+    },
   },
   resolve: {
     alias: {

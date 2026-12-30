@@ -11,9 +11,11 @@ import {
   UserIcon,
   type LucideIcon,
 } from 'lucide-react';
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import { AppSidebar } from '@/components/custom/app-sidebar';
 import { ConfirmActionDialog } from '@/components/custom/confirm-action-dialog';
+import { isNavItemActive } from '@/config/navigation';
+import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -78,6 +80,8 @@ function NavbarProfileMenu({
   const [logoutOpen, setLogoutOpen] = useState(false);
   const [mobileThemeOpen, setMobileThemeOpen] = useState(false);
   const isMobile = useIsMobile();
+  const { pathname } = useLocation();
+  const isSettingsActive = isNavItemActive(pathname, '/settings');
   const profile = resolveSidebarUserProfile(user);
   const { preference, setThemePreference } = useTheme();
   const activeOption =
@@ -100,7 +104,12 @@ function NavbarProfileMenu({
             variant="ghost"
             size="icon"
             aria-label="Menu akun"
-            className="relative size-7 cursor-pointer rounded-full text-foreground after:absolute after:-inset-2 hover:bg-primary/15 hover:text-primary aria-expanded:bg-primary/15 aria-expanded:text-primary focus-visible:ring-2 focus-visible:ring-ring dark:hover:bg-primary/20 dark:hover:text-primary dark:aria-expanded:bg-primary/20 dark:aria-expanded:text-primary md:size-8 md:after:hidden"
+            className={cn(
+              'relative size-7 cursor-pointer rounded-full after:absolute after:-inset-2 hover:bg-primary/15 hover:text-primary aria-expanded:bg-primary/15 aria-expanded:text-primary focus-visible:ring-2 focus-visible:ring-ring dark:hover:bg-primary/20 dark:hover:text-primary dark:aria-expanded:bg-primary/20 dark:aria-expanded:text-primary md:size-8 md:after:hidden',
+              isSettingsActive
+                ? 'bg-primary/15 text-primary dark:bg-primary/20 dark:text-primary'
+                : 'text-foreground',
+            )}
           >
             <UserIcon className="size-4" aria-hidden="true" />
           </Button>
@@ -232,7 +241,7 @@ function NavbarProfileMenu({
               <DropdownMenuSeparator />
               <DropdownMenuItem
                 onSelect={() => setLogoutOpen(true)}
-                className="min-h-11 gap-2 hover:bg-destructive/10 hover:text-red-700 focus:bg-destructive/10 focus:text-red-700 dark:hover:bg-destructive/20 dark:hover:text-red-400 dark:focus:bg-destructive/20 dark:focus:text-red-400 md:min-h-9"
+                className="min-h-11 gap-2 hover:bg-destructive-soft hover:text-destructive-soft-foreground focus:bg-destructive-soft focus:text-destructive-soft-foreground md:min-h-9"
               >
                 <LogOutIcon className="size-4" aria-hidden="true" />
                 <span>Keluar</span>

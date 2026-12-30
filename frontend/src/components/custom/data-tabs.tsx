@@ -23,7 +23,7 @@ export function DataTabs<T extends string>({
   value,
   onValueChange,
   tabs,
-  variant = 'default',
+  variant = 'primary',
   compactMobile = false,
   trailing,
   children,
