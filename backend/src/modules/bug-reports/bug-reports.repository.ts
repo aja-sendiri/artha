@@ -134,6 +134,28 @@ export const defaultBugReportsRepository: BugReportsRepository = {
     return parseSingleBugReportRow(data);
   },
 
+  async markFailedById(id, userId, workspaceId, message) {
+    const { data, error } = await getSupabaseAdmin()
+      .from('bug_reports')
+      .update({
+        status: 'failed',
+        error_message: message,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', id)
+      .eq('user_id', userId)
+      .eq('workspace_id', workspaceId)
+      .eq('status', 'queued')
+      .is('github_issue_url', null)
+      .select(BUG_REPORT_COLUMNS)
+      .maybeSingle();
+
+    if (error !== null) {
+      throwSanitizedBugReportsDbError('markFailedById', error, 'Gagal memperbarui status laporan bug.');
+    }
+    return data !== null ? parseSingleBugReportRow(data) : null;
+  },
+
   async resetFailedForRetry(id, userId, workspaceId) {
     const { data, error } = await getSupabaseAdmin()
       .from('bug_reports')

@@ -86,8 +86,29 @@ function createInMemoryRepo(
       rows.unshift(row);
       return row;
     },
-    async resetFailedForRetry(id, userId, workspaceId) {
+    async markFailedById(id, userId, workspaceId, message) {
       const index = rows.findIndex(
+        (row) =>
+          row.id === id &&
+          row.user_id === userId &&
+          row.workspace_id === workspaceId &&
+          row.status === 'queued' &&
+          row.github_issue_url === null,
+      );
+      const current = rows[index];
+      if (current === undefined) {
+        return null;
+      }
+      const updated: BugReportRecord = {
+        ...current,
+        status: 'failed',
+        error_message: message,
+        updated_at: current.updated_at,
+      };
+      rows[index] = updated;
+      return updated;
+    },
+    async resetFailedForRetry(id, userId, workspaceId) {      const index = rows.findIndex(
         (row) =>
           row.id === id &&
           row.user_id === userId &&
@@ -204,10 +225,12 @@ describe('bug-reports service', () => {
       },
     );
 
-    expect(report.status).toBe('queued');
+    expect(report.status).toBe('failed');
+    expect(report.error_message).toContain('Gagal menjadwalkan');
     const rows = await listBugReports(USER_A, WS_A, { limit: 20 }, { repo });
     expect(rows).toHaveLength(1);
     expect(rows[0]?.id).toBe(report.id);
+    expect(rows[0]?.status).toBe('failed');
   });
 
   test('create is idempotent for the same request_id without enqueueing twice', async () => {

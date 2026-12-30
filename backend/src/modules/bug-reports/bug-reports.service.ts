@@ -109,9 +109,37 @@ export async function createBugReport(
         code,
       }),
     );
-    return report;
+    const marked = await markSyncFailed(repo, report, userId, workspaceId, 'Gagal menjadwalkan pengiriman laporan. Silakan coba kirim ulang.');
+    return marked ?? report;
   }
   return report;
+}
+
+async function markSyncFailed(
+  repo: BugReportsRepository,
+  report: BugReportRecord,
+  userId: string,
+  workspaceId: string,
+  message: string,
+): Promise<BugReportRecord | null> {
+  try {
+    return await repo.markFailedById(report.id, userId, workspaceId, message);
+  } catch (error: unknown) {
+    const code =
+      typeof error === 'object' && error !== null && 'code' in error && typeof error.code === 'string'
+        ? error.code
+        : null;
+    console.error(
+      JSON.stringify({
+        timestamp: new Date().toISOString(),
+        scope: 'bug_reports_service',
+        operation: 'markSyncFailed',
+        bug_report_id: report.id,
+        code,
+      }),
+    );
+    return null;
+  }
 }
 
 export async function retryBugReport(
@@ -151,6 +179,8 @@ export async function retryBugReport(
         code,
       }),
     );
+    const marked = await markSyncFailed(repo, reset, userId, workspaceId, 'Gagal menjadwalkan pengiriman ulang laporan. Silakan coba lagi.');
+    return marked ?? reset;
   }
   return reset;
 }

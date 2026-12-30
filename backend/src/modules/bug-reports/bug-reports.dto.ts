@@ -106,6 +106,12 @@ export interface BugReportsRepository {
     workspaceId: string,
     input: CreateBugReportInputDto,
   ): Promise<BugReportRecord>;
+  markFailedById(
+    id: string,
+    userId: string,
+    workspaceId: string,
+    message: string,
+  ): Promise<BugReportRecord | null>;
   resetFailedForRetry(
     id: string,
     userId: string,
