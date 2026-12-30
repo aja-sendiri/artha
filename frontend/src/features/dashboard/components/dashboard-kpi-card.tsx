@@ -105,8 +105,8 @@ export function DashboardKpiCard({
             </span>
             {isLoadingData ? (
               <div className="flex items-center gap-2 py-0.5" aria-busy="true" aria-label={`Memuat data ${title}`}>
-                <Skeleton className={cn('rounded-md', compact ? 'h-6 w-12' : 'h-7 w-16')} />
-                <Skeleton className="h-3.5 w-10 rounded-md" />
+                <Skeleton className={cn('rounded-md motion-reduce:animate-none', compact ? 'h-6 w-12' : 'h-7 w-16')} />
+                <Skeleton className="h-3.5 w-10 rounded-md motion-reduce:animate-none" />
               </div>
             ) : (
               <div className="flex flex-wrap items-baseline gap-2">
@@ -150,7 +150,7 @@ export function DashboardKpiCard({
 
         <div className={cn('min-h-0 flex-1', compact ? 'h-16 flex-none' : 'min-h-18')}>
           {isLoadingData ? (
-            <Skeleton className="h-full w-full rounded-lg" aria-hidden="true" />
+            <Skeleton className="h-full w-full rounded-lg motion-reduce:animate-none" aria-hidden="true" />
           ) : (
             <DashboardSparkline data={metric.series} metricLabel={title} tone={tone} compact={compact} />
           )}

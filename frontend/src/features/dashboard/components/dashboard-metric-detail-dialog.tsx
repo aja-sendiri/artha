@@ -72,7 +72,7 @@ export function DashboardMetricDetailDialog({
                     {detail.valueMode === 'total' ? 'Total aktif saat ini' : 'Pada rentang ini'}
                   </span>
                   {isLoadingData ? (
-                    <Skeleton className="mt-1 h-6 w-14 rounded-md" aria-hidden="true" />
+                    <Skeleton className="mt-1 h-6 w-14 rounded-md motion-reduce:animate-none" aria-hidden="true" />
                   ) : (
                     <span className="font-heading text-xl font-semibold text-foreground tabular-nums">
                       {new Intl.NumberFormat('id-ID').format(
@@ -86,7 +86,7 @@ export function DashboardMetricDetailDialog({
                     Total keseluruhan
                   </span>
                   {isLoadingData ? (
-                    <Skeleton className="mt-1 h-6 w-14 rounded-md" aria-hidden="true" />
+                    <Skeleton className="mt-1 h-6 w-14 rounded-md motion-reduce:animate-none" aria-hidden="true" />
                   ) : (
                     <span className="font-heading text-xl font-semibold text-foreground tabular-nums">
                       {new Intl.NumberFormat('id-ID').format(detail.metric.total)}
@@ -98,7 +98,7 @@ export function DashboardMetricDetailDialog({
                     Vs periode sebelumnya
                   </span>
                   {isLoadingData ? (
-                    <Skeleton className="mt-1 h-6 w-16 rounded-md" aria-hidden="true" />
+                    <Skeleton className="mt-1 h-6 w-16 rounded-md motion-reduce:animate-none" aria-hidden="true" />
                   ) : (
                     <span className="font-heading text-xl font-semibold text-foreground tabular-nums">
                       {delta !== null ? delta.text : 'Tetap'}
@@ -109,7 +109,7 @@ export function DashboardMetricDetailDialog({
 
               <div className="rounded-xl border border-border bg-card p-3">
                 {isLoadingData ? (
-                  <Skeleton className="h-56 w-full rounded-lg sm:h-64" aria-hidden="true" />
+                  <Skeleton className="h-56 w-full rounded-lg sm:h-64 motion-reduce:animate-none" aria-hidden="true" />
                 ) : (
                   <DashboardSparkline
                     data={detail.metric.series}

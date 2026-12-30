@@ -1,5 +1,6 @@
-import { useEffect, useLayoutEffect, useRef } from 'react';
-import { useNavigate, useSearchParams } from 'react-router';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router';
+import { useOptimisticSearchParams } from 'nuqs/adapters/react-router/v8';
 import { BellIcon, CheckCheckIcon, RefreshCwIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { DataTabs, type DataTabItem } from '@/components/custom/data-tabs';
@@ -15,6 +16,7 @@ import {
   EmptyTitle,
 } from '@/components/ui/empty';
 import { Skeleton } from '@/components/ui/skeleton';
+import { NotificationDetailSheet } from '@/features/notifications/components/notification-detail-sheet';
 import { NotificationItemCard } from '@/features/notifications/components/notification-item-card';
 import { NotificationPagination } from '@/features/notifications/components/notification-pagination';
 import { isNotificationsPageOutOfRange } from '@/features/notifications/hooks/notifications-url-state';
@@ -36,7 +38,7 @@ const SKELETON_ITEMS = [0, 1, 2, 3] as const;
 
 export function NotificationsPage({ notifications }: NotificationsPageProps) {
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
+  const searchParams = useOptimisticSearchParams();
   const highlightedId = normalizeUuidParam(searchParams.get('highlight'));
   const scrolledHighlightRef = useRef<string | null>(null);
   const {
@@ -51,10 +53,14 @@ export function NotificationsPage({ notifications }: NotificationsPageProps) {
   const { filter, page, limit, offset, setFilter, setLimit, setPage } =
     useNotificationsUrlState();
   const previousWorkspaceIdRef = useRef<string | null>(activeWorkspaceId);
+  const [selectedNotification, setSelectedNotification] = useState<NotificationItem | null>(null);
 
   useLayoutEffect(() => {
     const previousWorkspaceId = previousWorkspaceIdRef.current;
     previousWorkspaceIdRef.current = activeWorkspaceId;
+    if (previousWorkspaceId !== activeWorkspaceId) {
+      setSelectedNotification(null);
+    }
     if (
       previousWorkspaceId !== null &&
       activeWorkspaceId !== null &&
@@ -128,7 +134,9 @@ export function NotificationsPage({ notifications }: NotificationsPageProps) {
     const path = resolveNotificationPath(item);
     if (path !== null) {
       void navigate(path);
+      return;
     }
+    setSelectedNotification(item.is_read ? item : { ...item, is_read: true });
   }
 
   function handleMarkAllRead(): void {
@@ -256,11 +264,11 @@ export function NotificationsPage({ notifications }: NotificationsPageProps) {
               <EmptyContent>
                 <Button
                   type="button"
-                  variant="default"
+                  variant="outline"
                   onClick={() => setFilter('all')}
-                  className="relative h-8 cursor-pointer px-3 text-xs before:absolute before:inset-x-0 before:-inset-y-1.5 sm:h-9 sm:px-2.5 sm:text-sm sm:before:hidden"
+                  className="min-h-11 cursor-pointer sm:min-h-9"
                 >
-                  Lihat semua notifikasi
+                  Reset filter
                 </Button>
               </EmptyContent>
             ) : null}
@@ -295,6 +303,20 @@ export function NotificationsPage({ notifications }: NotificationsPageProps) {
           </div>
         )}
       </DataTabs>
+
+      <NotificationDetailSheet
+        item={selectedNotification}
+        isMarking={selectedNotification !== null && markingId === selectedNotification.id}
+        onOpenChange={(open) => {
+          if (!open) setSelectedNotification(null);
+        }}
+        onMarkRead={(id) => {
+          handleMarkRead(id);
+          setSelectedNotification((current) =>
+            current !== null && current.id === id ? { ...current, is_read: true } : current,
+          );
+        }}
+      />
     </div>
   );
 }

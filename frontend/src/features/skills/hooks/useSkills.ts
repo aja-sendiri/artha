@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { ApiError } from '@/lib/api-client';
 import {
@@ -56,7 +56,7 @@ export interface UseSkillsResult {
   readonly toggleSkillEnabled: (
     target: SkillResource,
     nextEnabled: boolean,
-  ) => Promise<void>;
+  ) => Promise<SkillResource | null>;
   readonly removeSkill: (target: SkillResource) => Promise<void>;
 }
 
@@ -78,7 +78,7 @@ export function useSkills(activeWorkspaceId: string | null): UseSkillsResult {
   const workspaceGenRef = useRef(0);
   const togglingRef = useRef<Set<string>>(new Set());
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (activeWorkspaceRef.current !== activeWorkspaceId) {
       workspaceGenRef.current += 1;
       togglingRef.current.clear();
@@ -231,13 +231,15 @@ export function useSkills(activeWorkspaceId: string | null): UseSkillsResult {
   );
 
   const toggleSkillEnabled = useCallback(
-    async (target: SkillResource, nextEnabled: boolean) => {
+    async (
+      target: SkillResource,
+      nextEnabled: boolean,
+    ): Promise<SkillResource | null> => {
       if (
         activeWorkspaceId === null ||
-        target.is_builtin ||
         togglingRef.current.has(target.id)
       ) {
-        return;
+        return null;
       }
       const originWorkspaceId = activeWorkspaceId;
       const originGen = workspaceGenRef.current;
@@ -252,7 +254,7 @@ export function useSkills(activeWorkspaceId: string | null): UseSkillsResult {
           is_enabled: nextEnabled,
         });
         if (workspaceGenRef.current !== originGen) {
-          return;
+          return null;
         }
         setLoadedState((prev) =>
           prev !== null && prev.workspaceId === originWorkspaceId
@@ -264,11 +266,13 @@ export function useSkills(activeWorkspaceId: string | null): UseSkillsResult {
             ? `Skill "${updated.name}" diaktifkan.`
             : `Skill "${updated.name}" dinonaktifkan.`,
         );
+        return updated;
       } catch (err: unknown) {
         if (workspaceGenRef.current !== originGen) {
-          return;
+          return null;
         }
         toast.error(resolveSkillMutationError(err, 'Gagal memperbarui status skill.'));
+        return null;
       } finally {
         if (workspaceGenRef.current === originGen) {
           togglingRef.current.delete(target.id);

@@ -163,7 +163,7 @@ function SkillFormInner({
             variant="destructive"
             className="border-destructive/30 bg-destructive/10 px-3 py-2"
           >
-            <AlertDescription className="text-xs font-medium text-red-800 dark:text-red-200">
+            <AlertDescription className="text-xs font-medium text-destructive-soft-foreground">
               {form.activeError}
             </AlertDescription>
           </Alert>
@@ -208,7 +208,7 @@ function SkillFormInner({
             <p
               id="skill-slug-error"
               role="alert"
-              className="text-xs font-medium text-red-800 dark:text-red-200"
+              className="text-xs font-medium text-destructive-soft-foreground"
             >
               {form.slugError}
             </p>

@@ -116,7 +116,7 @@ export function DashboardToolbar({
         className="size-11 cursor-pointer disabled:pointer-events-auto disabled:cursor-not-allowed lg:size-9"
       >
         <RotateCwIcon
-          className={cn('size-4', isRefreshing && 'animate-spin')}
+          className={cn('size-4', isRefreshing && 'animate-spin motion-reduce:animate-none')}
           aria-hidden="true"
         />
       </Button>

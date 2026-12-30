@@ -389,7 +389,7 @@ describe('dashboard components', () => {
         onRetry: () => {},
       }),
     );
-    expect(errorHtml).toContain('text-red-800');
+    expect(errorHtml).toContain('text-destructive-soft-foreground');
     expect(errorHtml).toContain('Coba lagi');
   });
 });

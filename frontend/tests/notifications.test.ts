@@ -3,11 +3,11 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { withNuqsTestingAdapter } from 'nuqs/adapters/testing';
 import { MemoryRouter } from 'react-router';
+import { NotificationsPage } from '@/features/notifications/pages/notifications.page';
 import {
   MAX_NOTIFICATIONS_OFFSET,
   NotificationBellPopover,
   NotificationPagination,
-  NotificationsPage,
   buildNotificationBellAriaLabel,
   buildNotificationsFeedQueryKey,
   buildNotificationsQueryString,

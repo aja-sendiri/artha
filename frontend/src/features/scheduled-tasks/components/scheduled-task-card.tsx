@@ -42,13 +42,13 @@ export function ScheduledTaskCard({
   const canToggle = task.status === 'active' || task.status === 'paused' || task.status === 'error';
 
   return (
-    <article className="hidden rounded-xl border border-border bg-card p-4 shadow-xs transition-colors hover:border-border/80 md:block">
+    <article className="group relative hidden rounded-xl border border-border bg-card p-4 shadow-none transition-colors duration-150 hover:border-foreground/20 motion-reduce:transition-none md:block">
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0 flex-1 space-y-1">
           <button
             type="button"
             onClick={() => onViewRuns(task)}
-            className="cursor-pointer truncate text-left text-base font-semibold text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="cursor-pointer truncate text-left text-base font-semibold text-foreground outline-none transition-colors duration-150 group-hover:text-primary after:absolute after:inset-0 after:content-[''] focus-visible:after:rounded-xl focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset motion-reduce:transition-none"
           >
             {task.name}
           </button>
@@ -63,7 +63,7 @@ export function ScheduledTaskCard({
           </div>
         </div>
 
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="relative z-10 flex shrink-0 items-center gap-2">
           <Button
             type="button"
             variant="outline"

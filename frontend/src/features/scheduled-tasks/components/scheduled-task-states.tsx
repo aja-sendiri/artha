@@ -12,14 +12,14 @@ export function ScheduledTasksLoadingSkeleton() {
         >
           <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
             <div className="flex min-w-0 flex-1 flex-col gap-2">
-              <Skeleton className="h-5 w-44" />
-              <Skeleton className="h-4 w-72 max-w-full" />
-              <Skeleton className="h-3.5 w-28" />
+              <Skeleton className="h-5 w-44 motion-reduce:animate-none" />
+              <Skeleton className="h-4 w-72 max-w-full motion-reduce:animate-none" />
+              <Skeleton className="h-3.5 w-28 motion-reduce:animate-none" />
             </div>
             <div className="flex items-center gap-2">
-              <Skeleton className="h-9 w-24 rounded-md" />
-              <Skeleton className="h-9 w-20 rounded-md" />
-              <Skeleton className="h-9 w-9 rounded-md" />
+              <Skeleton className="h-9 w-24 rounded-md motion-reduce:animate-none" />
+              <Skeleton className="h-9 w-20 rounded-md motion-reduce:animate-none" />
+              <Skeleton className="h-9 w-9 rounded-md motion-reduce:animate-none" />
             </div>
           </div>
         </div>
@@ -55,7 +55,7 @@ export function ScheduledTasksEmptyState({
       <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
         {isFiltered ? (
           <Button type="button" variant="outline" onClick={onResetFilter} className="min-h-11 cursor-pointer md:min-h-9">
-            Tampilkan semua
+            Reset filter
           </Button>
         ) : (
           <Button type="button" onClick={onCreateNew} className="min-h-11 cursor-pointer md:min-h-9">

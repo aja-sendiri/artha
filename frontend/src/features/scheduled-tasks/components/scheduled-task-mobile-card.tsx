@@ -42,13 +42,13 @@ export function ScheduledTaskMobileCard({
   const canToggle = task.status === 'active' || task.status === 'paused' || task.status === 'error';
 
   return (
-    <article className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4 shadow-xs md:hidden">
+    <article className="group relative flex flex-col gap-3 rounded-xl border border-border bg-card p-4 shadow-none transition-colors duration-150 hover:border-foreground/20 motion-reduce:transition-none md:hidden">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0 flex-1 space-y-1">
           <button
             type="button"
             onClick={() => onViewRuns(task)}
-            className="w-full cursor-pointer truncate text-left text-base font-semibold text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="w-full cursor-pointer truncate text-left text-base font-semibold text-foreground outline-none transition-colors duration-150 group-hover:text-primary after:absolute after:inset-0 after:content-[''] focus-visible:after:rounded-xl focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset motion-reduce:transition-none"
           >
             {task.name}
           </button>
@@ -67,7 +67,7 @@ export function ScheduledTaskMobileCard({
               variant="ghost"
               size="icon"
               aria-label={`Aksi untuk ${task.name}`}
-              className="size-11 shrink-0 cursor-pointer"
+              className="relative z-10 size-11 shrink-0 cursor-pointer"
             >
               <MoreHorizontalIcon className="size-5" />
             </Button>
@@ -94,7 +94,7 @@ export function ScheduledTaskMobileCard({
         </DropdownMenu>
       </div>
 
-      <div className="grid grid-cols-2 gap-2">
+      <div className="relative z-10 grid grid-cols-2 gap-2">
         <Button
           type="button"
           variant="outline"

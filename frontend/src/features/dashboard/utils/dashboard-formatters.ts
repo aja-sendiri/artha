@@ -86,6 +86,16 @@ export function formatActivityLabel(entityType: string, event: string): string {
       return 'Usulan aksi dijadwalkan ulang';
     case 'action_draft:approval_deleted':
       return 'Usulan aksi dihapus';
+    case 'google_workspace:google_workspace_connected':
+      return 'Google Workspace dihubungkan';
+    case 'google_workspace:google_workspace_disconnected':
+      return 'Google Workspace diputuskan';
+    case 'google_drive_file:google_file_linked':
+      return 'File Google Drive ditautkan';
+    case 'google_drive_file:google_file_unlinked':
+      return 'Tautan file Google Drive dilepas';
+    case 'google_drive_file:google_file_synced':
+      return 'File Google Drive disinkronkan';
     case 'product:product_created':
       return 'Produk ditambahkan';
     case 'product:product_updated':

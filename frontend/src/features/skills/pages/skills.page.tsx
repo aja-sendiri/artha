@@ -3,6 +3,7 @@ import { PlusIcon } from 'lucide-react';
 import { useNavigate } from 'react-router';
 import { ConfirmActionDialog } from '@/components/custom/confirm-action-dialog';
 import { DataTabs, type DataTabItem } from '@/components/custom/data-tabs';
+import { ListPagination } from '@/components/custom/list-pagination';
 import { PageHeader } from '@/components/custom/page-header';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -28,6 +29,7 @@ import {
   filterSkills,
   type SkillStatusFilter,
 } from '@/features/skills/utils/skill-filters';
+import { slicePageItems, STANDARD_PAGE_LIMITS, useSyncClampedPage } from '@/lib/url-state';
 import { useWorkspace } from '@/features/workspaces';
 
 export function SkillsPage() {
@@ -49,9 +51,13 @@ export function SkillsPage() {
   const {
     searchQuery,
     statusFilter,
+    page,
+    limit,
     hasActiveFilter,
     setSearchQuery,
     setStatusFilter,
+    setPage,
+    setLimit,
     resetFilters,
   } = useSkillsUrlState();
   const [selectedSkillId, setSelectedSkillId] = useState<string | null>(null);
@@ -90,6 +96,17 @@ export function SkillsPage() {
   const filteredItems = useMemo(
     () => filterSkills(items, { statusFilter, searchQuery }),
     [items, searchQuery, statusFilter],
+  );
+  const safePage = useSyncClampedPage({
+    page,
+    limit,
+    total: filteredItems.length,
+    ready: activeWorkspaceId !== null && !showSkeleton && !isRefreshing && loadError === null,
+    onSyncPage: setPage,
+  });
+  const pagedItems = useMemo(
+    () => slicePageItems(filteredItems, safePage, limit),
+    [filteredItems, limit, safePage],
   );
 
   const selectedSkill = useMemo(
@@ -142,7 +159,9 @@ export function SkillsPage() {
     ): Promise<SaveSkillResult> => {
       setInlineSavingCount((count) => count + 1);
       const result = await inlineUpdateSkill(target, patch);
-      setInlineSavingCount((count) => Math.max(0, count - 1));
+      if (!result.stale) {
+        setInlineSavingCount((count) => Math.max(0, count - 1));
+      }
       const nextSkill = result.updated;
       if (!result.stale && result.ok && nextSkill !== undefined) {
         setSelectedSkillId((current) =>
@@ -152,6 +171,16 @@ export function SkillsPage() {
       return result;
     },
     [inlineUpdateSkill],
+  );
+
+  const handleToggleEnabled = useCallback(
+    async (target: SkillResource, checked: boolean) => {
+      const updated = await toggleSkillEnabled(target, checked);
+      if (updated !== null && updated.id !== target.id) {
+        setSelectedSkillId((current) => (current === target.id ? updated.id : current));
+      }
+    },
+    [toggleSkillEnabled],
   );
 
   const handleConfirmDelete = useCallback(async () => {
@@ -203,7 +232,7 @@ export function SkillsPage() {
               variant="destructive"
               className="flex flex-wrap items-center justify-between gap-3 rounded-xl border-destructive/30 bg-destructive/10 px-4 py-3"
             >
-              <AlertDescription className="text-red-800 dark:text-red-200">
+              <AlertDescription className="text-destructive-soft-foreground">
                 {loadError}
               </AlertDescription>
               {activeWorkspaceId !== null ? (
@@ -230,32 +259,43 @@ export function SkillsPage() {
           ) : filteredItems.length > 0 ? (
             <>
               <div className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card md:hidden">
-                {filteredItems.map((skill) => (
+                {pagedItems.map((skill) => (
                   <SkillRowMobile
                     key={skill.id}
                     skill={skill}
                     isToggling={togglingIds.has(skill.id)}
                     onSelect={(target) => setSelectedSkillId(target.id)}
                     onToggleEnabled={(target, checked) => {
-                      void toggleSkillEnabled(target, checked);
+                      void handleToggleEnabled(target, checked);
                     }}
                   />
                 ))}
               </div>
 
               <div className="hidden grid-cols-2 gap-4 md:grid lg:grid-cols-3">
-                {filteredItems.map((skill) => (
+                {pagedItems.map((skill) => (
                   <SkillCard
                     key={skill.id}
                     skill={skill}
                     isToggling={togglingIds.has(skill.id)}
                     onSelect={(target) => setSelectedSkillId(target.id)}
                     onToggleEnabled={(target, checked) => {
-                      void toggleSkillEnabled(target, checked);
+                      void handleToggleEnabled(target, checked);
                     }}
                   />
                 ))}
               </div>
+
+              <ListPagination
+                total={filteredItems.length}
+                page={safePage}
+                limit={limit}
+                limits={STANDARD_PAGE_LIMITS}
+                itemLabel="skill"
+                ariaLabel="Navigasi halaman skills"
+                onPageChange={setPage}
+                onLimitChange={setLimit}
+              />
             </>
           ) : null}
         </div>

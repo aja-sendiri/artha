@@ -64,7 +64,6 @@ export type {
 } from '@/features/notifications/hooks/useNotificationsRealtime';
 export { useNotificationsUrlState } from '@/features/notifications/hooks/useNotificationsUrlState';
 export type { UseNotificationsUrlStateResult } from '@/features/notifications/hooks/useNotificationsUrlState';
-export { NotificationsPage } from '@/features/notifications/pages/notifications.page';
 export type { NotificationsPageProps } from '@/features/notifications/pages/notifications.page';
 export {
   isMarkAllReadResponse,
