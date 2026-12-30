@@ -86,7 +86,7 @@ export function ChatHistoryPanel({
                 <InputGroupButton
                   size="icon-xs"
                   onClick={handleClearSearch}
-                  aria-label="Hapus pencarian"
+                  aria-label="Hapus pencarian percakapan"
                 >
                   <XIcon className="size-3.5" aria-hidden="true" />
                 </InputGroupButton>

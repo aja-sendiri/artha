@@ -222,7 +222,7 @@ export function createMockUploadResult(
       workspace_id: workspaceId,
       file_name: file.name,
       source_type: sourceType,
-      storage_path: null,
+      has_storage_file: false,
       mime_type: file.type || null,
       file_size: file.size,
       content_hash: 'mock-local-hash',

@@ -24,9 +24,9 @@ export function ConfidenceMeter({ score, compact = false }: ConfidenceMeterProps
   const clamped = Math.max(0, Math.min(100, Math.round(score)));
   const barClassName =
     clamped >= 85
-      ? 'bg-emerald-600 dark:bg-emerald-400'
+      ? 'bg-success'
       : clamped >= 60
-        ? 'bg-amber-700 dark:bg-amber-400'
+        ? 'bg-warning'
         : 'bg-destructive';
 
   return (

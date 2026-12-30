@@ -5,6 +5,7 @@ import {
   createFileMentionTrigger,
   createSlashCommandTrigger,
 } from '../utils/chat-composer-triggers';
+import { createInventoryMentionTrigger } from '../utils/chat-inventory-trigger';
 
 export const CHAT_AUTOCOMPLETE_IDLE_DELAY_MS = 15_000;
 
@@ -35,7 +36,10 @@ export function useChatComposerFeatures({
     const slashTrigger = createSlashCommandTrigger({
       getWorkspaceId: () => activeWorkspaceId,
     });
-    return [fileTrigger, slashTrigger];
+    const inventoryTrigger = createInventoryMentionTrigger({
+      getWorkspaceId: () => activeWorkspaceId,
+    });
+    return [fileTrigger, slashTrigger, inventoryTrigger];
   }, [activeWorkspaceId]);
 
   const autocomplete = useMemo<AutocompleteOptions>(

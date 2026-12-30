@@ -1,11 +1,7 @@
 import { useCallback, useMemo } from 'react';
-import { debounce, useQueryState, useQueryStates } from 'nuqs';
+import { useQueryState } from 'nuqs';
 import { useOptimisticSearchParams } from 'nuqs/adapters/react-router/v8';
-import {
-  DEFAULT_SEARCH_DEBOUNCE_MS,
-  normalizeUuidParam,
-  withPageReset,
-} from '@/lib/url-state';
+import { normalizeUuidParam, useListQueryState } from '@/lib/url-state';
 import type { ApprovalActionTypeFilter } from '@/features/approvals/components/approval-toolbar';
 import type { ApprovalTab } from '@/features/approvals/types/schema';
 import {
@@ -40,11 +36,13 @@ export interface UseApprovalsUrlStateResult {
 }
 
 export function useApprovalsUrlState(): UseApprovalsUrlStateResult {
-  const [listState, setListState] = useQueryStates(approvalsListParsers, {
-    history: 'replace',
-    shallow: true,
-    clearOnDefault: true,
-  });
+  const {
+    state: listState,
+    setStates: setListState,
+    setSearch: setSearchQuery,
+    setLimit,
+    setFilters,
+  } = useListQueryState(approvalsListParsers);
   const [draftId, setDraftId] = useQueryState('draft', approvalsDraftParser);
   const optimisticSearchParams = useOptimisticSearchParams();
   const rawDraftParam = optimisticSearchParams.get('draft');
@@ -70,34 +68,16 @@ export function useApprovalsUrlState(): UseApprovalsUrlStateResult {
 
   const setStatus = useCallback(
     (nextStatus: ApprovalTab) => {
-      void setListState(withPageReset({ status: nextStatus }), {
-        history: 'replace',
-        shallow: true,
-      });
+      setFilters({ status: nextStatus });
     },
-    [setListState],
+    [setFilters],
   );
 
   const setType = useCallback(
     (nextType: ApprovalActionTypeFilter) => {
-      void setListState(withPageReset({ type: nextType }), {
-        history: 'replace',
-        shallow: true,
-      });
+      setFilters({ type: nextType });
     },
-    [setListState],
-  );
-
-  const setSearchQuery = useCallback(
-    (nextQuery: string, immediate = false) => {
-      const shouldFlush = immediate || nextQuery.trim() === '';
-      void setListState(withPageReset({ q: nextQuery }), {
-        history: 'replace',
-        shallow: true,
-        limitUrlUpdates: shouldFlush ? undefined : debounce(DEFAULT_SEARCH_DEBOUNCE_MS),
-      });
-    },
-    [setListState],
+    [setFilters],
   );
 
   const setPage = useCallback(
@@ -112,16 +92,6 @@ export function useApprovalsUrlState(): UseApprovalsUrlStateResult {
       );
     },
     [listState.limit, setListState],
-  );
-
-  const setLimit = useCallback(
-    (nextLimit: ApprovalsUrlLimit) => {
-      void setListState(withPageReset({ limit: nextLimit }), {
-        history: 'replace',
-        shallow: true,
-      });
-    },
-    [setListState],
   );
 
   const resetFilters = useCallback(() => {

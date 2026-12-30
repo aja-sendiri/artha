@@ -25,7 +25,26 @@ export const approvalActionTypeSchema = z.enum([
   'purchase_order_draft',
   'invoice_draft',
   'followup_message',
+  'google_sheet_create',
+  'google_sheet_append_rows',
+  'google_sheet_update_range',
+  'google_doc_create',
+  'google_doc_edit_text',
 ]);
+
+export const GOOGLE_WORKSPACE_ACTION_TYPES = [
+  'google_sheet_create',
+  'google_sheet_append_rows',
+  'google_sheet_update_range',
+  'google_doc_create',
+  'google_doc_edit_text',
+] as const;
+
+const GOOGLE_WORKSPACE_ACTION_TYPE_SET = new Set<string>(GOOGLE_WORKSPACE_ACTION_TYPES);
+
+export function isGoogleWorkspaceActionType(actionType: string): boolean {
+  return GOOGLE_WORKSPACE_ACTION_TYPE_SET.has(actionType);
+}
 
 export const approvalRiskLevelSchema = z.enum(['low', 'medium', 'high']);
 

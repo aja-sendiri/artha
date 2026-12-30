@@ -1,6 +1,11 @@
 import { DetailGrid, DetailItem } from '@/components/custom/detail-item';
 import { Badge } from '@/components/ui/badge';
-import type { ActionDraft } from '@/features/approvals/types/schema';
+import { ApprovalGoogleWorkspacePreview } from '@/features/approvals/components/approval-google-workspace-preview';
+import { SafeRichText } from '@/features/approvals/components/safe-rich-text';
+import {
+  isGoogleWorkspaceActionType,
+  type ActionDraft,
+} from '@/features/approvals/types/schema';
 import {
   formatRupiahId,
   parsePayloadPreview,
@@ -87,6 +92,10 @@ function renderLineItems(items: readonly ParsedPayloadItem[]) {
 }
 
 export function ApprovalPayloadPreview({ draft }: ApprovalPayloadPreviewProps) {
+  if (isGoogleWorkspaceActionType(draft.action_type)) {
+    return <ApprovalGoogleWorkspacePreview draft={draft} />;
+  }
+
   const parsed = parsePayloadPreview(draft.payload);
 
   if (draft.action_type === 'followup_message') {
@@ -98,8 +107,14 @@ export function ApprovalPayloadPreview({ draft }: ApprovalPayloadPreviewProps) {
             <span className="text-xs text-muted-foreground">Kepada: {parsed.recipient}</span>
           )}
         </div>
-        <div className="rounded-lg border border-border bg-muted/40 p-3 text-sm leading-relaxed text-foreground whitespace-pre-wrap break-words">
-          {parsed.message ?? draft.summary ?? 'Isi pesan tindak lanjut belum tersedia.'}
+        <div className="rounded-lg border border-border bg-muted/40 p-3 text-sm leading-relaxed text-foreground">
+          {parsed.messageHtml !== null ? (
+            <SafeRichText html={parsed.messageHtml} />
+          ) : (
+            <span className="whitespace-pre-wrap break-words">
+              {parsed.message ?? draft.summary ?? 'Isi pesan tindak lanjut belum tersedia.'}
+            </span>
+          )}
         </div>
         {draft.details.length > 0 && (
           <DetailGrid>
@@ -126,6 +141,8 @@ export function ApprovalPayloadPreview({ draft }: ApprovalPayloadPreviewProps) {
   }
 
   const isStockAdjustment = draft.action_type === 'stock_adjustment';
+  const hasEmailPreview =
+    parsed.emailSubject !== null || parsed.emailBody !== null || parsed.emailBodyHtml !== null;
   const hasMetadata =
     parsed.referenceNo !== null ||
     parsed.contactName !== null ||
@@ -162,6 +179,26 @@ export function ApprovalPayloadPreview({ draft }: ApprovalPayloadPreviewProps) {
       {parsed.items.length > 0 &&
         (isStockAdjustment ? renderStockItems(parsed.items) : renderLineItems(parsed.items))}
 
+      {hasEmailPreview && (
+        <div className="flex flex-col gap-2 rounded-lg border border-border bg-muted/40 p-3">
+          {parsed.emailSubject !== null && (
+            <DetailItem label="Subjek email" value={parsed.emailSubject} fullWidth />
+          )}
+          {(parsed.emailBodyHtml !== null || parsed.emailBody !== null) && (
+            <div className="flex min-w-0 flex-col gap-1">
+              <span className="text-xs text-muted-foreground">Isi email</span>
+              <div className="text-sm leading-relaxed text-foreground">
+                {parsed.emailBodyHtml !== null ? (
+                  <SafeRichText html={parsed.emailBodyHtml} />
+                ) : (
+                  <span className="whitespace-pre-wrap break-words">{parsed.emailBody}</span>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
       {draft.details.length > 0 && (
         <DetailGrid>
           {draft.details.map((detail) => (
@@ -185,6 +222,7 @@ export function ApprovalPayloadPreview({ draft }: ApprovalPayloadPreviewProps) {
       )}
 
       {!hasMetadata &&
+        !hasEmailPreview &&
         parsed.items.length === 0 &&
         draft.details.length === 0 &&
         parsed.fallbackEntries.length === 0 && (

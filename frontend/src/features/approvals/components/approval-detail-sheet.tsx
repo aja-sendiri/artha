@@ -5,9 +5,12 @@ import {
   Loader2Icon,
   PencilIcon,
   RotateCcwIcon,
+  Trash2Icon,
   TriangleAlertIcon,
   XIcon,
 } from 'lucide-react';
+import { toast } from 'sonner';
+import { ConfirmActionDialog } from '@/components/custom/confirm-action-dialog';
 import { DetailGrid, DetailItem } from '@/components/custom/detail-item';
 import { StatusBadge, type SemanticStatus } from '@/components/custom/status-badge';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -24,6 +27,7 @@ import {
 } from '@/components/ui/sheet';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useIsMobile } from '@/hooks/use-mobile';
+import { deleteApproval } from '@/features/approvals/api/deleteApproval';
 import type { ApprovalDecision } from '@/features/approvals/hooks/useApprovals';
 import type { ActionDraft, ActionDraftDetail, ApprovalStatus } from '@/features/approvals/types/schema';
 import {
@@ -49,6 +53,7 @@ export interface ApprovalDetailSheetProps {
   readonly isRetrying: boolean;
   readonly workspaceId: string | null;
   readonly onDraftSaved: (draft: ActionDraft) => void;
+  readonly onDraftDeleted?: (draftId: string) => void;
 }
 
 const STATUS_TO_SEMANTIC: Record<ApprovalStatus, SemanticStatus> = {
@@ -72,14 +77,36 @@ export function ApprovalDetailSheet({
   isRetrying,
   workspaceId,
   onDraftSaved,
+  onDraftDeleted,
 }: ApprovalDetailSheetProps) {
   const isMobile = useIsMobile();
   const isPending = draft?.status === 'pending_review';
+  const isRejected = draft?.status === 'rejected';
   const isFailed = draft?.status === 'failed';
   const isExecuting = draft?.status === 'executing';
+  const canDelete = isPending || isRejected;
   const [editingDraftId, setEditingDraftId] = useState<string | null>(null);
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
   const emailWarning = draft === null ? null : getMissingEmailWarning(draft);
   const isEditing = open && isPending && draft.id === editingDraftId;
+
+  const handleConfirmDelete = async () => {
+    if (draft === null || isDeleting) {
+      return;
+    }
+    setConfirmDeleteOpen(false);
+    setIsDeleting(true);
+    try {
+      await deleteApproval(draft.id, workspaceId);
+      toast.success('Draf dihapus', { description: draft.title });
+      onDraftDeleted?.(draft.id);
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : 'Gagal menghapus draf.');
+    } finally {
+      setIsDeleting(false);
+    }
+  };
 
   return (
     <Sheet
@@ -116,7 +143,7 @@ export function ApprovalDetailSheet({
                     ? {
                         label: 'Sedang dieksekusi',
                         icon: Loader2Icon,
-                        iconClassName: 'animate-spin',
+                        iconClassName: 'animate-spin motion-reduce:animate-none',
                       }
                     : {})}
                 />
@@ -245,7 +272,7 @@ export function ApprovalDetailSheet({
           )}
         </div>
 
-        {(isPending || isFailed) && !isEditing && (
+        {(isPending || isFailed || canDelete) && !isEditing && (
           <SheetFooter
             className={
               isMobile
@@ -254,7 +281,17 @@ export function ApprovalDetailSheet({
             }
           >
             {isPending && (
-              <div className={isMobile ? 'grid grid-cols-2 gap-2' : 'flex items-center gap-2'}>
+              <div className={isMobile ? 'grid grid-cols-2 gap-2' : 'flex flex-wrap items-center gap-2'}>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  disabled={isDeleting}
+                  onClick={() => setConfirmDeleteOpen(true)}
+                  className="col-span-2 min-h-11 cursor-pointer text-destructive hover:bg-destructive/10 hover:text-destructive disabled:cursor-not-allowed sm:min-h-9"
+                >
+                  <Trash2Icon data-icon="inline-start" />
+                  {isDeleting ? 'Menghapus...' : 'Hapus'}
+                </Button>
                 <Button
                   type="button"
                   variant="outline"
@@ -284,6 +321,18 @@ export function ApprovalDetailSheet({
                 </Button>
               </div>
             )}
+            {isRejected && (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={isDeleting}
+                onClick={() => setConfirmDeleteOpen(true)}
+                className="min-h-11 w-full cursor-pointer text-destructive hover:bg-destructive/10 hover:text-destructive disabled:cursor-not-allowed sm:min-h-9 sm:w-auto"
+              >
+                <Trash2Icon data-icon="inline-start" />
+                {isDeleting ? 'Menghapus...' : 'Hapus draf'}
+              </Button>
+            )}
             {isFailed && (
               <Button
                 type="button"
@@ -293,7 +342,7 @@ export function ApprovalDetailSheet({
                 className="min-h-11 w-full cursor-pointer sm:min-h-9 sm:w-auto"
               >
                 {isRetrying ? (
-                  <Loader2Icon data-icon="inline-start" className="animate-spin" />
+                  <Loader2Icon data-icon="inline-start" className="animate-spin motion-reduce:animate-none" />
                 ) : (
                   <RotateCcwIcon data-icon="inline-start" />
                 )}
@@ -303,6 +352,19 @@ export function ApprovalDetailSheet({
           </SheetFooter>
         )}
       </SheetContent>
+      <ConfirmActionDialog
+        open={confirmDeleteOpen}
+        onOpenChange={setConfirmDeleteOpen}
+        title="Hapus draf persetujuan?"
+        description={
+          draft !== null
+            ? `Draf "${draft.title}" akan dihapus secara permanen. Riwayat penghapusan tetap tercatat di Audit Log.`
+            : ''
+        }
+        confirmLabel="Hapus draf"
+        variant="destructive"
+        onConfirm={() => void handleConfirmDelete()}
+      />
     </Sheet>
   );
 }

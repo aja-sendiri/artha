@@ -60,7 +60,7 @@ const SAMPLE_FILE: ContextFileResource = {
   workspace_id: 'ws-1',
   file_name: 'stok-kopi.xlsx',
   source_type: 'xlsx',
-  storage_path: 'u/ws-1/stok-kopi.xlsx',
+  has_storage_file: true,
   mime_type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   file_size: 2048,
   content_hash: 'a'.repeat(64),

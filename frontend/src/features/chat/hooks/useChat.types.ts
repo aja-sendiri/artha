@@ -10,7 +10,6 @@ import type {
 } from '../types/schema';
 import type { UseChatComposerResult } from './useChatComposer';
 import type { UseChatConversationsResult } from './useChatConversations';
-import type { UseChatPoliciesResult } from './useChatPolicies';
 import type { UseChatRewindResult } from './useChatRewind';
 
 export interface UseChatOptions {
@@ -22,7 +21,6 @@ export interface UseChatOptions {
 export interface UseChatResult {
   readonly activeWorkspaceId: string | null;
   readonly conversationsState: UseChatConversationsResult;
-  readonly policiesState: UseChatPoliciesResult;
   readonly activeConversation: ConversationResource | null;
   readonly activeConversationId: string | null;
   readonly messages: readonly ChatMessageResource[];
@@ -36,6 +34,7 @@ export interface UseChatResult {
   readonly hasRunStarted: boolean;
   readonly traceSteps: readonly ChatTraceStep[];
   readonly reasoningSteps: readonly RunReasoningStep[];
+  readonly streamingText: string;
   readonly latestDrafts: readonly ChatDraftSummary[];
   readonly activeAskUser: AskUserPayload | null;
   readonly activeAskUserKey?: string | null;

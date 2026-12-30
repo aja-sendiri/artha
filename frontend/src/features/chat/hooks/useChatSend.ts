@@ -8,6 +8,7 @@ import type {
   ConversationResource,
 } from '../types/schema';
 import { truncateAutoTitle } from '../utils/chat-formatters';
+import type { EntityMentionIds } from '../utils/chat-inventory-trigger';
 import {
   PENDING_NEW_CONVERSATION_ID,
   appendOptimisticUserMessage,
@@ -33,6 +34,7 @@ export interface ExecuteChatSendDeps {
   readonly idempotencyKey: string;
   readonly contextFiles: readonly AttachedContextFile[];
   readonly skillIds?: readonly string[];
+  readonly entityMentions?: EntityMentionIds;
   readonly guard: WorkspaceEpochGuard;
   readonly resetStream: () => void;
   readonly setDetailError: (error: string | null) => void;
@@ -117,6 +119,8 @@ export async function executeChatSend(deps: ExecuteChatSendDeps): Promise<void> 
       mode: deps.mode,
       contextFileIds: deps.contextFiles.map((file) => file.id),
       skillIds: deps.skillIds,
+      productIds: deps.entityMentions?.productIds,
+      contactIds: deps.entityMentions?.contactIds,
       workspaceId: deps.originWorkspaceId,
     });
   } catch (err: unknown) {
@@ -189,6 +193,7 @@ export function useChatSend({
       idempotencyKey: string,
       contextFiles: readonly AttachedContextFile[],
       skillIds: readonly string[] = [],
+      entityMentions?: EntityMentionIds,
     ) => {
       if (activeWorkspaceId === null) {
         throw new Error('Workspace aktif belum tersedia.');
@@ -217,6 +222,7 @@ export function useChatSend({
           idempotencyKey,
           contextFiles,
           skillIds,
+          entityMentions,
           guard,
           resetStream,
           setDetailError: detail.setDetailError,

@@ -155,6 +155,12 @@ export function ApprovalsPage({ approvals }: ApprovalsPageProps) {
     [refresh],
   );
 
+  const handleDraftDeleted = useCallback(() => {
+    setRemoteState(null);
+    closeDraft();
+    refresh();
+  }, [closeDraft, refresh]);
+
   const matchedRemote =
     remoteState !== null &&
     remoteState.draftId === validDraftId &&
@@ -229,6 +235,7 @@ export function ApprovalsPage({ approvals }: ApprovalsPageProps) {
         onRetryDraft={approvals.retryDraft}
         workspaceId={approvals.activeWorkspaceId}
         onDraftSaved={handleDraftSaved}
+        onDraftDeleted={handleDraftDeleted}
         isRetrying={
           activeDetailDraft !== null && approvals.retryingDraftId === activeDetailDraft.id
         }

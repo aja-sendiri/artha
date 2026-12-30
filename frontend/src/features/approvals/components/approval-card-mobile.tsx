@@ -41,7 +41,7 @@ export function ApprovalCardMobile({
       <div
         className={
           onSelectDraft !== undefined
-            ? 'relative flex flex-col gap-2 p-4 transition-colors hover:bg-muted/30'
+            ? 'group relative flex flex-col gap-2 p-4 transition-colors hover:bg-muted/30'
             : 'flex flex-col gap-2 p-4'
         }
       >
@@ -52,7 +52,7 @@ export function ApprovalCardMobile({
                 <button
                   type="button"
                   onClick={() => onSelectDraft(draft)}
-                  className="cursor-pointer text-left after:absolute after:inset-0 focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                  className="cursor-pointer text-left transition-colors group-hover:text-primary after:absolute after:inset-0 focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                 >
                   {draft.title}
                 </button>
@@ -67,7 +67,7 @@ export function ApprovalCardMobile({
           {onSelectDraft !== undefined && (
             <ChevronRightIcon
               aria-hidden="true"
-              className="mt-0.5 size-4 shrink-0 text-muted-foreground/70"
+              className="mt-0.5 size-4 shrink-0 text-muted-foreground/70 transition-colors group-hover:text-primary"
             />
           )}
         </div>
@@ -129,7 +129,7 @@ export function ApprovalCardMobile({
             className="min-h-11 w-full cursor-pointer bg-background disabled:cursor-not-allowed"
           >
             {isRetrying ? (
-              <Loader2Icon data-icon="inline-start" className="animate-spin" />
+              <Loader2Icon data-icon="inline-start" className="animate-spin motion-reduce:animate-none" />
             ) : (
               <RotateCcwIcon data-icon="inline-start" />
             )}

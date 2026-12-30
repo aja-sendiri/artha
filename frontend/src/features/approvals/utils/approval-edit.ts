@@ -19,8 +19,10 @@ export interface ApprovalEditForm {
   readonly referenceNo: string;
   readonly dueDate: string;
   readonly message: string;
+  readonly messageHtml: string;
   readonly emailSubject: string;
   readonly emailBody: string;
+  readonly emailBodyHtml: string;
   readonly items: readonly ApprovalEditItem[];
   readonly removedItems: readonly number[];
 }
@@ -33,8 +35,10 @@ export interface ApprovalEditBody {
   readonly reference_no?: string;
   readonly due_date?: string;
   readonly message?: string;
+  readonly message_html?: string;
   readonly email_subject?: string;
   readonly email_body?: string;
+  readonly email_body_html?: string;
   readonly items?: ReadonlyArray<{
     readonly index: number;
     readonly name?: string;
@@ -73,8 +77,10 @@ export function toApprovalEditForm(draft: ActionDraft): ApprovalEditForm {
     referenceNo: toText(payload.reference_no),
     dueDate: toText(payload.due_date),
     message: toText(payload.message),
+    messageHtml: toText(payload.message_html),
     emailSubject: toText(payload.email_subject),
     emailBody: toText(payload.email_body),
+    emailBodyHtml: toText(payload.email_body_html),
     items: rawItems.flatMap((raw, index) => {
       const parsed = payloadItemSchema.safeParse(raw);
       if (!parsed.success) {
@@ -157,9 +163,11 @@ export function buildApprovalEditBody(
           due_date: form.dueDate,
         }
       : {}),
-    ...(fields.isMessage ? { message: form.message } : {}),
+    ...(fields.isMessage ? { message: form.message, message_html: form.messageHtml } : {}),
     ...(fields.hasEmailSubject ? { email_subject: form.emailSubject } : {}),
-    ...(fields.hasEmailBody ? { email_body: form.emailBody } : {}),
+    ...(fields.hasEmailBody
+      ? { email_body: form.emailBody, email_body_html: form.emailBodyHtml }
+      : {}),
     ...(form.items.length > 0
       ? {
           items: form.items.map((item) => ({

@@ -149,7 +149,7 @@ export function ChatTracePanel({
                 <Loader2Icon className="size-3.5 animate-spin text-primary motion-reduce:animate-none" />
               ) : isWaitingInput ? (
                 <ClockIcon
-                  className="size-3.5 text-amber-600 dark:text-amber-400"
+                  className="size-3.5 text-warning"
                   aria-hidden="true"
                 />
               ) : runStatus === 'failed' ? (
@@ -162,7 +162,7 @@ export function ChatTracePanel({
             </TraceIcon>
             <TraceTitle
               className={
-                isWaitingInput ? 'text-amber-700 dark:text-amber-300' : undefined
+                isWaitingInput ? 'text-warning-soft-foreground' : undefined
               }
             >
               {summaryTitle}

@@ -3,15 +3,19 @@ import { isNotFoundPreferenceError } from '@/lib/preferences-api';
 import { getConversationById } from '../api/getConversationById';
 import type {
   AgentMode,
-  AgentRunResource,
+  ChatDraftStatusSnapshot,
   ChatMessageResource,
+  ConversationDetailResource,
   ConversationResource,
 } from '../types/schema';
 
 export interface UseChatConversationDetailOptions {
   readonly activeWorkspaceId: string | null;
   readonly conversationId: string | null;
-  readonly onLoadedRun?: (run: AgentRunResource | null, signal: AbortSignal) => void;
+  readonly onLoadedRun?: (
+    detail: ConversationDetailResource,
+    signal: AbortSignal,
+  ) => Promise<void> | void;
   readonly onLoadedConversation?: (conversation: ConversationResource) => void;
   readonly onModeResolved?: (mode: AgentMode) => void;
   readonly onNotFound?: (conversationId: string) => boolean;
@@ -22,6 +26,10 @@ export interface UseChatConversationDetailResult {
   readonly setActiveConversation: React.Dispatch<React.SetStateAction<ConversationResource | null>>;
   readonly messages: readonly ChatMessageResource[];
   readonly setMessages: React.Dispatch<React.SetStateAction<readonly ChatMessageResource[]>>;
+  readonly draftStatuses: Readonly<Record<string, ChatDraftStatusSnapshot>> | undefined;
+  readonly setDraftStatuses: React.Dispatch<
+    React.SetStateAction<Readonly<Record<string, ChatDraftStatusSnapshot>> | undefined>
+  >;
   readonly detailLoading: boolean;
   readonly detailError: string | null;
   readonly setDetailError: React.Dispatch<React.SetStateAction<string | null>>;
@@ -42,6 +50,9 @@ export function useChatConversationDetail({
   const [activeConversation, setActiveConversation] =
     useState<ConversationResource | null>(null);
   const [messages, setMessages] = useState<readonly ChatMessageResource[]>([]);
+  const [draftStatuses, setDraftStatuses] = useState<
+    Readonly<Record<string, ChatDraftStatusSnapshot>> | undefined
+  >(undefined);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState<string | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
@@ -83,6 +94,7 @@ export function useChatConversationDetail({
     setPrevWorkspaceId(activeWorkspaceId);
     setActiveConversation(null);
     setMessages([]);
+    setDraftStatuses(undefined);
     setDetailError(null);
     setDetailLoading(activeWorkspaceId !== null && conversationId !== null);
   }
@@ -92,10 +104,12 @@ export function useChatConversationDetail({
     if (conversationId === null) {
       setActiveConversation(null);
       setMessages([]);
+      setDraftStatuses(undefined);
       setDetailError(null);
       setDetailLoading(false);
     } else if (activeConversation?.id !== conversationId) {
       setMessages([]);
+      setDraftStatuses(undefined);
       setDetailLoading(true);
       setDetailError(null);
     }
@@ -116,6 +130,15 @@ export function useChatConversationDetail({
     setDetailLoading(true);
     setDetailError(null);
 
+    const commitDetail = (detail: ConversationDetailResource) => {
+      setActiveConversation(detail.conversation);
+      setMessages(detail.messages);
+      setDraftStatuses(detail.draft_statuses);
+      onModeResolvedRef.current?.(detail.conversation.mode ?? 'manual');
+      onLoadedConversationRef.current?.(detail.conversation);
+      setDetailLoading(false);
+    };
+
     void getConversationById({
       id: conversationId,
       limit: 100,
@@ -126,11 +149,17 @@ export function useChatConversationDetail({
         if (controller.signal.aborted) {
           return;
         }
-        setActiveConversation(detail.conversation);
-        setMessages(detail.messages);
-        onModeResolvedRef.current?.(detail.conversation.mode ?? 'manual');
-        onLoadedConversationRef.current?.(detail.conversation);
-        onLoadedRunRef.current?.(detail.latest_run, controller.signal);
+        const maybePromise = onLoadedRunRef.current?.(detail, controller.signal);
+        if (maybePromise === undefined) {
+          commitDetail(detail);
+          return;
+        }
+        return maybePromise.then(() => {
+          if (controller.signal.aborted) {
+            return;
+          }
+          commitDetail(detail);
+        });
       })
       .catch((err: unknown) => {
         if (controller.signal.aborted || (err instanceof Error && err.name === 'AbortError')) {
@@ -138,16 +167,14 @@ export function useChatConversationDetail({
         }
         setActiveConversation(null);
         setMessages([]);
+        setDraftStatuses(undefined);
         if (isNotFoundPreferenceError(err) && onNotFoundRef.current?.(conversationId) === true) {
           setDetailError(null);
+          setDetailLoading(false);
           return;
         }
         setDetailError(err instanceof Error ? err.message : 'Gagal memuat percakapan.');
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) {
-          setDetailLoading(false);
-        }
+        setDetailLoading(false);
       });
 
     return () => {
@@ -175,6 +202,7 @@ export function useChatConversationDetail({
           }
           setActiveConversation(detail.conversation);
           setMessages(detail.messages);
+          setDraftStatuses(detail.draft_statuses);
           onModeResolvedRef.current?.(detail.conversation.mode ?? 'manual');
           onLoadedConversationRef.current?.(detail.conversation);
         })
@@ -192,6 +220,8 @@ export function useChatConversationDetail({
     setActiveConversation,
     messages,
     setMessages,
+    draftStatuses,
+    setDraftStatuses,
     detailLoading,
     detailError,
     setDetailError,

@@ -2,10 +2,12 @@ import { describe, expect, test } from 'bun:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router';
+import { TooltipProvider } from '@/components/ui/tooltip';
 import { buildDecisionBody } from '@/features/approvals/api/decideApproval';
 import { ChatAskUserCard } from '@/features/chat/components/chat-ask-user-card';
 import { ChatDraftCard } from '@/features/chat/components/chat-draft-card';
 import { ChatModeSelector } from '@/features/chat/components/chat-mode-selector';
+import { ChatThreadMobile } from '@/features/chat/components/chat-thread-mobile';
 import {
   MAX_CONVERSATION_TITLE_CHARS,
   PENDING_NEW_CONVERSATION_ID,
@@ -161,6 +163,45 @@ describe('chat integration contracts, modes, and cards', () => {
     );
     expect(rejectedDraftHtml).toContain('Ditolak');
     expect(rejectedDraftHtml).toContain('data-variant="destructive"');
+
+    const unresolvedDraftHtml = renderToStaticMarkup(
+      createElement(
+        MemoryRouter,
+        null,
+        createElement(ChatDraftCard, {
+          draft: {
+            draftId: SAMPLE_DRAFT_ID,
+            actionType: 'followup_message',
+            title: 'Email uji coba ke Marpell',
+            summary: 'Kirim email uji coba',
+            status: 'pending_review',
+            statusResolved: false,
+          },
+        }),
+      ),
+    );
+    expect(unresolvedDraftHtml).not.toContain('Izinkan sekali');
+    expect(unresolvedDraftHtml).not.toContain('Menunggu persetujuan');
+
+    const hydratedApprovedDraftHtml = renderToStaticMarkup(
+      createElement(
+        MemoryRouter,
+        null,
+        createElement(ChatDraftCard, {
+          draft: {
+            draftId: SAMPLE_DRAFT_ID,
+            actionType: 'followup_message',
+            title: 'Email uji coba ke Marpell',
+            summary: 'Kirim email uji coba',
+            status: 'approved',
+            statusResolved: true,
+          },
+        }),
+      ),
+    );
+    expect(hydratedApprovedDraftHtml).toContain('Disetujui');
+    expect(hydratedApprovedDraftHtml).not.toContain('Izinkan sekali');
+    expect(hydratedApprovedDraftHtml).not.toContain('Tolak');
 
     const askHtml = renderToStaticMarkup(
       createElement(ChatAskUserCard, {
@@ -466,5 +507,49 @@ describe('chat integration contracts, modes, and cards', () => {
 
     await runScenario(() => undefined, 'c-fresh');
     expect(inserted).toEqual(['c-fresh']);
+  });
+
+  test('ChatThreadMobile renders completed assistant replies with fade-in and no raw streaming', () => {
+    const messages: readonly ChatMessageResource[] = [
+      {
+        id: '11111111-1111-4111-8111-111111111111',
+        conversation_id: '22222222-2222-4222-8222-222222222222',
+        role: 'user',
+        content: 'Halo Artha',
+        parts: [{ type: 'text', text: 'Halo Artha' }],
+        metadata: {},
+        created_at: '2026-12-30T10:00:00.000Z',
+      },
+      {
+        id: '44444444-4444-4444-8444-444444444444',
+        conversation_id: '22222222-2222-4222-8222-222222222222',
+        role: 'assistant',
+        content: 'Halo! Ada yang bisa dibantu?',
+        parts: [{ type: 'text', text: 'Halo! Ada yang bisa dibantu?' }],
+        metadata: {},
+        created_at: '2026-12-30T10:00:05.000Z',
+      },
+    ];
+    const html = renderToStaticMarkup(
+      createElement(
+        TooltipProvider,
+        null,
+        createElement(ChatThreadMobile, {
+          workspaceId: '33333333-3333-4333-8333-333333333333',
+          messages,
+          loading: false,
+          error: null,
+          onRetry: () => {},
+          onRetryStream: () => {},
+          runStatus: 'completed',
+          traceSteps: [],
+          latestDrafts: [],
+          streamError: null,
+          onDraftDecision: () => {},
+        }),
+      ),
+    );
+    expect(html).toContain('Halo! Ada yang bisa dibantu?');
+    expect(html).toContain('chat-message-fade-in');
   });
 });

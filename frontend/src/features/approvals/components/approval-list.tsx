@@ -190,18 +190,19 @@ export function ApprovalList({
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      <ApprovalToolbar
-        actionTypeFilter={actionTypeFilter}
-        onActionTypeFilterChange={onActionTypeFilterChange}
-        searchQuery={searchQuery}
-        onSearchQueryChange={onSearchQueryChange}
-        onResetFilters={handleResetFilters}
-        isRefreshing={isRefreshing}
-        onRefresh={onRefresh}
-      />
-
       <DataTabs value={activeTab} onValueChange={onTabChange} tabs={tabs}>
-        {renderContent()}
+        <div className="flex min-w-0 flex-col gap-4">
+          <ApprovalToolbar
+            actionTypeFilter={actionTypeFilter}
+            onActionTypeFilterChange={onActionTypeFilterChange}
+            searchQuery={searchQuery}
+            onSearchQueryChange={onSearchQueryChange}
+            onResetFilters={handleResetFilters}
+            isRefreshing={isRefreshing}
+            onRefresh={onRefresh}
+          />
+          {renderContent()}
+        </div>
       </DataTabs>
 
       <ConfirmActionDialog

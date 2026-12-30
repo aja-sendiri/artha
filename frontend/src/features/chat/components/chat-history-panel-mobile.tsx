@@ -99,7 +99,7 @@ export function ChatHistoryPanelMobile({
                 <InputGroupButton
                   size="icon-sm"
                   onClick={handleClearSearch}
-                  aria-label="Hapus pencarian"
+                  aria-label="Hapus pencarian percakapan"
                   className="min-h-11 min-w-11"
                 >
                   <XIcon className="size-4" aria-hidden="true" />

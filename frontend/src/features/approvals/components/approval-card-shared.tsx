@@ -30,7 +30,7 @@ export function renderApprovalStatusBadge(status: ApprovalStatus) {
         ? {
             label: 'Sedang diproses',
             icon: Loader2Icon,
-            iconClassName: 'animate-spin',
+            iconClassName: 'animate-spin motion-reduce:animate-none',
           }
         : {})}
     />
@@ -53,7 +53,7 @@ export function resolveCardNotice(draft: ActionDraft) {
 
   if (draft.duplicate_warning !== null) {
     return (
-      <p className="flex items-start gap-1.5 text-xs leading-relaxed text-amber-800 dark:text-amber-300">
+      <p className="flex items-start gap-1.5 text-xs leading-relaxed text-warning-soft-foreground">
         <TriangleAlertIcon className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
         <span className="line-clamp-2">{draft.duplicate_warning}</span>
       </p>

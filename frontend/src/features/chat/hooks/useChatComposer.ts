@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { getText, type Attachment, type ComposerValue } from '@mirayavandiepen/bricka';
 import {
   contextCreateResourceSchema,
@@ -16,6 +16,10 @@ import {
   extractSkillIdsFromValue,
   mergeUniqueContextFiles,
 } from '../utils/chat-composer-triggers';
+import {
+  extractEntityMentionIdsFromValue,
+  type EntityMentionIds,
+} from '../utils/chat-inventory-trigger';
 
 export interface UseChatComposerOptions {
   readonly storageKey: string | null;
@@ -25,6 +29,7 @@ export interface UseChatComposerOptions {
     idempotencyKey: string,
     contextFiles: readonly AttachedContextFile[],
     skillIds?: readonly string[],
+    entityMentions?: EntityMentionIds,
   ) => Promise<void>;
   readonly onUploadFile?: (file: File) => Promise<ContextCreateResource>;
 }
@@ -91,6 +96,10 @@ export function useChatComposer({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const pendingLockRef = useRef(false);
+  const storageKeyRef = useRef(storageKey);
+  useLayoutEffect(() => {
+    storageKeyRef.current = storageKey;
+  }, [storageKey]);
 
   if (composerText.key !== storageKey) {
     setComposerText({ key: storageKey, value: readComposerText(storageKey) });
@@ -154,8 +163,12 @@ export function useChatComposer({
         };
         setAttachments((prev) => [...prev, nextAttachment]);
 
+        const originStorageKey = storageKeyRef.current;
         void onUploadFile(file)
           .then((result) => {
+            if (storageKeyRef.current !== originStorageKey) {
+              return;
+            }
             setAttachments((prev) =>
               prev.map((item) =>
                 item.id === attachmentId
@@ -165,6 +178,9 @@ export function useChatComposer({
             );
           })
           .catch((err: unknown) => {
+            if (storageKeyRef.current !== originStorageKey) {
+              return;
+            }
             const message =
               err instanceof Error ? err.message : `Gagal mengunggah "${file.name}".`;
             setSubmitError(message);
@@ -185,7 +201,13 @@ export function useChatComposer({
     async (rawText: string) => {
       const trimmed = rawText.trim();
       const skillIds = extractSkillIdsFromValue(value);
-      if ((trimmed === '' && skillIds.length === 0) || trimmed.length > CHAT_MAX_MESSAGE_LENGTH) {
+      const entityMentions = extractEntityMentionIdsFromValue(value);
+      const hasMentions =
+        entityMentions.productIds.length > 0 || entityMentions.contactIds.length > 0;
+      if (
+        (trimmed === '' && skillIds.length === 0 && !hasMentions) ||
+        trimmed.length > CHAT_MAX_MESSAGE_LENGTH
+      ) {
         return;
       }
       if (isStreaming || isUploadingFiles || pendingLockRef.current) {
@@ -197,14 +219,25 @@ export function useChatComposer({
       const uploadedFiles = extractAttachedContextFiles(attachments);
       const mentionedFiles = extractMentionedContextFiles(value);
       const contextFiles = mergeUniqueContextFiles(uploadedFiles, mentionedFiles);
+      const originStorageKey = storageKeyRef.current;
       try {
-        await onSendMessage(trimmed, createIdempotencyKey(), contextFiles, skillIds);
-        setValue([]);
-        setAttachments([]);
+        await onSendMessage(
+          trimmed,
+          createIdempotencyKey(),
+          contextFiles,
+          skillIds,
+          entityMentions,
+        );
+        if (storageKeyRef.current === originStorageKey) {
+          setValue([]);
+          setAttachments([]);
+        }
       } catch (err: unknown) {
-        const message =
-          err instanceof Error ? err.message : 'Gagal mengirim pesan. Coba lagi.';
-        setSubmitError(message);
+        if (storageKeyRef.current === originStorageKey) {
+          const message =
+            err instanceof Error ? err.message : 'Gagal mengirim pesan. Coba lagi.';
+          setSubmitError(message);
+        }
       } finally {
         pendingLockRef.current = false;
         setIsSubmitting(false);

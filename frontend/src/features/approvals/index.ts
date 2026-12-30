@@ -80,7 +80,6 @@ export type {
   PendingDecision,
   UseApprovalsResult,
 } from './hooks/useApprovals';
-export { ApprovalsPage } from './pages/approvals.page';
 export {
   actionDraftDetailSchema,
   actionDraftSchema,

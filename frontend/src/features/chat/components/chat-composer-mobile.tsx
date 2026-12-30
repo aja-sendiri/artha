@@ -83,7 +83,7 @@ export function ChatComposerMobile({
           ) : null}
         </div>
         {duplicateWarning !== null ? (
-          <p role="status" className="px-1 text-xs font-medium text-amber-700 dark:text-amber-400">
+          <p role="status" className="px-1 text-xs font-medium text-warning-soft-foreground">
             {duplicateWarning}
           </p>
         ) : null}
@@ -94,7 +94,7 @@ export function ChatComposerMobile({
         ) : null}
         <ChatComposerPrimitive
           maxLength={CHAT_MAX_MESSAGE_LENGTH}
-          placeholder="@ untuk file, / untuk skills"
+          placeholder="@ file, / skills, # stok & kontak"
           disabled={disabled || isSubmitting || isCancelling}
           isStreaming={isStreaming}
           submitDisabled={isOverLimit || isSubmitting}

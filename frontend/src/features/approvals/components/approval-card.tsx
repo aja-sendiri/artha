@@ -40,7 +40,7 @@ export function ApprovalCard({
   const canonicalActionLabel = resolveCanonicalActionLabel(draft.action_type);
 
   return (
-    <Card className="overflow-hidden rounded-xl py-0 shadow-none transition-colors duration-150 hover:border-foreground/20 motion-reduce:transition-none">
+    <Card className="group overflow-hidden rounded-xl py-0 shadow-none transition-colors duration-150 hover:border-foreground/20 motion-reduce:transition-none">
       <ApprovalCardMobile
         draft={draft}
         riskLevel={riskLevel}
@@ -66,7 +66,7 @@ export function ApprovalCard({
                 <button
                   type="button"
                   onClick={() => onSelectDraft(draft)}
-                  className="cursor-pointer text-left hover:text-primary after:absolute after:inset-0 focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                  className="cursor-pointer text-left transition-colors duration-150 group-hover:text-primary after:absolute after:inset-0 focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none motion-reduce:transition-none"
                 >
                   {draft.title}
                 </button>
@@ -134,7 +134,7 @@ export function ApprovalCard({
                   className="min-h-9 cursor-pointer bg-background disabled:cursor-not-allowed"
                 >
                   {isRetrying ? (
-                    <Loader2Icon data-icon="inline-start" className="animate-spin" />
+                    <Loader2Icon data-icon="inline-start" className="animate-spin motion-reduce:animate-none" />
                   ) : (
                     <RotateCcwIcon data-icon="inline-start" />
                   )}
@@ -148,7 +148,7 @@ export function ApprovalCard({
                   size="icon-sm"
                   onClick={() => onSelectDraft(draft)}
                   aria-label={`Lihat detail ${draft.title}`}
-                  className="cursor-pointer text-muted-foreground hover:text-foreground"
+                  className="cursor-pointer text-muted-foreground transition-[color,transform] duration-150 group-hover:translate-x-0.5 group-hover:text-primary motion-reduce:transition-none"
                 >
                   <ChevronRightIcon className="size-4" aria-hidden="true" />
                 </Button>

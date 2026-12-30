@@ -1,5 +1,6 @@
 import {
   extractDraftIdFromSummary,
+  type ChatDraftStatusSnapshot,
   type ChatDraftSummary,
   type ChatTraceStep,
   type ToolCallResource,
@@ -92,8 +93,14 @@ function readOptionalString(
   return typeof value === 'string' && value.trim() !== '' ? value.trim() : null;
 }
 
+export interface ExtractDraftSummariesOptions {
+  readonly isActiveRun?: boolean;
+}
+
 export function extractDraftSummaries(
   steps: readonly ChatTraceStep[],
+  draftStatuses?: Readonly<Record<string, ChatDraftStatusSnapshot>>,
+  options?: ExtractDraftSummariesOptions,
 ): readonly ChatDraftSummary[] {
   const drafts: ChatDraftSummary[] = [];
   const seenIds = new Set<string>();
@@ -107,12 +114,21 @@ export function extractDraftSummaries(
       continue;
     }
     seenIds.add(draftId);
+    const liveSnapshot = draftStatuses?.[draftId];
+    const hasLiveStatus = liveSnapshot !== undefined;
+    const statusResolved = hasLiveStatus
+      ? true
+      : draftStatuses !== undefined && options?.isActiveRun !== true
+        ? false
+        : undefined;
     drafts.push({
       draftId,
       actionType: readOptionalString(step.resultSummary, 'action_type'),
       title: readOptionalString(step.resultSummary, 'title'),
       summary: readOptionalString(step.resultSummary, 'summary'),
-      status: readOptionalString(step.resultSummary, 'status'),
+      status: hasLiveStatus ? liveSnapshot.status : readOptionalString(step.resultSummary, 'status'),
+      ...(hasLiveStatus ? { executionError: liveSnapshot.execution_error ?? null } : {}),
+      ...(statusResolved !== undefined ? { statusResolved } : {}),
       duplicateWarning: readOptionalString(step.resultSummary, 'duplicate_warning'),
       autoApproved: step.resultSummary?.auto_approved === true,
     });
@@ -135,6 +151,16 @@ export function formatActionTypeLabel(actionType: string | null): string {
       return 'Draf Faktur';
     case 'followup_message':
       return 'Pesan Tindak Lanjut';
+    case 'google_sheet_create':
+      return 'Buat Google Sheets';
+    case 'google_sheet_append_rows':
+      return 'Tambah Baris Google Sheets';
+    case 'google_sheet_update_range':
+      return 'Ubah Sel Google Sheets';
+    case 'google_doc_create':
+      return 'Buat Google Docs';
+    case 'google_doc_edit_text':
+      return 'Edit Google Docs';
     default:
       return 'Draf Aksi HITL';
   }

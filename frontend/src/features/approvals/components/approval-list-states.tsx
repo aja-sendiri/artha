@@ -121,7 +121,7 @@ export function ApprovalListError({
           className="min-h-11 w-full cursor-pointer sm:min-h-9 sm:w-auto"
         >
           {isBusy ? (
-            <Loader2Icon data-icon="inline-start" className="animate-spin" />
+            <Loader2Icon data-icon="inline-start" className="animate-spin motion-reduce:animate-none" />
           ) : (
             <RefreshCwIcon data-icon="inline-start" />
           )}
@@ -224,11 +224,11 @@ export function ApprovalListEmpty({
             {hasActiveFilter && (
               <Button
                 type="button"
-                variant="secondary"
+                variant="outline"
                 onClick={onResetFilters}
                 className="min-h-11 w-full cursor-pointer sm:min-h-9 sm:w-auto"
               >
-                Hapus filter
+                Reset filter
               </Button>
             )}
             <Button
@@ -239,7 +239,7 @@ export function ApprovalListEmpty({
               className="min-h-11 w-full cursor-pointer sm:min-h-9 sm:w-auto"
             >
               {isBusy ? (
-                <Loader2Icon data-icon="inline-start" className="animate-spin" />
+                <Loader2Icon data-icon="inline-start" className="animate-spin motion-reduce:animate-none" />
               ) : (
                 <RefreshCwIcon data-icon="inline-start" />
               )}

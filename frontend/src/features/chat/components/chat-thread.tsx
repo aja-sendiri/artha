@@ -84,11 +84,13 @@ export function ChatThread({
   const isRunning = isActiveRunStatus(runStatus);
   const isWaitingInput = isWaitingInputStatus(runStatus);
   const isCancelled = runStatus === 'cancelled';
+  const isFailed = runStatus === 'failed';
   const lastAssistantIndex = findLastAssistantIndex(messages);
   const isLastMessageAssistant = messages[messages.length - 1]?.role === 'assistant';
   const hasTraceContent = traceSteps.length > 0 || reasoningSteps.length > 0;
   const showTraceAtBottom =
     isRunning ||
+    (isFailed && !isLastMessageAssistant) ||
     (isCancelled && !isLastMessageAssistant) ||
     (isWaitingInput && !isLastMessageAssistant) ||
     (lastAssistantIndex === -1 && hasTraceContent);
@@ -96,7 +98,7 @@ export function ChatThread({
     !isRunning &&
     !showTraceAtBottom &&
     lastAssistantIndex !== -1 &&
-    (hasTraceContent || isWaitingInput || isCancelled);
+    (hasTraceContent || isWaitingInput || isCancelled || isFailed);
 
   return (
     <MessageScrollerProvider>

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AlertTriangleIcon,
   ArrowRightIcon,
@@ -17,12 +17,14 @@ import {
   ItemMedia,
   ItemTitle,
 } from '@/components/ui/item';
+import { Skeleton } from '@/components/ui/skeleton';
 import {
   decideApproval,
   type ApprovalPermissionScope,
 } from '@/features/approvals/api/decideApproval';
 import { getApprovalById } from '@/features/approvals/api/getApprovalById';
 import { APPROVALS_FALLBACK_POLL_MS } from '@/features/approvals/hooks/useApprovalsRealtime';
+import { isGoogleWorkspaceActionType } from '@/features/approvals/types/schema';
 import { getMissingEmailWarning } from '@/features/approvals/utils/approval-detail-helpers';
 import { ApiError } from '@/lib/api-client';
 import type { ChatDraftSummary } from '../types/schema';
@@ -71,17 +73,33 @@ export function ChatDraftCard({
   workspaceId = null,
   onDecisionComplete,
 }: ChatDraftCardProps) {
-  const propStatus = draft.status ?? 'pending_review';
-  const [status, setStatus] = useState<string | null>(propStatus);
-  const [prevPropStatus, setPrevPropStatus] = useState<string | null>(propStatus);
-  if (prevPropStatus !== propStatus) {
-    setPrevPropStatus(propStatus);
-    setStatus(propStatus);
-  }
+  const isUnresolved = draft.statusResolved === false;
+  const fallbackStatus = draft.status ?? 'pending_review';
+  const initialStatus = isUnresolved ? null : fallbackStatus;
+  const initialNotice =
+    !isUnresolved && fallbackStatus === 'failed' ? (draft.executionError ?? null) : null;
+  const nextKey = `${draft.draftId}:${String(draft.statusResolved)}:${fallbackStatus}:${draft.executionError ?? ''}`;
+  const [status, setStatus] = useState<string | null>(initialStatus);
+  const [prevKey, setPrevKey] = useState<string>(nextKey);
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(initialNotice);
+  const mountedRef = useRef(true);
+  const workspaceIdRef = useRef(workspaceId);
+  useEffect(() => {
+    workspaceIdRef.current = workspaceId;
+  }, [workspaceId]);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+  if (prevKey !== nextKey) {
+    setPrevKey(nextKey);
+    setStatus(initialStatus);
+    setNotice(initialNotice);
+  }
 
   const refreshStatus = useCallback(
     async (signal?: AbortSignal): Promise<boolean> => {
@@ -100,11 +118,20 @@ export function ChatDraftCard({
         );
         return true;
       } catch {
+        if (signal?.aborted !== true) {
+          setStatus((prev) => prev ?? fallbackStatus);
+        }
         return false;
       }
     },
-    [draft.draftId, workspaceId],
+    [draft.draftId, fallbackStatus, workspaceId],
   );
+
+  const isHydratedTerminal =
+    draft.statusResolved === true &&
+    (fallbackStatus === 'executed' ||
+      fallbackStatus === 'rejected' ||
+      fallbackStatus === 'failed');
 
   useEffect(() => {
     const controller = new AbortController();
@@ -113,13 +140,15 @@ export function ChatDraftCard({
         void refreshStatus(controller.signal);
       }
     };
-    refreshWhenVisible();
+    if (!isHydratedTerminal) {
+      refreshWhenVisible();
+    }
     document.addEventListener('visibilitychange', refreshWhenVisible);
     return () => {
       controller.abort();
       document.removeEventListener('visibilitychange', refreshWhenVisible);
     };
-  }, [refreshStatus]);
+  }, [isHydratedTerminal, refreshStatus]);
 
   const isRunning = status === 'approved' || status === 'executing';
   useEffect(() => {
@@ -142,7 +171,7 @@ export function ChatDraftCard({
   const description =
     draft.summary ?? 'Draf aksi siap ditinjau sebelum dijalankan oleh sistem.';
   const targetUrl = `/approvals?draft=${encodeURIComponent(draft.draftId)}`;
-  const isPending = status === null || status === 'pending_review';
+  const isPending = status === 'pending_review';
 
   const handleDecision = async (
     decision: 'approve' | 'reject',
@@ -151,26 +180,36 @@ export function ChatDraftCard({
     if (submitting) {
       return;
     }
+    const originWorkspaceId = workspaceId;
     setSubmitting(true);
     setErrorMessage(null);
+    const isStale = () => !mountedRef.current || workspaceIdRef.current !== originWorkspaceId;
     try {
       const updated = await decideApproval(
         draft.draftId,
         decision,
         undefined,
-        workspaceId,
+        originWorkspaceId,
         null,
         scope,
       );
+      if (isStale()) {
+        return;
+      }
       setStatus(updated.status);
       setNotice(null);
       onDecisionComplete?.();
     } catch (err: unknown) {
+      if (isStale()) {
+        return;
+      }
       if (err instanceof ApiError && err.status === 401) {
         setErrorMessage('Sesi Anda telah berakhir. Silakan masuk kembali untuk memberi keputusan.');
       } else if (err instanceof ApiError && err.status === 409) {
         if (!(await refreshStatus())) {
-          setErrorMessage('Status draf ini sudah berubah. Buka halaman Approval untuk melihat status terbaru.');
+          if (!isStale()) {
+            setErrorMessage('Status draf ini sudah berubah. Buka halaman Persetujuan untuk melihat status terbaru.');
+          }
         }
       } else {
         setErrorMessage(
@@ -178,7 +217,9 @@ export function ChatDraftCard({
         );
       }
     } finally {
-      setSubmitting(false);
+      if (!isStale()) {
+        setSubmitting(false);
+      }
     }
   };
 
@@ -200,9 +241,13 @@ export function ChatDraftCard({
               <Badge variant="secondary" className="text-[11px]">
                 {formatActionTypeLabel(draft.actionType)}
               </Badge>
-              <Badge variant={getStatusBadgeVariant(status)} className="text-[11px]">
-                {getStatusBadgeLabel(status, draft.autoApproved)}
-              </Badge>
+              {status === null ? (
+                <Skeleton className="h-5 w-28 rounded-full" />
+              ) : (
+                <Badge variant={getStatusBadgeVariant(status)} className="text-[11px]">
+                  {getStatusBadgeLabel(status, draft.autoApproved)}
+                </Badge>
+              )}
             </div>
             <ItemTitle className="line-clamp-1 text-sm font-semibold text-foreground">
               {title}
@@ -220,7 +265,7 @@ export function ChatDraftCard({
           className="min-h-11 w-full shrink-0 justify-center gap-1.5 sm:min-h-8 sm:w-auto"
         >
           <Link to={targetUrl}>
-            Buka di Approval
+            Buka di Persetujuan
             <ArrowRightIcon className="size-3.5" aria-hidden="true" />
           </Link>
         </Button>
@@ -258,26 +303,30 @@ export function ChatDraftCard({
             <CheckIcon className="size-3.5" aria-hidden="true" />
             Izinkan sekali
           </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={submitting}
-            onClick={() => void handleDecision('approve', 'session')}
-            className="min-h-11 cursor-pointer disabled:cursor-not-allowed sm:min-h-8"
-          >
-            Izinkan sesi ini
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={submitting}
-            onClick={() => void handleDecision('approve', 'always')}
-            className="min-h-11 cursor-pointer disabled:cursor-not-allowed sm:min-h-8"
-          >
-            Selalu izinkan
-          </Button>
+          {!isGoogleWorkspaceActionType(draft.actionType ?? '') ? (
+            <>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={submitting}
+                onClick={() => void handleDecision('approve', 'session')}
+                className="min-h-11 cursor-pointer disabled:cursor-not-allowed sm:min-h-8"
+              >
+                Izinkan sesi ini
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={submitting}
+                onClick={() => void handleDecision('approve', 'always')}
+                className="min-h-11 cursor-pointer disabled:cursor-not-allowed sm:min-h-8"
+              >
+                Selalu izinkan
+              </Button>
+            </>
+          ) : null}
           <Button
             type="button"
             variant="ghost"

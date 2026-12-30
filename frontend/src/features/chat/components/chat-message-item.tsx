@@ -58,7 +58,10 @@ export const ChatMessageItem = memo(function ChatMessageItem({
   );
 
   return (
-    <Message align={isUser ? 'end' : 'start'} className="w-full">
+    <Message
+      align={isUser ? 'end' : 'start'}
+      className={cn('w-full', !isUser && 'chat-message-fade-in')}
+    >
       <MessageContent className={cn('gap-1.5', isUser ? 'items-end' : 'items-start')}>
         {isUser && contextFiles.length > 0 ? (
           <div className="flex max-w-[85%] flex-wrap justify-end gap-1.5 md:max-w-[75%]">

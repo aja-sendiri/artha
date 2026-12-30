@@ -146,11 +146,23 @@ describe('chat Zod schemas and type guards', () => {
       conversation: sampleConversation,
       messages: [sampleMessage],
       latest_run: sampleRun,
+      latest_run_tool_calls: [sampleToolCall],
+      latest_run_reasoning_steps: [{ step_number: 1, text: 'Memeriksa stok produk.' }],
+      draft_statuses: {
+        [SAMPLE_DRAFT_ID]: {
+          status: 'approved',
+          execution_error: null,
+        },
+      },
     };
     expect(conversationDetailResourceSchema.safeParse(detailPayload).success).toBe(true);
     expect(isConversationDetailResource(detailPayload)).toBe(true);
     expect(
-      isConversationDetailResource({ ...detailPayload, latest_run: null }),
+      isConversationDetailResource({
+        conversation: sampleConversation,
+        messages: [sampleMessage],
+        latest_run: null,
+      }),
     ).toBe(true);
 
     const runDetailPayload = { run: sampleRun, tool_calls: [sampleToolCall] };
@@ -328,6 +340,56 @@ describe('tool mapping, labels, and run event reducer', () => {
         title: 'PO Biji Kopi',
         summary: 'Pesan 10 kg biji kopi',
         status: null,
+        duplicateWarning: null,
+        autoApproved: false,
+      },
+    ]);
+
+    const stalePendingStep: ChatTraceStep = {
+      ...draftStep,
+      resultSummary: {
+        ...draftStep.resultSummary,
+        status: 'pending_review',
+      },
+    };
+    expect(
+      extractDraftSummaries([stalePendingStep], {
+        [SAMPLE_DRAFT_ID]: { status: 'approved', execution_error: null },
+      }),
+    ).toEqual([
+      {
+        draftId: SAMPLE_DRAFT_ID,
+        actionType: 'purchase_order_draft',
+        title: 'PO Biji Kopi',
+        summary: 'Pesan 10 kg biji kopi',
+        status: 'approved',
+        executionError: null,
+        statusResolved: true,
+        duplicateWarning: null,
+        autoApproved: false,
+      },
+    ]);
+
+    expect(extractDraftSummaries([stalePendingStep], {}, { isActiveRun: false })).toEqual([
+      {
+        draftId: SAMPLE_DRAFT_ID,
+        actionType: 'purchase_order_draft',
+        title: 'PO Biji Kopi',
+        summary: 'Pesan 10 kg biji kopi',
+        status: 'pending_review',
+        statusResolved: false,
+        duplicateWarning: null,
+        autoApproved: false,
+      },
+    ]);
+
+    expect(extractDraftSummaries([stalePendingStep], {}, { isActiveRun: true })).toEqual([
+      {
+        draftId: SAMPLE_DRAFT_ID,
+        actionType: 'purchase_order_draft',
+        title: 'PO Biji Kopi',
+        summary: 'Pesan 10 kg biji kopi',
+        status: 'pending_review',
         duplicateWarning: null,
         autoApproved: false,
       },

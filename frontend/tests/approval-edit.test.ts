@@ -1,4 +1,9 @@
 import { describe, expect, test } from 'bun:test';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { plainTextToRichHtml, sanitizeLinkHref } from '../src/components/custom/rich-text-utils';
+import { ApprovalPayloadPreview } from '../src/features/approvals/components/approval-payload-preview';
+import { SafeRichText } from '../src/features/approvals/components/safe-rich-text';
 import type { ActionDraft } from '../src/features/approvals/types/schema';
 import {
   buildApprovalEditBody,
@@ -6,6 +11,7 @@ import {
   toApprovalEditForm,
   updateApprovalEditItem,
 } from '../src/features/approvals/utils/approval-edit';
+import { parsePayloadPreview } from '../src/features/approvals/utils/approval-formatters';
 
 const DRAFT: ActionDraft = {
   id: '11111111-1111-4111-8111-111111111111',
@@ -69,5 +75,77 @@ describe('approval edit form', () => {
       summary: '',
       items: [{ index: 0, qty: -3, reason: 'Rusak' }],
     });
+  });
+
+  test('carries message_html and email_body_html cleanly and hides them from fallbackEntries', () => {
+    const draft: ActionDraft = {
+      ...DRAFT,
+      action_type: 'followup_message',
+      total_amount: null,
+      payload: {
+        channel: 'email',
+        message: 'Halo Dico',
+        message_html: '<p>Halo <strong>Dico</strong></p>',
+      },
+    };
+    const form = toApprovalEditForm(draft);
+    expect(form.messageHtml).toBe('<p>Halo <strong>Dico</strong></p>');
+    expect(buildApprovalEditBody(draft, form)).toEqual({
+      expected_updated_at: draft.updated_at,
+      title: 'PO Gula',
+      summary: '',
+      message: 'Halo Dico',
+      message_html: '<p>Halo <strong>Dico</strong></p>',
+    });
+
+    const preview = parsePayloadPreview(draft.payload);
+    expect(preview.messageHtml).toBe('<p>Halo <strong>Dico</strong></p>');
+    expect(preview.fallbackEntries).toEqual([]);
+  });
+
+  test('renders email_body_html via SafeRichText on PO drafts and hides raw email_body from fallbackEntries', () => {
+    const draft: ActionDraft = {
+      ...DRAFT,
+      payload: {
+        items: [{ name: 'Kopi', qty: 2, unit_price: 50000 }],
+        email_subject: 'PO Kopi',
+        email_body: 'Mohon kirim segera.',
+        email_body_html: '<p>Mohon <strong>kirim segera</strong>.</p>',
+      },
+    };
+    const preview = parsePayloadPreview(draft.payload);
+    expect(preview.emailBody).toBe('Mohon kirim segera.');
+    expect(preview.emailBodyHtml).toBe('<p>Mohon <strong>kirim segera</strong>.</p>');
+    expect(preview.fallbackEntries.map((entry) => entry.key)).not.toContain('email_body');
+    expect(preview.fallbackEntries.map((entry) => entry.key)).not.toContain('email_body_html');
+
+    const html = renderToStaticMarkup(createElement(ApprovalPayloadPreview, { draft }));
+    expect(html).toContain('Isi email');
+    expect(html).toContain('<strong>kirim segera</strong>');
+  });
+
+  test('converts plain text to escaped HTML paragraphs and validates link URLs', () => {
+    expect(plainTextToRichHtml('Baris 1\nBaris 2\n\nParagraf <2>')).toBe(
+      '<p>Baris 1<br>Baris 2</p><p>Paragraf &lt;2&gt;</p>',
+    );
+    expect(sanitizeLinkHref('contoh.id')).toBe('https://contoh.id');
+    expect(sanitizeLinkHref('mailto:halo@contoh.id')).toBe('mailto:halo@contoh.id');
+    expect(sanitizeLinkHref('javascript:alert(1)')).toBeNull();
+    expect(sanitizeLinkHref('//evil.test')).toBeNull();
+  });
+
+  test('SafeRichText renders safe formatting and strips XSS vectors without dangerouslySetInnerHTML', () => {
+    const html = renderToStaticMarkup(
+      createElement(SafeRichText, {
+        html: '<p>Halo <strong>Dico</strong> <em>test</em> <u>ok</u></p><script>alert(1)</script><a href="javascript:alert(2)">bad</a><a href="https://artha.id">Artha</a><ul><li>Satu</li></ul>',
+      }),
+    );
+    expect(html).toContain('<strong>Dico</strong>');
+    expect(html).toContain('<em>test</em>');
+    expect(html).toContain('<u>ok</u>');
+    expect(html).toContain('<ul><li>Satu</li></ul>');
+    expect(html).toContain('href="https://artha.id"');
+    expect(html).not.toContain('<script');
+    expect(html).not.toContain('javascript:');
   });
 });
