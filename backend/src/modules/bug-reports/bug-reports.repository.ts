@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { AppException } from '../../exceptions/app-exception.js';
+import { isUniqueViolation } from '../../lib/db-helpers.js';
 import { getSupabaseAdmin } from '../../lib/supabase.js';
 import {
   BUG_REPORT_COLUMNS,
@@ -125,6 +126,9 @@ export const defaultBugReportsRepository: BugReportsRepository = {
       .single();
 
     if (error !== null) {
+      if (isUniqueViolation(error)) {
+        throw error;
+      }
       throwSanitizedBugReportsDbError('createForUser', error, 'Gagal menyimpan laporan bug.');
     }
     return parseSingleBugReportRow(data);

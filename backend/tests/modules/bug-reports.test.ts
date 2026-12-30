@@ -51,6 +51,16 @@ function createInMemoryRepo(
       );
     },
     async createForUser(userId, workspaceId, input: CreateBugReportInputDto) {
+      if (
+        rows.some(
+          (row) =>
+            row.user_id === userId &&
+            row.workspace_id === workspaceId &&
+            row.request_id === input.request_id,
+        )
+      ) {
+        throw Object.assign(new Error('duplicate key value violates unique constraint'), { code: '23505' });
+      }
       const now = `2026-12-30T10:00:0${seq}.000Z`;
       const row: BugReportRecord = {
         id: `70000000-0000-4000-8000-00000000000${seq}`,
@@ -297,6 +307,36 @@ describe('bug-reports route', () => {
       }),
     });
     expect(extraRes.status).toBe(400);
+
+    const longHeaderRes = await app.request('/api/bug-reports', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Request-Id': 'x'.repeat(200) },
+      body: JSON.stringify({
+        title: 'Judul valid',
+        description: 'Deskripsi yang cukup panjang.',
+      }),
+    });
+    const longHeaderBody = await longHeaderRes.json();
+    expect(longHeaderRes.status).toBe(201);
+    expect(longHeaderBody.data.request_id.length).toBeLessThanOrEqual(128);
+    expect(longHeaderBody.data.request_id).not.toBe('x'.repeat(200));
+  });
+
+  test('returns the existing report on a concurrent duplicate request_id race', async () => {
+    const repo = createInMemoryRepo();
+    const first = await createBugReport(
+      USER_A,
+      WS_A,
+      { title: 'Laporan race', description: 'Deskripsi laporan race yang cukup panjang.', category: 'other', page_url: null, user_agent: null, request_id: 'req-race' },
+      { repo, enqueueSync: async (p) => p },
+    );
+    const raced = await createBugReport(
+      USER_A,
+      WS_A,
+      { title: 'Laporan race', description: 'Deskripsi laporan race yang cukup panjang.', category: 'other', page_url: null, user_agent: null, request_id: 'req-race' },
+      { repo, enqueueSync: async (p) => p },
+    );
+    expect(raced.id).toBe(first.id);
   });
 
   test('lists only own workspace reports and validates limit', async () => {

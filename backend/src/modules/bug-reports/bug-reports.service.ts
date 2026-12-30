@@ -33,12 +33,14 @@ function resolveEnqueueSync(
   if (deps?.enqueueSync !== undefined) {
     return deps.enqueueSync;
   }
-  if (deps?.jobQueue?.enqueueBugReportSync !== undefined) {
-    const queue = deps.jobQueue;
-    return (payload, options) => queue.enqueueBugReportSync!(payload, options);
+  const queue = deps?.jobQueue ?? getJobQueue();
+  const enqueue = queue.enqueueBugReportSync;
+  if (enqueue === undefined) {
+    return async () => {
+      throw new Error('enqueueBugReportSync is not configured.');
+    };
   }
-  const queue = getJobQueue();
-  return (payload, options) => queue.enqueueBugReportSync!(payload, options);
+  return (payload, options) => enqueue.call(queue, payload, options);
 }
 
 export async function listBugReports(
@@ -107,6 +109,7 @@ export async function createBugReport(
         code,
       }),
     );
+    return report;
   }
   return report;
 }

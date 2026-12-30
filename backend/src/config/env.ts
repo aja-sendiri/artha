@@ -172,7 +172,12 @@ function parseGithubBugRepository(rawRepo: string | undefined): string {
   if (trimmed === '') {
     return DEFAULT_GITHUB_BUG_REPOSITORY;
   }
-  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(trimmed)) {
+  const segments = trimmed.split('/');
+  if (
+    !/^[A-Za-z0-9_-][A-Za-z0-9_.-]*\/[A-Za-z0-9_.-]+$/.test(trimmed) ||
+    segments.length !== 2 ||
+    segments.some((segment) => segment === '.' || segment === '..' || segment === '')
+  ) {
     throw new Error('GITHUB_BUG_REPOSITORY must look like "owner/repo".');
   }
   return trimmed;

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useRef } from 'react';
 import { RefreshCwIcon } from 'lucide-react';
 import { PageHeader } from '@/components/custom/page-header';
 import { Button } from '@/components/ui/button';
@@ -10,40 +10,17 @@ import {
   BugReportsLoadingSkeleton,
 } from '@/features/bug-report/components/bug-reports-list-states';
 import { useBugReports } from '@/features/bug-report/hooks/useBugReports';
-import { isBugReportInProgress } from '@/features/bug-report/utils/bug-report-formatters';
 import { useWorkspace } from '@/features/workspaces';
-
-const POLL_INTERVAL_MS = 8000;
 
 export function BugReportPage() {
   const { activeWorkspaceId } = useWorkspace();
   const { items, showSkeleton, isRefreshing, loadError, retryLoad, submitReport, retryReport } =
     useBugReports(activeWorkspaceId);
   const formCardRef = useRef<HTMLDivElement | null>(null);
-  const [pollCount, setPollCount] = useState(0);
-  const hasInProgress = useMemo(
-    () => items.some((item) => isBugReportInProgress(item.status)),
-    [items],
-  );
-
-  useEffect(() => {
-    if (!hasInProgress) {
-      return;
-    }
-    const timer = setInterval(() => {
-      if (document.visibilityState === 'visible') {
-        retryLoad();
-      }
-    }, POLL_INTERVAL_MS);
-    return () => clearInterval(timer);
-  }, [hasInProgress, retryLoad, pollCount]);
-
-  const handleSubmitted = useCallback(() => {
-    setPollCount((count) => count + 1);
-  }, []);
 
   const focusForm = useCallback(() => {
     formCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    document.getElementById('bug-report-title')?.focus({ preventScroll: true });
   }, []);
 
   return (
@@ -73,7 +50,6 @@ export function BugReportPage() {
           activeWorkspaceId={activeWorkspaceId}
           isRefreshing={isRefreshing}
           onSubmit={submitReport}
-          onSubmitted={handleSubmitted}
         />
       </div>
 
@@ -101,11 +77,11 @@ export function BugReportPage() {
 
         {showSkeleton ? (
           <BugReportsLoadingSkeleton />
-        ) : items.length === 0 ? (
+        ) : loadError === null && items.length === 0 ? (
           <BugReportsEmptyState onStartReport={focusForm} />
-        ) : (
+        ) : items.length > 0 ? (
           <BugReportList items={items} onRetry={retryReport} />
-        )}
+        ) : null}
       </section>
     </div>
   );

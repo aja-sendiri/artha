@@ -60,6 +60,18 @@ export function createPostgresBugReportSyncRepository(): BugReportSyncRepository
       );
     },
 
+    async markEmailWarning(bugReportId, userId, workspaceId, message) {
+      await createBunSqlExecutor(getJobSqlClient()).query(
+        `update public.bug_reports
+         set error_message = $4
+         where id = $1
+           and user_id = $2
+           and workspace_id = $3
+           and status = 'synced'`,
+        [bugReportId, userId, workspaceId, message],
+      );
+    },
+
     async markQueued(bugReportId, userId, workspaceId) {
       await createBunSqlExecutor(getJobSqlClient()).query(
         `update public.bug_reports

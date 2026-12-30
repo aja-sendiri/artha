@@ -214,15 +214,17 @@ export function BugReportList({ items, onRetry }: BugReportListProps) {
                   {retryError}
                 </p>
               ) : null}
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                <span>ID permintaan: {report.request_id}</span>
-                {report.page_url !== null ? <span>Halaman: {report.page_url}</span> : null}
+              <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                <span className="min-w-0 break-all">ID permintaan: {report.request_id}</span>
+                {report.page_url !== null ? (
+                  <span className="min-w-0 break-all">Halaman: {report.page_url}</span>
+                ) : null}
                 {issueUrl !== null ? (
                   <a
                     href={issueUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 font-medium text-primary underline underline-offset-4 hover:text-primary/80 focus-visible:rounded-xs focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
+                    className="inline-flex min-h-11 items-center gap-1 font-medium text-primary underline underline-offset-4 hover:text-primary/80 focus-visible:rounded-xs focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none sm:min-h-0"
                   >
                     <span>
                       Issue GitHub

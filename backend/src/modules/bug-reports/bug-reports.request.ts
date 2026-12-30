@@ -46,6 +46,14 @@ const requestIdSchema = z
       .max(128, 'ID permintaan maksimal 128 karakter.'),
   );
 
+export function sanitizeRequestIdHeader(raw: string | undefined): string | null {
+  if (raw === undefined) {
+    return null;
+  }
+  const parsed = requestIdSchema.safeParse(raw);
+  return parsed.success ? parsed.data : null;
+}
+
 const sanitizedTitleSchema = z
   .string()
   .transform((value) => stripControlAndBidiChars(value, false).trim().replace(/\s+/g, ' '))
@@ -131,7 +139,8 @@ export async function parseCreateBugReportRequest(
     category: parsed.data.category,
     page_url: parsed.data.page_url ?? null,
     user_agent: parsed.data.user_agent ?? null,
-    request_id: parsed.data.request_id ?? fallbackRequestId,
+    request_id:
+      parsed.data.request_id ?? sanitizeRequestIdHeader(fallbackRequestId) ?? crypto.randomUUID(),
   };
 }
 

@@ -28,13 +28,24 @@ export type CreateGithubIssue = (input: CreateGithubIssueInput) => Promise<Githu
 const GITHUB_API_BASE_URL = 'https://api.github.com';
 const GITHUB_TIMEOUT_MS = 15_000;
 const GITHUB_TITLE_MAX = 256;
-const REPOSITORY_PATTERN = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
+const REPOSITORY_PATTERN = /^[A-Za-z0-9_-][A-Za-z0-9_.-]*\/[A-Za-z0-9_.-]+$/;
+
+function isValidRepository(repository: string): boolean {
+  if (!REPOSITORY_PATTERN.test(repository)) {
+    return false;
+  }
+  const [owner, name] = repository.split('/');
+  if (owner === undefined || name === undefined) {
+    return false;
+  }
+  return !/^\.+$/.test(owner) && !/^\.+$/.test(name);
+}
 
 export const createGithubIssue: CreateGithubIssue = async (input) => {
   if (input.token === '') {
     throw new GithubIssueError('Token GitHub belum dikonfigurasi di server.', null, 'missing_token');
   }
-  if (!REPOSITORY_PATTERN.test(input.repository)) {
+  if (!isValidRepository(input.repository)) {
     throw new GithubIssueError('Repositori GitHub tidak valid.', null, 'invalid_repository');
   }
 

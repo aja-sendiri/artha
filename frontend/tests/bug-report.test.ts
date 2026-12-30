@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { apiRequest, type ApiRequestOptions } from '@/lib/api-client';
 import {
   createBugReport as createBugReportApi,
   listBugReports,
@@ -97,13 +98,20 @@ describe('bug-report API and schemas', () => {
 
   test('routes list and create calls through apiRequest with workspace and payload', async () => {
     const calls: Array<{ path: string; options: unknown }> = [];
-    const fakeRequest = (async (path: string, validator: (value: unknown) => boolean, options: unknown) => {
+    const fakeRequest: typeof apiRequest = async <T>(
+      path: string,
+      validator: (value: unknown) => value is T,
+      options?: ApiRequestOptions,
+    ): Promise<T> => {
       calls.push({ path, options });
-      if (validator(Array.isArray([REPORT]) ? { items: [REPORT] } : null)) {
-        return { items: [REPORT] };
+      const candidate = path.includes('retry') || options?.body !== undefined
+        ? REPORT
+        : { items: [REPORT] };
+      if (!validator(candidate)) {
+        throw new Error('Unexpected fake response shape');
       }
-      return REPORT;
-    }) as unknown as Parameters<typeof listBugReports>[1];
+      return candidate;
+    };
 
     const list = await listBugReports({ workspaceId: 'ws-1', limit: 10 }, fakeRequest);
     expect(list.items).toHaveLength(1);

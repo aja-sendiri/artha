@@ -33,7 +33,13 @@ export interface BugReportSyncHandlerDeps {
 }
 
 function escapeMarkdownBlock(value: string): string {
-  return value.replace(/```/g, '`\u200b``');
+  return value
+    .replace(/\r\n?/g, '\n')
+    .replace(/```/g, '`\u200b``')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/@(?=[A-Za-z0-9_-])/g, '@\u200b')
+    .replace(/(!?\[[^\]]*\]\()/g, '$1 ');
 }
 
 function issueTitle(report: BugReportSyncRow): string {
@@ -111,6 +117,19 @@ function isConfigError(error: unknown): boolean {
   );
 }
 
+function isRetryableGithubError(error: unknown): boolean {
+  if (!(error instanceof GithubIssueError)) {
+    return false;
+  }
+  if (error.code === 'network_error') {
+    return true;
+  }
+  return (
+    error.code === 'github_error' &&
+    (error.status === 429 || (error.status !== null && error.status >= 500))
+  );
+}
+
 export function parseNotifyEmails(raw: string): string[] {
   const recipients: string[] = [];
   for (const part of raw.split(',')) {
@@ -164,7 +183,7 @@ export function createBugReportSyncJobHandler(
         await repo.markFailed(reportId, userId, workspaceId, CONFIG_FAILURE_MESSAGE);
         return;
       }
-      if (signal.aborted || job.attempts < job.max_attempts) {
+      if (isRetryableGithubError(error) && !signal.aborted && job.attempts < job.max_attempts) {
         await repo.markQueued(reportId, userId, workspaceId);
         throw error;
       }
@@ -229,7 +248,7 @@ export function createBugReportSyncJobHandler(
       }
     }
     if (failedCount > 0) {
-      await repo.markFailed(reportId, userId, workspaceId, EMAIL_FAILURE_MESSAGE);
+      await repo.markEmailWarning(reportId, userId, workspaceId, EMAIL_FAILURE_MESSAGE);
     }
   };
 }

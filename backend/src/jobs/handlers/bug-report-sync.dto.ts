@@ -39,6 +39,12 @@ export interface BugReportSyncRepository {
     workspaceId: string,
     message: string,
   ): Promise<void>;
+  markEmailWarning(
+    bugReportId: string,
+    userId: string,
+    workspaceId: string,
+    message: string,
+  ): Promise<void>;
   markQueued(bugReportId: string, userId: string, workspaceId: string): Promise<void>;
   updateProgress(jobId: string, workerId: string, progress: number): Promise<void>;
 }

@@ -6,6 +6,7 @@ import {
   parseBugReportIdParam,
   parseCreateBugReportRequest,
   parseListBugReportsQuery,
+  sanitizeRequestIdHeader,
 } from './bug-reports.request.js';
 import {
   toBugReportResource,
@@ -18,11 +19,8 @@ type ScopedContext = Context<{ Variables: WorkspaceVariables }>;
 export interface BugReportsControllerDeps extends BugReportsServiceDeps {}
 
 function resolveRequestId(c: ScopedContext): string {
-  const headerId = c.req.header('X-Request-Id');
-  if (headerId !== undefined && headerId.trim() !== '') {
-    return headerId.trim();
-  }
-  return crypto.randomUUID();
+  const sanitized = sanitizeRequestIdHeader(c.req.header('X-Request-Id'));
+  return sanitized ?? crypto.randomUUID();
 }
 
 export function createBugReportsHandlers(deps: BugReportsControllerDeps = {}) {

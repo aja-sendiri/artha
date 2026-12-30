@@ -6,6 +6,9 @@ import {
   retryBugReport,
 } from '@/features/bug-report/api/bug-reports-api';
 import type { BugReportCategory, BugReportResource } from '@/features/bug-report/types/schema';
+import { isBugReportInProgress } from '@/features/bug-report/utils/bug-report-formatters';
+
+const POLL_INTERVAL_MS = 8000;
 
 interface LoadedBugReportsState {
   readonly workspaceId: string;
@@ -34,6 +37,7 @@ export interface UseBugReportsResult {
 export function useBugReports(activeWorkspaceId: string | null): UseBugReportsResult {
   const [loadedState, setLoadedState] = useState<LoadedBugReportsState | null>(null);
   const [requestKey, setRequestKey] = useState(0);
+  const [pollGeneration, setPollGeneration] = useState(0);
   const activeWorkspaceRef = useRef<string | null>(activeWorkspaceId);
   const workspaceGenRef = useRef(0);
 
@@ -100,6 +104,23 @@ export function useBugReports(activeWorkspaceId: string | null): UseBugReportsRe
   const loadError =
     hasCurrentWorkspaceData && loadedState !== null ? loadedState.error : null;
 
+  const hasInProgress = useMemo(
+    () => items.some((item) => isBugReportInProgress(item.status)),
+    [items],
+  );
+
+  useEffect(() => {
+    if (!hasInProgress) {
+      return;
+    }
+    const timer = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        setRequestKey((prev) => prev + 1);
+      }
+    }, POLL_INTERVAL_MS);
+    return () => clearInterval(timer);
+  }, [hasInProgress, pollGeneration]);
+
   const retryLoad = useCallback(() => {
     setRequestKey((prev) => prev + 1);
   }, []);
@@ -125,9 +146,10 @@ export function useBugReports(activeWorkspaceId: string | null): UseBugReportsRe
         }
         setLoadedState((prev) =>
           prev !== null && prev.workspaceId === originWorkspaceId
-            ? { ...prev, items: [created, ...prev.items] }
+            ? { ...prev, items: [created, ...prev.items.filter((item) => item.id !== created.id)] }
             : prev,
         );
+        setPollGeneration((value) => value + 1);
         toast.success(`Laporan bug ${created.code} berhasil dikirim.`);
         return { ok: true, error: null, created };
       } catch (err: unknown) {

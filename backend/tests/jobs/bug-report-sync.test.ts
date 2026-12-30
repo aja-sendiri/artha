@@ -58,7 +58,14 @@ function makeJob(overrides: Partial<JobRecord> = {}): JobRecord {
 }
 
 function setup(report: BugReportSyncRow | null = makeReport()) {
-  const state = { report, synced: [] as Array<{ number: number; url: string }>, failed: [] as string[], queued: 0, syncing: 0 };
+  const state = {
+    report,
+    synced: [] as Array<{ number: number; url: string }>,
+    failed: [] as string[],
+    emailWarnings: [] as string[],
+    queued: 0,
+    syncing: 0,
+  };
   const repo: BugReportSyncRepository = {
     async findReport() {
       return state.report;
@@ -80,6 +87,9 @@ function setup(report: BugReportSyncRow | null = makeReport()) {
     },
     async markFailed(_id, _userId, _ws, message) {
       state.failed.push(message);
+    },
+    async markEmailWarning(_id, _userId, _ws, message) {
+      state.emailWarnings.push(message);
     },
     async markQueued() {
       state.queued += 1;
@@ -278,8 +288,52 @@ describe('bug_report_sync job handler', () => {
     await handler2({ ...CONTEXT, job: makeJob() });
     expect(emailFail.state.synced).toHaveLength(1);
     expect(delivered).toEqual(['ok@example.com']);
-    expect(emailFail.state.failed).toEqual([
+    expect(emailFail.state.emailWarnings).toEqual([
       'Issue GitHub dibuat, tetapi notifikasi email ke developer gagal terkirim.',
     ]);
+    expect(emailFail.state.failed).toHaveLength(0);
+  });
+
+  test('does not retry non-retryable GitHub client errors', async () => {
+    const { state, repo } = setup();
+    const handler = createBugReportSyncJobHandler({
+      repo,
+      token: 'ghp_test',
+      createIssue: async () => {
+        throw new GithubIssueError('GitHub menolak pembuatan issue (status 422).', 422, 'github_error');
+      },
+      send: async () => 'msg',
+    });
+
+    await handler({ ...CONTEXT, job: makeJob({ attempts: 1 }) });
+    expect(state.queued).toBe(0);
+    expect(state.failed).toHaveLength(1);
+  });
+
+  test('escapes HTML, links, mentions, and fences in the issue body', async () => {
+    const { repo } = setup(
+      makeReport({
+        description:
+          'Lihat ![x](https://evil.test/a.png) dan [klik](https://evil.test) @team <script>alert(1)</script> ```kode```',
+      }),
+    );
+    let body = '';
+    const handler = createBugReportSyncJobHandler({
+      repo,
+      token: 'ghp_test',
+      createIssue: async (input) => {
+        body = input.body;
+        return { number: 1, html_url: 'https://github.com/aja-sendiri/artha/issues/1' };
+      },
+      send: async () => 'msg',
+    });
+    await handler({ ...CONTEXT, job: makeJob() });
+    expect(body).not.toContain('<script>');
+    expect(body).toContain('&lt;script&gt;');
+    expect(body).not.toContain('](https://evil.test');
+    expect(body).not.toContain('](https://evil.test/a.png)');
+    expect(body).toContain(']( https://evil.test');
+    expect(body).toContain('@\u200bteam');
+    expect(body).toContain('`\u200b``');
   });
 });
