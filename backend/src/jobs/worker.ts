@@ -3,6 +3,7 @@ import { env } from '../config/env.js';
 import { createAgentRunJobHandler } from '../modules/chat/agent/run-orchestrator.js';
 import { createExecuteApprovalJobHandler } from './handlers/execute-approval.js';
 import { createBugReportSyncJobHandler } from './handlers/bug-report-sync.js';
+import { startBugReportReconcileScheduler } from './handlers/bug-report-reconcile.js';
 import { supabaseContextsRepository } from '../modules/contexts/contexts.repository.js';
 import { createReadImageJobHandler } from './handlers/read-image.js';
 import { createSendEmailJobHandler } from './handlers/send-email.js';
@@ -123,6 +124,7 @@ export function startWorkerProcess(
     env.aiVisionModel === ''
       ? null
       : startReadImageScheduler(queue, supabaseContextsRepository);
+  const bugReportReconcileScheduler = startBugReportReconcileScheduler();
 
   let shuttingDown = false;
   const handleShutdown = async (): Promise<void> => {
@@ -132,6 +134,7 @@ export function startWorkerProcess(
     shuttingDown = true;
     gmailScheduler.stop();
     scheduledTasksScheduler.stop();
+    bugReportReconcileScheduler.stop();
     imageScheduler?.stop();
     try {
       await runner.stop();
