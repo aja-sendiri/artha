@@ -49,7 +49,7 @@ const SAMPLE_FILE: ContextFileResource = {
   workspace_id: WS_A,
   file_name: 'nota-kopi-mei.pdf',
   source_type: 'pdf',
-  storage_path: `user/${WS_A}/nota-kopi-mei.pdf`,
+  has_storage_file: true,
   mime_type: 'application/pdf',
   file_size: 2048,
   content_hash: 'a'.repeat(64),
@@ -64,7 +64,7 @@ const TEXT_ONLY_FILE: ContextFileResource = {
   id: '20000000-0000-4000-8000-000000000002',
   file_name: 'catatan.txt',
   source_type: 'chat_text',
-  storage_path: null,
+  has_storage_file: false,
   mime_type: 'text/plain',
   file_size: 64,
 };
@@ -272,6 +272,7 @@ describe('files UI components SSR rendering', () => {
         items: [SAMPLE_FILE, TEXT_ONLY_FILE],
         downloadingId: null,
         deletingId: null,
+        onSelect: () => {},
         onDownload: () => {},
         onRequestDelete: () => {},
       }),
@@ -292,17 +293,18 @@ describe('files UI components SSR rendering', () => {
     expect(html).not.toContain(FILE_FAILED_HINT);
   });
 
-  test('explains failed files and hides pagination when one page is enough', () => {
+  test('keeps failed hint out of compact rows and hides pagination when one page is enough', () => {
     const html = renderToStaticMarkup(
       createElement(FilesList, {
         items: [{ ...SAMPLE_FILE, ai_status: 'failed' }],
         downloadingId: null,
         deletingId: null,
+        onSelect: () => {},
         onDownload: () => {},
         onRequestDelete: () => {},
       }),
     );
-    expect(html).toContain(FILE_FAILED_HINT);
+    expect(html).not.toContain(FILE_FAILED_HINT);
     expect(
       renderToStaticMarkup(
         createElement(FilesPagination, {
@@ -361,7 +363,7 @@ describe('files UI components SSR rendering', () => {
       }),
     );
     expect(toolbarHtml).toContain('type="search"');
-    expect(toolbarHtml).toContain('Bersihkan pencarian');
+    expect(toolbarHtml).toContain('Hapus pencarian');
     expect(toolbarHtml).toContain('aria-label="Reset filter"');
     expect(toolbarHtml).toContain('title="Reset filter"');
     expect(toolbarHtml).not.toContain('>Reset filter<');

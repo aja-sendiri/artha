@@ -1,10 +1,5 @@
 import { useCallback } from 'react';
-import { debounce, useQueryStates } from 'nuqs';
-import {
-  DEFAULT_PAGE,
-  DEFAULT_SEARCH_DEBOUNCE_MS,
-  withPageReset,
-} from '@/lib/url-state';
+import { DEFAULT_PAGE, useListQueryState } from '@/lib/url-state';
 import {
   DEFAULT_FILES_LIMIT,
   DEFAULT_FILES_STATUS,
@@ -35,11 +30,8 @@ export interface UseFilesUrlStateResult {
 }
 
 export function useFilesUrlState(): UseFilesUrlStateResult {
-  const [state, setStates] = useQueryStates(filesListParsers, {
-    history: 'replace',
-    shallow: true,
-    clearOnDefault: true,
-  });
+  const { state, setStates, setSearch, setLimit, setFilters } =
+    useListQueryState(filesListParsers);
 
   const q = state.q ?? '';
   const type: FilesTypeFilter = state.type ?? DEFAULT_FILES_TYPE;
@@ -50,67 +42,37 @@ export function useFilesUrlState(): UseFilesUrlStateResult {
   const hasActiveFilters =
     q.trim() !== '' || type !== DEFAULT_FILES_TYPE || status !== DEFAULT_FILES_STATUS;
 
-  const setSearchQuery = useCallback(
-    (nextQuery: string, immediate = false) => {
-      const shouldFlush = immediate || nextQuery.trim() === '';
-      void setStates(withPageReset({ q: nextQuery }), {
-        history: 'replace',
-        shallow: true,
-        limitUrlUpdates: shouldFlush ? undefined : debounce(DEFAULT_SEARCH_DEBOUNCE_MS),
-      });
-    },
-    [setStates],
-  );
-
   const setType = useCallback(
     (nextType: FilesTypeFilter) => {
-      void setStates(withPageReset({ type: nextType }), {
-        history: 'replace',
-        shallow: true,
-      });
+      setFilters({ type: nextType });
     },
-    [setStates],
+    [setFilters],
   );
 
   const setStatus = useCallback(
     (nextStatus: FilesStatusFilter) => {
-      void setStates(withPageReset({ status: nextStatus }), {
-        history: 'replace',
-        shallow: true,
-      });
+      setFilters({ status: nextStatus });
     },
-    [setStates],
+    [setFilters],
   );
 
-  const setLimit = useCallback(
+  const handleLimitChange = useCallback(
     (nextLimit: FilesUrlLimit) => {
-      void setStates(withPageReset({ limit: nextLimit }), {
-        history: 'replace',
-        shallow: true,
-      });
+      setLimit(nextLimit);
     },
-    [setStates],
+    [setLimit],
   );
 
   const setPage = useCallback(
     (nextPage: number) => {
       const clamped = clampFilesPage(nextPage, limit);
-      void setStates(
-        { page: clamped },
-        {
-          history: 'replace',
-          shallow: true,
-        },
-      );
+      void setStates({ page: clamped }, { history: 'replace', shallow: true });
     },
     [limit, setStates],
   );
 
   const resetFilters = useCallback(() => {
-    void setStates(buildFilesResetPatch(), {
-      history: 'replace',
-      shallow: true,
-    });
+    void setStates(buildFilesResetPatch(), { history: 'replace', shallow: true });
   }, [setStates]);
 
   return {
@@ -121,11 +83,11 @@ export function useFilesUrlState(): UseFilesUrlStateResult {
     limit,
     offset,
     hasActiveFilters,
-    setSearchQuery,
+    setSearchQuery: setSearch,
     setType,
     setStatus,
     setPage,
-    setLimit,
+    setLimit: handleLimitChange,
     resetFilters,
   };
 }

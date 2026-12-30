@@ -1,5 +1,7 @@
 import { useCallback, useLayoutEffect, useRef, useState, type ChangeEvent } from 'react';
 import { FolderIcon, RefreshCwIcon, UploadIcon } from 'lucide-react';
+import { toast } from 'sonner';
+import googleDriveIcon from '@/assets/integrations/google-drive.svg';
 import { ConfirmActionDialog } from '@/components/custom/confirm-action-dialog';
 import { DataTabs, type DataTabItem } from '@/components/custom/data-tabs';
 import { PageHeader } from '@/components/custom/page-header';
@@ -18,18 +20,31 @@ import { ChatFileDropOverlay } from '@/features/chat/components/chat-file-drop-o
 import { useChatFileDrop } from '@/features/chat/hooks/useChatFileDrop';
 import type { ContextFileResource } from '@/features/chat/types/schema';
 import { CHAT_ACCEPTED_FILE_TYPES } from '@/features/chat/utils/chat-commands';
-import { useWorkspace } from '@/features/workspaces';
-import { FilesBanners } from '../components/files-banners';
-import { FilesList } from '../components/files-list';
-import { FilesPagination } from '../components/files-pagination';
-import { FilesToolbar } from '../components/files-toolbar';
+import {
+  syncGoogleDriveFile,
+  unlinkGoogleDriveFile,
+  type GoogleDriveFileResource,
+} from '@/features/files/api/googleWorkspaceFiles';
+import {
+  FileDetailSheet,
+  type SelectedFileDetail,
+} from '@/features/files/components/file-detail-sheet';
+import { FilesBanners } from '@/features/files/components/files-banners';
+import { FilesList } from '@/features/files/components/files-list';
+import { FilesPagination } from '@/features/files/components/files-pagination';
+import { FilesToolbar } from '@/features/files/components/files-toolbar';
+import { GoogleDriveFilesSection } from '@/features/files/components/google-drive-files-section';
 import {
   isFilesPageOutOfRange,
   type FilesTypeFilter,
-} from '../hooks/files-url-state';
-import { useFileActions } from '../hooks/useFileActions';
-import { useFilesFeed } from '../hooks/useFilesFeed';
-import { useFilesUrlState } from '../hooks/useFilesUrlState';
+} from '@/features/files/hooks/files-url-state';
+import { useFileActions } from '@/features/files/hooks/useFileActions';
+import { useFilesFeed } from '@/features/files/hooks/useFilesFeed';
+import { useFilesUrlState } from '@/features/files/hooks/useFilesUrlState';
+import { useGoogleDriveFiles } from '@/features/files/hooks/useGoogleDriveFiles';
+import { useGoogleDrivePicker } from '@/features/files/hooks/useGoogleDrivePicker';
+import { useWorkspace } from '@/features/workspaces';
+import { ApiError } from '@/lib/api-client';
 
 const SKELETON_ROWS = [0, 1, 2, 3] as const;
 
@@ -46,7 +61,11 @@ export function FilesPage() {
   const { activeWorkspaceId } = useWorkspace();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const previousWorkspaceIdRef = useRef<string | null>(activeWorkspaceId);
+  const [selectedDetail, setSelectedDetail] = useState<SelectedFileDetail | null>(null);
   const [pendingDelete, setPendingDelete] = useState<ContextFileResource | null>(null);
+  const [pendingUnlink, setPendingUnlink] = useState<GoogleDriveFileResource | null>(null);
+  const [syncingDriveId, setSyncingDriveId] = useState<string | null>(null);
+  const [unlinkingDriveId, setUnlinkingDriveId] = useState<string | null>(null);
 
   const {
     q,
@@ -69,6 +88,10 @@ export function FilesPage() {
     previousWorkspaceIdRef.current = activeWorkspaceId;
     if (previousWorkspaceId !== activeWorkspaceId) {
       setPendingDelete(null);
+      setPendingUnlink(null);
+      setSelectedDetail(null);
+      setSyncingDriveId(null);
+      setUnlinkingDriveId(null);
     }
     if (
       previousWorkspaceId !== null &&
@@ -80,18 +103,18 @@ export function FilesPage() {
     }
   }, [activeWorkspaceId, page, setPage]);
 
-  const feed = useFilesFeed({
-    activeWorkspaceId,
-    type,
-    status,
-    q,
-    limit,
-    offset,
-  });
+  const feed = useFilesFeed({ activeWorkspaceId, type, status, q, limit, offset });
+  const actions = useFileActions({ activeWorkspaceId, onMutated: feed.refresh });
+  const drive = useGoogleDriveFiles(activeWorkspaceId);
 
-  const actions = useFileActions({
-    activeWorkspaceId,
-    onMutated: feed.refresh,
+  const handleDriveMutated = useCallback(() => {
+    drive.reload();
+    feed.refresh();
+  }, [drive, feed]);
+
+  const drivePicker = useGoogleDrivePicker({
+    workspaceId: activeWorkspaceId,
+    onLinked: handleDriveMutated,
   });
 
   const handleSelectedFiles = useCallback(
@@ -106,10 +129,6 @@ export function FilesPage() {
     disabled: actions.isUploading || activeWorkspaceId === null,
   });
 
-  function handleUploadClick(): void {
-    fileInputRef.current?.click();
-  }
-
   function handleFileInputChange(event: ChangeEvent<HTMLInputElement>): void {
     const files = event.target.files ? Array.from(event.target.files) : [];
     event.target.value = '';
@@ -119,27 +138,70 @@ export function FilesPage() {
   }
 
   function handleConfirmDelete(): void {
-    if (pendingDelete === null) {
-      return;
-    }
+    if (pendingDelete === null) return;
     const target = pendingDelete;
     setPendingDelete(null);
     const isLastOnPage = feed.items.length === 1 && page > 1;
     void actions.deleteFile(target).then((deleted) => {
-      if (deleted && isLastOnPage) {
-        setPage(page - 1);
-      }
+      if (deleted && isLastOnPage) setPage(page - 1);
     });
+  }
+
+  async function handleSyncDrive(file: GoogleDriveFileResource): Promise<void> {
+    if (activeWorkspaceId === null) return;
+    const originWorkspaceId = activeWorkspaceId;
+    setSyncingDriveId(file.id);
+    try {
+      await syncGoogleDriveFile(originWorkspaceId, file.id);
+      if (previousWorkspaceIdRef.current !== originWorkspaceId) return;
+      toast.success('Sinkronisasi dijadwalkan', { description: file.file_name });
+      handleDriveMutated();
+    } catch (err: unknown) {
+      if (previousWorkspaceIdRef.current !== originWorkspaceId) return;
+      toast.error(err instanceof ApiError ? err.message : 'Gagal menyinkronkan file.');
+    } finally {
+      if (previousWorkspaceIdRef.current === originWorkspaceId) {
+        setSyncingDriveId(null);
+      }
+    }
+  }
+
+  async function handleConfirmUnlink(): Promise<void> {
+    if (pendingUnlink === null || activeWorkspaceId === null) return;
+    const originWorkspaceId = activeWorkspaceId;
+    const target = pendingUnlink;
+    setPendingUnlink(null);
+    setUnlinkingDriveId(target.id);
+    try {
+      await unlinkGoogleDriveFile(originWorkspaceId, target.id);
+      if (previousWorkspaceIdRef.current !== originWorkspaceId) return;
+      toast.success('Tautan dilepas', {
+        description: `File "${target.file_name}" tetap aman di Google Drive.`,
+      });
+      handleDriveMutated();
+    } catch (err: unknown) {
+      if (previousWorkspaceIdRef.current !== originWorkspaceId) return;
+      toast.error(err instanceof ApiError ? err.message : 'Gagal melepas tautan file.');
+    } finally {
+      if (previousWorkspaceIdRef.current === originWorkspaceId) {
+        setUnlinkingDriveId(null);
+      }
+    }
   }
 
   const outOfRange =
     feed.status === 'ready' && isFilesPageOutOfRange(feed.total, page, limit);
-
   const tabs: readonly DataTabItem<FilesTypeFilter>[] = TYPE_TAB_ITEMS.map((item) =>
-    item.value === type && feed.status === 'ready'
-      ? { ...item, count: feed.total }
-      : item,
+    item.value === type && feed.status === 'ready' ? { ...item, count: feed.total } : item,
   );
+  const selectedIsBusy =
+    selectedDetail?.kind === 'context'
+      ? actions.downloadingId === selectedDetail.file.id ||
+        actions.deletingId === selectedDetail.file.id
+      : selectedDetail?.kind === 'drive'
+        ? syncingDriveId === selectedDetail.file.id ||
+          unlinkingDriveId === selectedDetail.file.id
+        : false;
 
   return (
     <div
@@ -147,7 +209,6 @@ export function FilesPage() {
       {...dragHandlers}
     >
       <ChatFileDropOverlay fixed visible={isDraggingFiles} label="Lepas file untuk mengunggah" />
-
       <input
         ref={fileInputRef}
         type="file"
@@ -162,16 +223,36 @@ export function FilesPage() {
         title="Files"
         description="Simpan nota, dokumen, dan lembar kerja agar bisa dibaca Artha AI."
         trailing={
-          <Button
-            type="button"
-            disabled={actions.isUploading || activeWorkspaceId === null}
-            onClick={handleUploadClick}
-            className="min-h-11 cursor-pointer disabled:cursor-not-allowed sm:min-h-9"
-          >
-            <UploadIcon data-icon="inline-start" />
-            Unggah file
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={drivePicker.isOpening || activeWorkspaceId === null}
+              onClick={() => void drivePicker.openPicker()}
+              className="min-h-11 cursor-pointer disabled:cursor-not-allowed sm:min-h-9"
+            >
+              <img src={googleDriveIcon} alt="" aria-hidden="true" className="size-4 object-contain" />
+              Pilih dari Google Drive
+            </Button>
+            <Button
+              type="button"
+              disabled={actions.isUploading || activeWorkspaceId === null}
+              onClick={() => fileInputRef.current?.click()}
+              className="min-h-11 cursor-pointer disabled:cursor-not-allowed sm:min-h-9"
+            >
+              <UploadIcon data-icon="inline-start" />
+              Unggah file
+            </Button>
+          </div>
         }
+      />
+
+      <GoogleDriveFilesSection
+        workspaceId={activeWorkspaceId}
+        files={drive.files}
+        error={drive.error}
+        onRetry={drive.reload}
+        onSelect={(file) => setSelectedDetail({ kind: 'drive', file })}
       />
 
       <FilesBanners
@@ -281,7 +362,7 @@ export function FilesPage() {
                   <Button
                     type="button"
                     disabled={actions.isUploading || activeWorkspaceId === null}
-                    onClick={handleUploadClick}
+                    onClick={() => fileInputRef.current?.click()}
                     className="min-h-11 cursor-pointer disabled:cursor-not-allowed sm:min-h-9"
                   >
                     <UploadIcon data-icon="inline-start" />
@@ -296,6 +377,7 @@ export function FilesPage() {
                 items={feed.items}
                 downloadingId={actions.downloadingId}
                 deletingId={actions.deletingId}
+                onSelect={(file) => setSelectedDetail({ kind: 'context', file })}
                 onDownload={(file) => {
                   void actions.downloadFile(file);
                 }}
@@ -314,12 +396,33 @@ export function FilesPage() {
         </div>
       </DataTabs>
 
+      <FileDetailSheet
+        selected={selectedDetail}
+        isBusy={selectedIsBusy}
+        isSyncing={
+          selectedDetail?.kind === 'drive' && syncingDriveId === selectedDetail.file.id
+        }
+        onOpenChange={(open) => {
+          if (!open) setSelectedDetail(null);
+        }}
+        onDownload={(file) => {
+          void actions.downloadFile(file);
+        }}
+        onRequestDelete={setPendingDelete}
+        onSyncDrive={(file) => {
+          void handleSyncDrive(file);
+        }}
+        onRelinkDrive={() => {
+          setSelectedDetail(null);
+          void drivePicker.openPicker();
+        }}
+        onRequestUnlinkDrive={setPendingUnlink}
+      />
+
       <ConfirmActionDialog
         open={pendingDelete !== null}
         onOpenChange={(open) => {
-          if (!open) {
-            setPendingDelete(null);
-          }
+          if (!open) setPendingDelete(null);
         }}
         title="Hapus file?"
         description={
@@ -331,6 +434,23 @@ export function FilesPage() {
         cancelLabel="Batal"
         variant="destructive"
         onConfirm={handleConfirmDelete}
+      />
+
+      <ConfirmActionDialog
+        open={pendingUnlink !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingUnlink(null);
+        }}
+        title="Lepas tautan file Google Drive?"
+        description={
+          pendingUnlink !== null
+            ? `Tautan "${pendingUnlink.file_name}" akan dilepas dari workspace ini. File asli di Google Drive tidak dihapus.`
+            : ''
+        }
+        confirmLabel="Lepas tautan"
+        cancelLabel="Batal"
+        variant="destructive"
+        onConfirm={() => void handleConfirmUnlink()}
       />
     </div>
   );

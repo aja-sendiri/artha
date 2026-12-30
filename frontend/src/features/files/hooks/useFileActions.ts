@@ -198,7 +198,7 @@ export function useFileActions({
           workspaceEpochRef.current,
         );
 
-      if (file.storage_path === null || file.storage_path.trim() === '') {
+      if (file.has_storage_file !== true) {
         if (isStale()) {
           return;
         }

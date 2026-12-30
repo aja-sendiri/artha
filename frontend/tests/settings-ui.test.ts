@@ -20,14 +20,18 @@ function renderRow(overrides: Partial<AuditLogs['items'][number]>): string {
   };
   expect(isAuditLogs({ items: [item] })).toBe(true);
   return renderToStaticMarkup(
-    createElement(MemoryRouter, null, createElement(AuditLogRow, { item })),
+    createElement(
+      MemoryRouter,
+      null,
+      createElement(AuditLogRow, { item, onSelect: () => {} }),
+    ),
   );
 }
 
 describe('audit log row', () => {
-  test('links draft events and shows the decision note', () => {
+  test('renders clickable row with label and decision note for AuditLogDetailSheet', () => {
     const html = renderRow({ metadata: { decision_note: 'Harga sudah cocok' } });
-    expect(html).toContain(`/approvals?draft=${DRAFT_ID}`);
+    expect(html).toContain('<button');
     expect(html).toContain('Draf disetujui');
     expect(html).toContain('Harga sudah cocok');
   });
@@ -82,5 +86,23 @@ describe('audit log row', () => {
   test('marks failed events as a problem', () => {
     expect(renderRow({ event: 'email_failed' })).toContain('text-destructive');
     expect(renderRow({ event: 'email_sent' })).not.toContain('text-destructive');
+  });
+
+  test('audit log subject resolution falls back from empty metadata.title to metadata.name', async () => {
+    const { resolveAuditLogSubject } = await import(
+      '@/features/settings/utils/audit-log-helpers'
+    );
+    expect(
+      resolveAuditLogSubject({
+        draft_title: null,
+        metadata: { name: 'Kopi Arabika' },
+      }),
+    ).toBe('Kopi Arabika');
+    expect(
+      resolveAuditLogSubject({
+        draft_title: null,
+        metadata: { title: '   ', name: 'Gula Aren' },
+      }),
+    ).toBe('Gula Aren');
   });
 });

@@ -1,5 +1,6 @@
 import {
   CheckIcon,
+  ChevronRightIcon,
   FileIcon,
   LogOutIcon,
   MailIcon,
@@ -15,7 +16,6 @@ import {
   XIcon,
   type LucideIcon,
 } from 'lucide-react';
-import { Link } from 'react-router';
 import { extractAuditNote, formatAuditEventLabel, formatTimestampId } from '@/features/approvals';
 import type { AuditLogs } from '@/features/settings/types/schema';
 import { cn } from '@/lib/utils';
@@ -33,6 +33,11 @@ const EVENT_ICONS: Record<string, LucideIcon> = {
   approval_deleted: Trash2Icon,
   gmail_connected: MailIcon,
   gmail_disconnected: UnplugIcon,
+  google_workspace_connected: FileIcon,
+  google_workspace_disconnected: UnplugIcon,
+  google_file_linked: FileIcon,
+  google_file_synced: CheckIcon,
+  google_file_unlinked: UnplugIcon,
   policy_revoked: ShieldOffIcon,
   product_created: PackageIcon,
   product_updated: PackageIcon,
@@ -55,7 +60,13 @@ function getAuditDetail(metadata: Record<string, unknown>): string | null {
   return typeof metadata.file_name === 'string' ? metadata.file_name : extractAuditNote(metadata);
 }
 
-export function AuditLogRow({ item }: { readonly item: AuditLogs['items'][number] }) {
+export function AuditLogRow({
+  item,
+  onSelect,
+}: {
+  readonly item: AuditLogs['items'][number];
+  readonly onSelect: (item: AuditLogs['items'][number]) => void;
+}) {
   const Icon = EVENT_ICONS[item.event] ?? FileIcon;
   const subject = getAuditSubject(item);
   const detail = getAuditDetail(item.metadata);
@@ -64,13 +75,13 @@ export function AuditLogRow({ item }: { readonly item: AuditLogs['items'][number
   const isApproved = Icon === CheckIcon;
 
   return (
-    <li className="relative flex min-h-16 items-center gap-3 px-4 py-3 has-[a]:hover:bg-muted/35">
+    <li className="group relative flex min-h-16 items-center gap-3 px-4 py-3 transition-colors duration-150 motion-reduce:transition-none">
       <span
         className={cn(
           'flex size-9 shrink-0 items-center justify-center rounded-lg border',
           isDanger && 'border-border bg-destructive/10 text-destructive',
           isApproved &&
-            'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800/60 dark:bg-emerald-950/60 dark:text-emerald-300',
+            'border-success-border bg-success-soft text-success-soft-foreground',
           !isDanger && !isApproved && 'border-border bg-accent text-accent-foreground',
         )}
       >
@@ -78,22 +89,18 @@ export function AuditLogRow({ item }: { readonly item: AuditLogs['items'][number
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-0.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
         <div className="flex min-w-0 flex-col gap-0.5">
-          {item.draft_title !== null && item.entity_id !== null ? (
-            <Link
-              to={`/approvals?draft=${encodeURIComponent(item.entity_id)}`}
-              className="text-sm font-medium outline-none after:absolute after:inset-0 after:content-[''] focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset"
-            >
-              {label}
-              <span className="sr-only">, lihat draf</span>
-            </Link>
-          ) : (
-            <span className="text-sm font-medium">{label}</span>
-          )}
+          <button
+            type="button"
+            onClick={() => onSelect(item)}
+            className="cursor-pointer text-left text-sm font-medium outline-none transition-colors duration-150 group-hover:text-primary after:absolute after:inset-0 after:content-[''] focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset motion-reduce:transition-none"
+          >
+            {label}
+          </button>
           {subject !== null ? (
-            <span className="line-clamp-2 text-sm break-words">{subject}</span>
+            <span className="line-clamp-1 text-sm break-words">{subject}</span>
           ) : null}
           {detail !== null ? (
-            <span className="line-clamp-2 text-xs break-words text-muted-foreground">{detail}</span>
+            <span className="line-clamp-1 text-xs break-words text-muted-foreground">{detail}</span>
           ) : null}
         </div>
         <time
@@ -103,6 +110,10 @@ export function AuditLogRow({ item }: { readonly item: AuditLogs['items'][number
           {formatTimestampId(item.created_at)}
         </time>
       </div>
+      <ChevronRightIcon
+        aria-hidden="true"
+        className="size-4 shrink-0 text-muted-foreground transition-[color,transform] duration-150 group-hover:translate-x-0.5 group-hover:text-primary motion-reduce:transition-none"
+      />
     </li>
   );
 }

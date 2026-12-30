@@ -62,7 +62,7 @@ export function FilesToolbar({
           onChange={(event) => onSearchQueryChange(event.target.value)}
           placeholder="Cari nama file..."
           aria-label="Cari nama file"
-          className="min-h-11 cursor-text pr-11 pl-9 sm:min-h-9 sm:pr-9 [&::-webkit-search-cancel-button]:hidden"
+          className="min-h-11 cursor-text pr-11 pl-9 sm:min-h-9 sm:pr-9"
         />
         {searchQuery !== '' && (
           <Button
@@ -70,10 +70,10 @@ export function FilesToolbar({
             variant="ghost"
             size="icon"
             onClick={() => onSearchQueryChange('', true)}
-            aria-label="Bersihkan pencarian"
+            aria-label="Hapus pencarian file"
             className="absolute top-1/2 right-0 size-11 -translate-y-1/2 cursor-pointer sm:right-1 sm:size-7"
           >
-            <XIcon className="size-4" />
+            <XIcon className="size-4" aria-hidden="true" />
           </Button>
         )}
       </div>

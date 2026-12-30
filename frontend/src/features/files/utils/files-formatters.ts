@@ -46,7 +46,7 @@ export function getFileStatusBadgeConfig(aiStatus: ContextAiStatus): FileStatusB
 }
 
 export function isFileDownloadable(file: ContextFileResource): boolean {
-  return file.storage_path !== null && file.storage_path.trim() !== '';
+  return file.has_storage_file === true;
 }
 
 export function getSourceTypeLabel(sourceType: ContextSourceType): string {
