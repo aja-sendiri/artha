@@ -129,7 +129,7 @@ export function buildContactEmail(
 
   const sender = resolveContactSenderName(context);
   const subject = (
-    readText(context.payload, 'email_subject') ??
+    readText(context.payload, 'email_subject', 'subject') ??
     template?.subject ??
     `Pesan dari ${sender}`
   )

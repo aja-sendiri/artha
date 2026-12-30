@@ -197,6 +197,30 @@ describe('buildContactEmail', () => {
     expect(email).toMatchObject({ subject: 'Pesanan Bcc: x@example.com', text: 'Isi pilihan pemilik' });
   });
 
+  test('uses payload.subject for followup_message instead of generic sender fallback', () => {
+    const fromSubject = buildContactEmail(
+      makeContact({
+        action_type: 'followup_message',
+        owner_name: 'Budi Santoso',
+        payload: { subject: 'Testing Email Cuyh', message: 'Halo Marpell' },
+      }),
+    );
+    expect(fromSubject?.subject).toBe('Testing Email Cuyh');
+
+    const prefersEmailSubject = buildContactEmail(
+      makeContact({
+        action_type: 'followup_message',
+        owner_name: 'Budi Santoso',
+        payload: {
+          email_subject: 'Subjek Diedit',
+          subject: 'Subjek Lama',
+          message: 'Halo Marpell',
+        },
+      }),
+    );
+    expect(prefersEmailSubject?.subject).toBe('Subjek Diedit');
+  });
+
   test('builds invoice and followup content', () => {
     const invoice = buildContactEmail(
       makeContact({ action_type: 'invoice_draft', payload: { due_date: '2026-12-31' } }),

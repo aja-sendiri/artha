@@ -99,6 +99,9 @@ export function applyDraftEdit(
   for (const field of PAYLOAD_TEXT_FIELDS) {
     setOrDelete(payload, field, input[field]);
   }
+  if (input.email_subject !== undefined) {
+    delete payload.subject;
+  }
   for (const [htmlField, textField] of PAYLOAD_HTML_FIELDS) {
     const rawHtml = input[htmlField];
     if (rawHtml === undefined) {
