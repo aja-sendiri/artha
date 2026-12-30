@@ -213,11 +213,21 @@ describe('bug-report components', () => {
 
     const longDescription = 'x'.repeat(300);
     const collapsedHtml = renderToStaticMarkup(
-      createElement(BugReportList, { items: [{ ...REPORT, description: longDescription }] }),
+      createElement(BugReportList, {
+        items: [
+          { ...REPORT, id: '70000000-0000-4000-8000-000000000001', description: longDescription },
+          { ...REPORT, id: '70000000-0000-4000-8000-000000000002', description: longDescription },
+        ],
+      }),
     );
     expect(collapsedHtml).toContain('line-clamp-3');
     expect(collapsedHtml).toContain('Selengkapnya');
     expect(collapsedHtml).toContain('aria-expanded="false"');
+    expect(collapsedHtml).toContain('min-h-11');
+    const descIds = [...collapsedHtml.matchAll(/aria-controls="([^"]+)"/g)].map((m) => m[1]);
+    expect(descIds).toHaveLength(2);
+    expect(descIds[0]).not.toBe(descIds[1]);
+    expect(collapsedHtml).not.toContain('id="bug-report-description-text"');
 
     expect(
       renderToStaticMarkup(createElement(BugReportsEmptyState, { onStartReport: () => undefined })),

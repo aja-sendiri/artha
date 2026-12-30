@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import {
   AlertCircleIcon,
   BugIcon,
@@ -116,6 +116,7 @@ export function BugReportsErrorAlert({ message, onRetry }: BugReportsErrorAlertP
 
 function BugReportDescription({ description }: { readonly description: string }) {
   const [expanded, setExpanded] = useState(false);
+  const descriptionId = useId();
   const shouldCollapse = description.length > 220 || description.split('\n').length > 3;
   if (!shouldCollapse) {
     return (
@@ -125,7 +126,7 @@ function BugReportDescription({ description }: { readonly description: string })
   return (
     <div className="flex flex-col gap-1">
       <p
-        id="bug-report-description-text"
+        id={descriptionId}
         className={`text-sm text-muted-foreground ${expanded ? DESCRIPTION_EXPANDED_CLASS : DESCRIPTION_COLLAPSED_CLASS}`}
       >
         {description}
@@ -133,9 +134,9 @@ function BugReportDescription({ description }: { readonly description: string })
       <button
         type="button"
         aria-expanded={expanded}
-        aria-controls="bug-report-description-text"
+        aria-controls={descriptionId}
         onClick={() => setExpanded((prev) => !prev)}
-        className="inline-flex w-fit cursor-pointer items-center gap-1 text-xs font-medium text-primary underline-offset-4 hover:underline focus-visible:rounded-xs focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
+        className="inline-flex min-h-11 w-fit cursor-pointer items-center gap-1 text-xs font-medium text-primary underline-offset-4 hover:underline focus-visible:rounded-xs focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none sm:min-h-0"
       >
         {expanded ? 'Tampilkan lebih sedikit' : 'Selengkapnya'}
         <ChevronDownIcon

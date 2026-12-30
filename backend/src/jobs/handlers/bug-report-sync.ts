@@ -39,7 +39,7 @@ function escapeMarkdownBlock(value: string): string {
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/@(?=[A-Za-z0-9_-])/g, '@\u200b')
-    .replace(/(!?\[[^\]]*\]\()/g, '$1 ');
+    .replace(/(!?\[[^\]]*\])\(/g, '$1\\(');
 }
 
 function issueTitle(report: BugReportSyncRow): string {
@@ -77,10 +77,10 @@ function buildIssueBody(report: BugReportSyncRow): string {
     `- Dilaporkan: ${report.created_at}`,
   ];
   if (report.page_url !== null) {
-    lines.push(`- Halaman: ${report.page_url}`);
+    lines.push(`- Halaman: \`${report.page_url.replace(/`/g, '')}\``);
   }
   if (report.user_agent !== null) {
-    lines.push(`- User agent: ${report.user_agent}`);
+    lines.push(`- User agent: \`${report.user_agent.replace(/`/g, '')}\``);
   }
   lines.push('- Dilaporkan melalui halaman Laporkan Bug di aplikasi Artha.');
   return lines.join('\n');

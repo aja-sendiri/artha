@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import { AppException } from '../../exceptions/app-exception.js';
 import { isUniqueViolation } from '../../lib/db-helpers.js';
+import { getJobSqlClient } from '../../jobs/job-queue.js';
+import { createBunSqlExecutor } from '../../jobs/postgres-job-queue.js';
 import { getSupabaseAdmin } from '../../lib/supabase.js';
 import {
   BUG_REPORT_COLUMNS,
@@ -157,25 +159,33 @@ export const defaultBugReportsRepository: BugReportsRepository = {
   },
 
   async resetFailedForRetry(id, userId, workspaceId) {
-    const { data, error } = await getSupabaseAdmin()
-      .from('bug_reports')
-      .update({
-        status: 'queued',
-        error_message: null,
-        retry_count: 1,
-        updated_at: new Date().toISOString(),
-      })
-      .eq('id', id)
-      .eq('user_id', userId)
-      .eq('workspace_id', workspaceId)
-      .eq('status', 'failed')
-      .is('github_issue_url', null)
-      .select(BUG_REPORT_COLUMNS)
-      .maybeSingle();
-
-    if (error !== null) {
-      throwSanitizedBugReportsDbError('resetFailedForRetry', error, 'Gagal memproses ulang laporan bug.');
+    let rows: readonly unknown[];
+    try {
+      rows = await createBunSqlExecutor(getJobSqlClient()).query(
+        `update public.bug_reports
+         set status = 'queued',
+             error_message = null,
+             retry_count = retry_count + 1,
+             updated_at = now()
+         where id = $1
+           and user_id = $2
+           and workspace_id = $3
+           and status = 'failed'
+           and github_issue_url is null
+         returning ${BUG_REPORT_COLUMNS}`,
+        [id, userId, workspaceId],
+      );
+    } catch (error: unknown) {
+      const code =
+        typeof error === 'object' && error !== null && 'code' in error && typeof error.code === 'string'
+          ? error.code
+          : undefined;
+      throwSanitizedBugReportsDbError(
+        'resetFailedForRetry',
+        { code, message: 'failed to reset bug report for retry' },
+        'Gagal memproses ulang laporan bug.',
+      );
     }
-    return data !== null ? parseSingleBugReportRow(data) : null;
+    return rows[0] !== undefined ? parseSingleBugReportRow(rows[0]) : null;
   },
 };

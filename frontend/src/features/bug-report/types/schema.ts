@@ -88,7 +88,7 @@ export function readBugReportContext(): {
     return { page_url: null, user_agent: null };
   }
   return {
-    page_url: window.location.href.slice(0, 500),
+    page_url: `${window.location.origin}${window.location.pathname}`.slice(0, 500),
     user_agent: navigator.userAgent.slice(0, 300),
   };
 }

@@ -411,6 +411,24 @@ describe('bug-reports route', () => {
     const secondRetry = await app.request(`/api/bug-reports/${created.id}/retry`, { method: 'POST' });
     expect(secondRetry.status).toBe(409);
 
+    repo.replaceRow({
+      ...retryBody.data,
+      user_id: USER_A,
+      workspace_id: WS_A,
+      status: 'failed',
+      error_message: 'Gagal lagi.',
+    });
+    const retryAgainRes = await app.request(`/api/bug-reports/${created.id}/retry`, { method: 'POST' });
+    const retryAgainBody = await retryAgainRes.json();
+    expect(retryAgainRes.status).toBe(200);
+    expect(retryAgainBody.data.retry_count).toBe(2);
+    expect(enqueued.at(-1)).toEqual({
+      bug_report_id: created.id,
+      user_id: USER_A,
+      workspace_id: WS_A,
+      idempotencyKey: `bug_report_sync:${created.id}:retry:2`,
+    });
+
     const badId = await app.request('/api/bug-reports/not-a-uuid/retry', { method: 'POST' });
     expect(badId.status).toBe(400);
 

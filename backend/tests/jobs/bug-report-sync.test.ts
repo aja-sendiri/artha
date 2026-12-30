@@ -208,8 +208,8 @@ describe('bug_report_sync job handler', () => {
     expect(created[0]?.body).toContain('Saat menekan simpan, halaman tidak berubah.');
     expect(created[0]?.body).toContain('req-123');
     expect(created[0]?.body).toContain('Kategori: ui/ux');
-    expect(created[0]?.body).toContain('Halaman: http://localhost:5173/approvals');
-    expect(created[0]?.body).toContain('User agent: Mozilla/5.0 Test');
+    expect(created[0]?.body).toContain('Halaman: `http://localhost:5173/approvals`');
+    expect(created[0]?.body).toContain('User agent: `Mozilla/5.0 Test`');
     expect(created[0]?.labels).toEqual(['ui/ux']);
     expect(state.synced).toEqual([{ number: 12, url: 'https://github.com/aja-sendiri/artha/issues/12' }]);
     expect(sent).toHaveLength(2);
@@ -315,6 +315,8 @@ describe('bug_report_sync job handler', () => {
       makeReport({
         description:
           'Lihat ![x](https://evil.test/a.png) dan [klik](https://evil.test) @team <script>alert(1)</script> ```kode```',
+        page_url: 'http://localhost:5173/bug-report`injected',
+        user_agent: 'Mozilla/5.0 ` @team <img src=x>',
       }),
     );
     let body = '';
@@ -332,8 +334,11 @@ describe('bug_report_sync job handler', () => {
     expect(body).toContain('&lt;script&gt;');
     expect(body).not.toContain('](https://evil.test');
     expect(body).not.toContain('](https://evil.test/a.png)');
-    expect(body).toContain(']( https://evil.test');
+    expect(body).toContain(']\\(https://evil.test');
+    expect(body).toContain(']\\(https://evil.test/a.png)');
     expect(body).toContain('@\u200bteam');
     expect(body).toContain('`\u200b``');
+    expect(body).toContain('- Halaman: `http://localhost:5173/bug-reportinjected`');
+    expect(body).toContain('- User agent: `Mozilla/5.0  @team <img src=x>`');
   });
 });
