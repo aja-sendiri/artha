@@ -244,7 +244,11 @@ export async function enqueueMessageRunInTransaction(
     );
   }
 
-  const partsJson = JSON.stringify([{ type: 'text', text: input.content }]);
+  const partsJson = JSON.stringify(
+    input.parts !== undefined && input.parts.length > 0
+      ? input.parts
+      : [{ type: 'text', text: input.content }],
+  );
   const messageMetadata: Record<string, unknown> = {};
   if (uniqueProductIds.length > 0) {
     messageMetadata.mentioned_product_ids = uniqueProductIds;

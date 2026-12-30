@@ -96,6 +96,7 @@ export function appendOptimisticUserMessage(
   messageId: string,
   content: string,
   contextFiles: readonly AttachedContextFile[] = [],
+  parts?: readonly Record<string, unknown>[],
 ): readonly ChatMessageResource[] {
   if (messages.some((message) => message.id === messageId)) {
     return messages;
@@ -105,7 +106,7 @@ export function appendOptimisticUserMessage(
     conversation_id: conversationId,
     role: 'user',
     content,
-    parts: [{ type: 'text', text: content }],
+    parts: parts !== undefined && parts.length > 0 ? [...parts] : [{ type: 'text', text: content }],
     context_files: [...contextFiles],
     created_at: new Date().toISOString(),
   };

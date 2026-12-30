@@ -20,6 +20,10 @@ import {
   extractEntityMentionIdsFromValue,
   type EntityMentionIds,
 } from '../utils/chat-inventory-trigger';
+import {
+  buildMessagePartsFromComposerValue,
+  type MessageDisplayPart,
+} from '../utils/chat-message-parts';
 
 export interface UseChatComposerOptions {
   readonly storageKey: string | null;
@@ -30,6 +34,7 @@ export interface UseChatComposerOptions {
     contextFiles: readonly AttachedContextFile[],
     skillIds?: readonly string[],
     entityMentions?: EntityMentionIds,
+    parts?: readonly MessageDisplayPart[],
   ) => Promise<void>;
   readonly onUploadFile?: (file: File) => Promise<ContextCreateResource>;
 }
@@ -216,10 +221,15 @@ export function useChatComposer({
       pendingLockRef.current = true;
       setIsSubmitting(true);
       setSubmitError(null);
-      const uploadedFiles = extractAttachedContextFiles(attachments);
-      const mentionedFiles = extractMentionedContextFiles(value);
+      const previousValue = value;
+      const previousAttachments = attachments;
+      const parts = buildMessagePartsFromComposerValue(previousValue);
+      const uploadedFiles = extractAttachedContextFiles(previousAttachments);
+      const mentionedFiles = extractMentionedContextFiles(previousValue);
       const contextFiles = mergeUniqueContextFiles(uploadedFiles, mentionedFiles);
       const originStorageKey = storageKeyRef.current;
+      setValue([]);
+      setAttachments([]);
       try {
         await onSendMessage(
           trimmed,
@@ -227,13 +237,18 @@ export function useChatComposer({
           contextFiles,
           skillIds,
           entityMentions,
+          parts,
         );
-        if (storageKeyRef.current === originStorageKey) {
-          setValue([]);
-          setAttachments([]);
-        }
       } catch (err: unknown) {
         if (storageKeyRef.current === originStorageKey) {
+          setComposerText((prev) => {
+            if (prev.key !== originStorageKey || prev.value.length > 0) {
+              return prev;
+            }
+            writeComposerText(originStorageKey, previousValue);
+            return { key: originStorageKey, value: previousValue };
+          });
+          setAttachments((prev) => (prev.length === 0 ? previousAttachments : prev));
           const message =
             err instanceof Error ? err.message : 'Gagal mengirim pesan. Coba lagi.';
           setSubmitError(message);

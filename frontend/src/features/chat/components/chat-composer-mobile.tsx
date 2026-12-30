@@ -95,8 +95,9 @@ export function ChatComposerMobile({
         <ChatComposerPrimitive
           maxLength={CHAT_MAX_MESSAGE_LENGTH}
           placeholder="@ file, / skills, # stok & kontak"
-          disabled={disabled || isSubmitting || isCancelling}
-          isStreaming={isStreaming}
+          disabled={disabled || isCancelling}
+          isStreaming={isStreaming || isSubmitting}
+          stopDisabled={isCancelling || !isStreaming}
           submitDisabled={isOverLimit || isSubmitting}
           value={value}
           onValueChange={onValueChange}

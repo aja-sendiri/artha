@@ -281,3 +281,44 @@ describe('mentioned entities prompt injection hardening', () => {
     expect(String(messages[1]?.content)).toContain('<untrusted_data level="2" source="mentioned_entities">');
   });
 });
+
+describe('chat message display parts validation', () => {
+  test('accepts validated /, @, # token parts and rejects unknown triggers', async () => {
+    const app = new Hono();
+    app.post('/messages', async (c) => c.json(await parseEnqueueMessageRequest(c)));
+    app.onError((err, c) =>
+      c.json(
+        { message: err.message },
+        err instanceof AppException ? err.statusCode : 500,
+      ),
+    );
+
+    const okRes = await app.request('/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        conversation_id: CONV_ID,
+        content: '/rekap cek Marpell',
+        parts: [
+          { type: 'token', trigger: '/', id: PROD_1, label: 'rekap', icon: 'sparkles' },
+          { type: 'text', text: ' cek ' },
+          { type: 'token', trigger: '#', id: CONTACT_1, label: 'Marpell', kind: 'contact' },
+        ],
+      }),
+    });
+    expect(okRes.status).toBe(200);
+    const okBody = (await okRes.json()) as { parts?: unknown[] };
+    expect(okBody.parts).toHaveLength(3);
+
+    const badRes = await app.request('/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        conversation_id: CONV_ID,
+        content: 'bad trigger',
+        parts: [{ type: 'token', trigger: '!', id: PROD_1, label: 'nope' }],
+      }),
+    });
+    expect(badRes.status).toBe(400);
+  });
+});

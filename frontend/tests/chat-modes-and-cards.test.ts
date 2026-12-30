@@ -6,6 +6,7 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import { buildDecisionBody } from '@/features/approvals/api/decideApproval';
 import { ChatAskUserCard } from '@/features/chat/components/chat-ask-user-card';
 import { ChatDraftCard } from '@/features/chat/components/chat-draft-card';
+import { ChatMessageItem } from '@/features/chat/components/chat-message-item';
 import { ChatModeSelector } from '@/features/chat/components/chat-mode-selector';
 import { ChatThreadMobile } from '@/features/chat/components/chat-thread-mobile';
 import {
@@ -23,6 +24,10 @@ import { executeChatSend } from '@/features/chat/hooks/useChatSend';
 import { extractAskUserFromMetadata, type ChatMessageResource } from '@/features/chat/types/schema';
 import { AGENT_MODE_OPTIONS, formatFileSize } from '@/features/chat/utils/chat-commands';
 import { resolveFullChatTitle } from '@/features/chat/utils/chat-formatters';
+import {
+  buildMessagePartsFromComposerValue,
+  parseMessageDisplayParts,
+} from '@/features/chat/utils/chat-message-parts';
 
 const SAMPLE_DRAFT_ID = '44444444-4444-4444-8444-444444444444';
 
@@ -202,6 +207,8 @@ describe('chat integration contracts, modes, and cards', () => {
     expect(hydratedApprovedDraftHtml).toContain('Disetujui');
     expect(hydratedApprovedDraftHtml).not.toContain('Izinkan sekali');
     expect(hydratedApprovedDraftHtml).not.toContain('Tolak');
+    expect(hydratedApprovedDraftHtml).toContain('Pesan Tindak Lanjut · Kirim email uji coba');
+    expect((hydratedApprovedDraftHtml.match(/data-slot="badge"/g) ?? []).length).toBe(1);
 
     const askHtml = renderToStaticMarkup(
       createElement(ChatAskUserCard, {
@@ -551,5 +558,94 @@ describe('chat integration contracts, modes, and cards', () => {
     );
     expect(html).toContain('Halo! Ada yang bisa dibantu?');
     expect(html).toContain('chat-message-fade-in');
+  });
+
+  test('preserves /, @, and # pills in user message bubbles with neutral surface classes', () => {
+    const skillId = '55555555-5555-4555-8555-555555555555';
+    const fileId = '66666666-6666-4666-8666-666666666666';
+    const contactId = '77777777-7777-4777-8777-777777777777';
+    const parts = buildMessagePartsFromComposerValue([
+      { type: 'text', text: '  ' },
+      {
+        type: 'token',
+        trigger: '/',
+        item: {
+          id: skillId,
+          label: 'rekap-harian',
+          data: {
+            id: skillId,
+            slug: 'rekap-harian',
+            name: 'Rekap Harian',
+            icon: 'sparkles',
+            is_builtin: true,
+          },
+        },
+      },
+      { type: 'text', text: ' baca ' },
+      {
+        type: 'token',
+        trigger: '@',
+        item: {
+          id: fileId,
+          label: 'nota.xlsx',
+          data: {
+            id: fileId,
+            file_name: 'nota.xlsx',
+            mime_type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            source_type: 'xlsx',
+            size_bytes: 2048,
+          },
+        },
+      },
+      { type: 'text', text: ' kirim ke ' },
+      {
+        type: 'token',
+        trigger: '#',
+        item: {
+          id: `contact:${contactId}`,
+          label: 'Marpell',
+          data: {
+            kind: 'contact',
+            id: contactId,
+            name: 'Marpell',
+            subtitle: 'Pelanggan',
+          },
+        },
+      },
+      { type: 'text', text: '  ' },
+    ]);
+
+    expect(parts.map((part) => (part.type === 'token' ? `${part.trigger}${part.label}` : part.text))).toEqual([
+      '/rekap-harian',
+      ' baca ',
+      '@nota.xlsx',
+      ' kirim ke ',
+      '#Marpell',
+    ]);
+    expect(parseMessageDisplayParts([{ type: 'text', text: 'plain only' }])).toBeNull();
+
+    const html = renderToStaticMarkup(
+      createElement(
+        TooltipProvider,
+        null,
+        createElement(ChatMessageItem, {
+          message: {
+            id: '88888888-8888-4888-8888-888888888888',
+            conversation_id: '22222222-2222-4222-8222-222222222222',
+            role: 'user',
+            content: '/rekap-harian baca nota.xlsx kirim ke Marpell',
+            parts,
+            metadata: {},
+            created_at: '2026-12-30T10:00:00.000Z',
+          },
+        }),
+      ),
+    );
+    expect(html).toContain('bg-chat-user-bubble');
+    expect(html).toContain('text-foreground');
+    expect(html).toContain('/rekap-harian');
+    expect(html).toContain('nota.xlsx');
+    expect(html).toContain('Marpell');
+    expect(html).toContain('rounded-full');
   });
 });

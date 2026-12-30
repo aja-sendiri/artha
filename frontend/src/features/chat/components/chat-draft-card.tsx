@@ -24,7 +24,7 @@ import {
 } from '@/features/approvals/api/decideApproval';
 import { getApprovalById } from '@/features/approvals/api/getApprovalById';
 import { APPROVALS_FALLBACK_POLL_MS } from '@/features/approvals/hooks/useApprovalsRealtime';
-import { isGoogleWorkspaceActionType } from '@/features/approvals/types/schema';
+import { isManualOnlyExternalActionType } from '@/features/approvals/types/schema';
 import { getMissingEmailWarning } from '@/features/approvals/utils/approval-detail-helpers';
 import { ApiError } from '@/lib/api-client';
 import type { ChatDraftSummary } from '../types/schema';
@@ -38,14 +38,26 @@ export interface ChatDraftCardProps {
 
 function getStatusBadgeVariant(
   status: string | null | undefined,
-): 'outline' | 'destructive' | 'default' {
-  if (status === null || status === undefined || status === 'pending_review') {
-    return 'outline';
-  }
+): 'outline' | 'destructive' {
   if (status === 'failed' || status === 'rejected') {
     return 'destructive';
   }
-  return 'default';
+  return 'outline';
+}
+
+function getStatusBadgeClassName(status: string | null | undefined): string {
+  switch (status) {
+    case 'executed':
+      return 'border-success-border bg-success-soft text-success-soft-foreground';
+    case 'approved':
+    case 'executing':
+      return 'border-primary/30 bg-accent text-accent-foreground';
+    case 'failed':
+    case 'rejected':
+      return '';
+    default:
+      return 'border-warning-border bg-warning-soft text-warning-soft-foreground';
+  }
 }
 
 function getStatusBadgeLabel(status: string | null | undefined, autoApproved?: boolean): string {
@@ -58,7 +70,7 @@ function getStatusBadgeLabel(status: string | null | undefined, autoApproved?: b
     case 'executing':
       return 'Sedang dijalankan';
     case 'executed':
-      return 'Selesai dijalankan';
+      return 'Selesai';
     case 'rejected':
       return 'Ditolak';
     case 'failed':
@@ -237,23 +249,23 @@ export function ChatDraftCard({
             <ClipboardCheckIcon className="size-4" aria-hidden="true" />
           </ItemMedia>
           <ItemContent className="min-w-0 gap-1">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <Badge variant="secondary" className="text-[11px]">
-                {formatActionTypeLabel(draft.actionType)}
-              </Badge>
+            <div className="flex flex-wrap items-center gap-2">
+              <ItemTitle className="line-clamp-1 text-sm font-semibold text-foreground">
+                {title}
+              </ItemTitle>
               {status === null ? (
-                <Skeleton className="h-5 w-28 rounded-full" />
+                <Skeleton className="h-5 w-24 rounded-full" />
               ) : (
-                <Badge variant={getStatusBadgeVariant(status)} className="text-[11px]">
+                <Badge
+                  variant={getStatusBadgeVariant(status)}
+                  className={`text-[11px] ${getStatusBadgeClassName(status)}`}
+                >
                   {getStatusBadgeLabel(status, draft.autoApproved)}
                 </Badge>
               )}
             </div>
-            <ItemTitle className="line-clamp-1 text-sm font-semibold text-foreground">
-              {title}
-            </ItemTitle>
             <ItemDescription className="line-clamp-2 text-xs text-muted-foreground">
-              {description}
+              {formatActionTypeLabel(draft.actionType)} · {description}
             </ItemDescription>
           </ItemContent>
         </div>
@@ -303,7 +315,7 @@ export function ChatDraftCard({
             <CheckIcon className="size-3.5" aria-hidden="true" />
             Izinkan sekali
           </Button>
-          {!isGoogleWorkspaceActionType(draft.actionType ?? '') ? (
+          {!isManualOnlyExternalActionType(draft.actionType ?? '') ? (
             <>
               <Button
                 type="button"

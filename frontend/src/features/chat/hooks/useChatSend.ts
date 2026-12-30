@@ -9,6 +9,7 @@ import type {
 } from '../types/schema';
 import { truncateAutoTitle } from '../utils/chat-formatters';
 import type { EntityMentionIds } from '../utils/chat-inventory-trigger';
+import type { MessageDisplayPart } from '../utils/chat-message-parts';
 import {
   PENDING_NEW_CONVERSATION_ID,
   appendOptimisticUserMessage,
@@ -35,6 +36,7 @@ export interface ExecuteChatSendDeps {
   readonly contextFiles: readonly AttachedContextFile[];
   readonly skillIds?: readonly string[];
   readonly entityMentions?: EntityMentionIds;
+  readonly parts?: readonly MessageDisplayPart[];
   readonly guard: WorkspaceEpochGuard;
   readonly resetStream: () => void;
   readonly setDetailError: (error: string | null) => void;
@@ -74,6 +76,7 @@ export async function executeChatSend(deps: ExecuteChatSendDeps): Promise<void> 
         optimisticId,
         deps.content,
         deps.contextFiles,
+        deps.parts,
       ),
     );
     let created: ConversationResource;
@@ -105,6 +108,7 @@ export async function executeChatSend(deps: ExecuteChatSendDeps): Promise<void> 
         optimisticId,
         deps.content,
         deps.contextFiles,
+        deps.parts,
       ),
     );
   }
@@ -121,6 +125,7 @@ export async function executeChatSend(deps: ExecuteChatSendDeps): Promise<void> 
       skillIds: deps.skillIds,
       productIds: deps.entityMentions?.productIds,
       contactIds: deps.entityMentions?.contactIds,
+      parts: deps.parts,
       workspaceId: deps.originWorkspaceId,
     });
   } catch (err: unknown) {
@@ -194,6 +199,7 @@ export function useChatSend({
       contextFiles: readonly AttachedContextFile[],
       skillIds: readonly string[] = [],
       entityMentions?: EntityMentionIds,
+      parts?: readonly MessageDisplayPart[],
     ) => {
       if (activeWorkspaceId === null) {
         throw new Error('Workspace aktif belum tersedia.');
@@ -223,6 +229,7 @@ export function useChatSend({
           contextFiles,
           skillIds,
           entityMentions,
+          parts,
           guard,
           resetStream,
           setDetailError: detail.setDetailError,

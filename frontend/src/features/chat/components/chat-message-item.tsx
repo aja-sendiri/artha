@@ -1,5 +1,5 @@
 import { memo } from 'react';
-import { CheckIcon, CopyIcon, Undo2Icon } from 'lucide-react';
+import { CheckIcon, CopyIcon, PackageIcon, Undo2Icon, UserIcon } from 'lucide-react';
 import { ChatMarkdown } from '@/components/custom/chat-markdown';
 import {
   Attachment,
@@ -20,6 +20,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
+import { DEFAULT_SKILL_ICON, SkillIcon } from '@/features/skills';
 import { cn } from '@/lib/utils';
 import { isOptimisticMessage } from '../hooks/chat-state';
 import { useChatMessageActions } from '../hooks/useChatMessageActions';
@@ -29,7 +30,48 @@ import {
   formatFullMessageDateTime,
   formatRelativeMessageTime,
 } from '../utils/chat-formatters';
+import {
+  parseMessageDisplayParts,
+  type MessageTokenPart,
+} from '../utils/chat-message-parts';
 import { FileTypeIcon } from './file-type-icon';
+
+const TOKEN_PILL_CLASS =
+  'inline-flex max-w-full items-center gap-1 rounded-full border border-primary/25 bg-accent px-2 py-0.5 align-[-1px] text-[0.875em] font-medium leading-tight text-accent-foreground dark:border-primary/35';
+
+function UserMessageTokenPill({ token }: { readonly token: MessageTokenPart }) {
+  if (token.trigger === '/') {
+    return (
+      <span className={TOKEN_PILL_CLASS}>
+        <SkillIcon
+          name={token.icon ?? DEFAULT_SKILL_ICON}
+          className="size-3 shrink-0"
+        />
+        <span className="truncate">/{token.label}</span>
+      </span>
+    );
+  }
+  if (token.trigger === '@') {
+    return (
+      <span className={TOKEN_PILL_CLASS}>
+        <FileTypeIcon
+          fileName={token.file_name ?? token.label}
+          mimeType={token.mime_type ?? null}
+          sourceType={token.source_type ?? null}
+          className="size-3 shrink-0"
+        />
+        <span className="truncate">{token.label}</span>
+      </span>
+    );
+  }
+  const Icon = token.kind === 'contact' ? UserIcon : PackageIcon;
+  return (
+    <span className={TOKEN_PILL_CLASS}>
+      <Icon className="size-3 shrink-0" aria-hidden="true" />
+      <span className="truncate">{token.label}</span>
+    </span>
+  );
+}
 
 export interface ChatMessageItemProps {
   readonly message: ChatMessageResource;
@@ -52,6 +94,7 @@ export const ChatMessageItem = memo(function ChatMessageItem({
   const relativeTime = formatRelativeMessageTime(message.created_at);
   const fullDateTime = formatFullMessageDateTime(message.created_at);
   const contextFiles = message.context_files ?? [];
+  const displayParts = isUser ? parseMessageDisplayParts(message.parts) : null;
   const iconButtonClass = cn(
     'cursor-pointer rounded-full text-muted-foreground hover:bg-muted hover:text-foreground',
     isMobile ? 'min-h-11 min-w-11' : 'size-6',
@@ -95,18 +138,31 @@ export const ChatMessageItem = memo(function ChatMessageItem({
         ) : null}
 
         <Bubble
-          variant={isUser ? 'default' : 'ghost'}
+          variant={isUser ? 'muted' : 'ghost'}
           align={isUser ? 'end' : 'start'}
           className={cn(isUser ? 'max-w-[85%] md:max-w-[75%]' : 'w-full max-w-full')}
         >
           <BubbleContent
             className={cn(
-              isUser ? 'px-4 py-2.5 text-primary-foreground' : 'w-full',
+              isUser
+                ? 'border-border bg-chat-user-bubble px-4 py-2.5 text-foreground'
+                : 'w-full',
             )}
           >
             {isUser ? (
               <p className="text-sm leading-relaxed wrap-break-word whitespace-pre-wrap">
-                {message.content}
+                {displayParts !== null
+                  ? displayParts.map((part, index) =>
+                      part.type === 'text' ? (
+                        <span key={`t-${index}`}>{part.text}</span>
+                      ) : (
+                        <UserMessageTokenPill
+                          key={`k-${part.trigger}-${part.id}-${index}`}
+                          token={part}
+                        />
+                      ),
+                    )
+                  : message.content}
               </p>
             ) : (
               <ChatMarkdown content={message.content} />
