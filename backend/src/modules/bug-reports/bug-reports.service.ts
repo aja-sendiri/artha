@@ -1,3 +1,5 @@
+import { AppException } from '../../exceptions/app-exception.js';
+import { env } from '../../config/env.js';
 import { isUniqueViolation } from '../../lib/db-helpers.js';
 import type { JobQueue } from '../../jobs/job-queue.dto.js';
 import { getJobQueue } from '../../jobs/job-queue.js';
@@ -16,7 +18,7 @@ export interface BugReportsServiceDeps {
         readonly bug_report_id: string;
         readonly user_id: string;
         readonly workspace_id: string;
-      }) => Promise<unknown>)
+      }, options?: { readonly idempotencyKey?: string }) => Promise<unknown>)
     | undefined;
   readonly jobQueue?: JobQueue | undefined;
 }
@@ -27,16 +29,16 @@ function resolveEnqueueSync(
   readonly bug_report_id: string;
   readonly user_id: string;
   readonly workspace_id: string;
-}) => Promise<unknown> {
+}, options?: { readonly idempotencyKey?: string }) => Promise<unknown> {
   if (deps?.enqueueSync !== undefined) {
     return deps.enqueueSync;
   }
   if (deps?.jobQueue?.enqueueBugReportSync !== undefined) {
     const queue = deps.jobQueue;
-    return (payload) => queue.enqueueBugReportSync!(payload);
+    return (payload, options) => queue.enqueueBugReportSync!(payload, options);
   }
   const queue = getJobQueue();
-  return (payload) => queue.enqueueBugReportSync!(payload);
+  return (payload, options) => queue.enqueueBugReportSync!(payload, options);
 }
 
 export async function listBugReports(
@@ -59,6 +61,17 @@ export async function createBugReport(
   const existing = await repo.findByRequestId(userId, workspaceId, input.request_id);
   if (existing !== null) {
     return existing;
+  }
+  const dailyLimit = env.bugReportDailyLimit;
+  const dailyCount = await repo.countByUserSince(
+    userId,
+    new Date(Date.now() - 86_400_000).toISOString(),
+  );
+  if (dailyCount >= dailyLimit) {
+    throw new AppException(
+      429,
+      `Kuota laporan bug harian Anda telah tercapai (maksimal ${dailyLimit} laporan per hari).`,
+    );
   }
   let report: BugReportRecord;
   try {
@@ -96,4 +109,45 @@ export async function createBugReport(
     );
   }
   return report;
+}
+
+export async function retryBugReport(
+  id: string,
+  userId: string,
+  workspaceId: string,
+  deps?: BugReportsServiceDeps,
+): Promise<BugReportRecord> {
+  const repo = deps?.repo ?? defaultBugReportsRepository;
+  const existing = await repo.findById(id, userId, workspaceId);
+  if (existing === null) {
+    throw new AppException(404, 'Laporan bug tidak ditemukan.');
+  }
+  if (existing.status !== 'failed' || existing.github_issue_url !== null) {
+    throw new AppException(409, 'Hanya laporan berstatus gagal yang dapat dikirim ulang.');
+  }
+  const reset = await repo.resetFailedForRetry(id, userId, workspaceId);
+  if (reset === null) {
+    throw new AppException(409, 'Laporan bug sudah diproses ulang.');
+  }
+  try {
+    await resolveEnqueueSync(deps)(
+      { bug_report_id: reset.id, user_id: userId, workspace_id: workspaceId },
+      { idempotencyKey: `bug_report_sync:${reset.id}:retry:${reset.retry_count}` },
+    );
+  } catch (error: unknown) {
+    const code =
+      typeof error === 'object' && error !== null && 'code' in error && typeof error.code === 'string'
+        ? error.code
+        : null;
+    console.error(
+      JSON.stringify({
+        timestamp: new Date().toISOString(),
+        scope: 'bug_reports_service',
+        operation: 'enqueueRetrySync',
+        bug_report_id: reset.id,
+        code,
+      }),
+    );
+  }
+  return reset;
 }

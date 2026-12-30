@@ -3,6 +3,7 @@ export interface CreateGithubIssueInput {
   readonly repository: string;
   readonly title: string;
   readonly body: string;
+  readonly labels?: readonly string[] | undefined;
 }
 
 export interface GithubIssue {
@@ -54,6 +55,9 @@ export const createGithubIssue: CreateGithubIssue = async (input) => {
       body: JSON.stringify({
         title: input.title.slice(0, GITHUB_TITLE_MAX),
         body: input.body,
+        ...(input.labels !== undefined && input.labels.length > 0
+          ? { labels: input.labels }
+          : {}),
       }),
       signal: controller.signal,
     });

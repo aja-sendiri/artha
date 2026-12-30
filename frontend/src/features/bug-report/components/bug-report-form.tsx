@@ -1,4 +1,5 @@
-import { BugIcon, CheckCircle2Icon } from 'lucide-react';
+import { useEffect, useRef } from 'react';
+import { BugIcon, CheckCircle2Icon, InfoIcon } from 'lucide-react';
 import { FieldLabel } from '@/components/custom/field-label';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -10,14 +11,31 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import type { UseBugReportFormParams } from '@/features/bug-report/hooks/useBugReportForm';
 import { useBugReportForm } from '@/features/bug-report/hooks/useBugReportForm';
+import { BUG_CATEGORY_OPTIONS } from '@/features/bug-report/types/schema';
 
 export type BugReportFormProps = UseBugReportFormParams;
 
 export function BugReportForm(params: BugReportFormProps) {
   const form = useBugReportForm(params);
+  const successAlertRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (form.lastCreated === null) {
+      return;
+    }
+    successAlertRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    successAlertRef.current?.focus({ preventScroll: true });
+  }, [form.lastCreated]);
 
   return (
     <Card className="rounded-xl border-border bg-card">
@@ -38,13 +56,15 @@ export function BugReportForm(params: BugReportFormProps) {
           className="flex flex-col gap-4"
         >
           {form.lastCreated !== null ? (
-            <Alert className="border-primary/30 bg-primary/5">
-              <CheckCircle2Icon className="size-4" aria-hidden="true" />
-              <AlertDescription className="text-sm text-foreground">
-                Laporan <strong>{form.lastCreated.code}</strong> berhasil dikirim. Statusnya akan
-                diperbarui di daftar laporan di bawah.
-              </AlertDescription>
-            </Alert>
+            <div ref={successAlertRef} tabIndex={-1} className="rounded-lg outline-none">
+              <Alert className="border-primary/30 bg-primary/5">
+                <CheckCircle2Icon className="size-4" aria-hidden="true" />
+                <AlertDescription className="text-sm text-foreground">
+                  Laporan <strong>{form.lastCreated.code}</strong> berhasil dikirim. Statusnya akan
+                  diperbarui di daftar laporan di bawah.
+                </AlertDescription>
+              </Alert>
+            </div>
           ) : null}
 
           {form.serverError !== null ? (
@@ -132,6 +152,41 @@ export function BugReportForm(params: BugReportFormProps) {
               </p>
             )}
           </div>
+
+          <div className="grid gap-1.5">
+            <FieldLabel htmlFor="bug-report-category">Kategori bug</FieldLabel>
+            <Select
+              value={form.category}
+              onValueChange={(value) => {
+                const matched = BUG_CATEGORY_OPTIONS.find((option) => option.value === value);
+                if (matched !== undefined) {
+                  form.handleCategoryChange(matched.value);
+                }
+              }}
+            >
+              <SelectTrigger id="bug-report-category" className="min-h-11 w-full sm:min-h-9">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {BUG_CATEGORY_OPTIONS.map((option) => (
+                  <SelectItem key={option.value} value={option.value}>
+                    {option.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <p className="text-xs text-muted-foreground">
+              Pilih area yang paling dekat dengan kendala yang Anda alami.
+            </p>
+          </div>
+
+          <p className="flex items-start gap-2 rounded-lg border border-border bg-muted/50 px-3 py-2 text-xs text-muted-foreground">
+            <InfoIcon className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+            <span>
+              Laporan akan dikirim sebagai issue publik di repositori GitHub Artha. Jangan
+              cantumkan kata sandi, token, atau data pribadi sensitif.
+            </span>
+          </p>
 
           <div className="flex flex-wrap items-center justify-end gap-2">
             <Button

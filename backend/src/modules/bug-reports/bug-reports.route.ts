@@ -36,6 +36,7 @@ export function createBugReportsRouter(
     }),
     handlers.handleCreateBugReport,
   );
+  router.post('/:id/retry', handlers.handleRetryBugReport);
 
   return router;
 }

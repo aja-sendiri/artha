@@ -22,6 +22,9 @@ function makeReport(overrides: Partial<BugReportSyncRow> = {}): BugReportSyncRow
     code: 'BUG-00001',
     title: 'Tombol simpan tidak merespons',
     description: 'Saat menekan simpan, halaman tidak berubah.',
+    category: 'ui',
+    page_url: 'http://localhost:5173/approvals',
+    user_agent: 'Mozilla/5.0 Test',
     status: 'queued',
     request_id: 'req-123',
     github_issue_number: null,
@@ -172,14 +175,14 @@ describe('bug_report_sync job handler', () => {
   test('creates the issue, marks synced, and emails every developer', async () => {
     const { state, repo } = setup();
     const sent: OutgoingEmail[] = [];
-    const created: Array<{ title: string; body: string; repository: string }> = [];
+    const created: Array<{ title: string; body: string; repository: string; labels?: readonly string[] | undefined }> = [];
     const handler = createBugReportSyncJobHandler({
       repo,
       token: 'ghp_test',
       repository: 'aja-sendiri/artha',
       notifyEmail: 'dev@example.com, ops@example.com',
       createIssue: async (input): Promise<GithubIssue> => {
-        created.push({ title: input.title, body: input.body, repository: input.repository });
+        created.push({ title: input.title, body: input.body, repository: input.repository, labels: input.labels });
         return { number: 12, html_url: 'https://github.com/aja-sendiri/artha/issues/12' };
       },
       send: async (email) => {
@@ -194,6 +197,10 @@ describe('bug_report_sync job handler', () => {
     expect(created[0]?.title).toBe('[Laporan Bug] BUG-00001: Tombol simpan tidak merespons');
     expect(created[0]?.body).toContain('Saat menekan simpan, halaman tidak berubah.');
     expect(created[0]?.body).toContain('req-123');
+    expect(created[0]?.body).toContain('Kategori: ui/ux');
+    expect(created[0]?.body).toContain('Halaman: http://localhost:5173/approvals');
+    expect(created[0]?.body).toContain('User agent: Mozilla/5.0 Test');
+    expect(created[0]?.labels).toEqual(['ui/ux']);
     expect(state.synced).toEqual([{ number: 12, url: 'https://github.com/aja-sendiri/artha/issues/12' }]);
     expect(sent).toHaveLength(2);
     expect(sent.map((email) => email.to)).toEqual(['dev@example.com', 'ops@example.com']);

@@ -5,7 +5,9 @@ import {
   BUG_TITLE_MAX,
   createBugReportRequestId,
   hasBugReportFormErrors,
+  readBugReportContext,
   validateBugReportFields,
+  type BugReportCategory,
   type BugReportFormErrors,
   type BugReportResource,
 } from '@/features/bug-report/types/schema';
@@ -16,6 +18,9 @@ export interface UseBugReportFormParams {
   readonly onSubmit: (input: {
     readonly title: string;
     readonly description: string;
+    readonly category: BugReportCategory;
+    readonly page_url: string | null;
+    readonly user_agent: string | null;
     readonly request_id: string;
   }) => Promise<{
     readonly ok: boolean;
@@ -34,6 +39,7 @@ export function useBugReportForm({
   const onSubmittedRef = useRef(onSubmitted);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
+  const [category, setCategory] = useState<BugReportCategory>('other');
   const [touched, setTouched] = useState({ title: false, description: false });
   const [submitted, setSubmitted] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -81,6 +87,11 @@ export function useBugReportForm({
     setTouched((prev) => ({ ...prev, description: true }));
   }, []);
 
+  const handleCategoryChange = useCallback((value: BugReportCategory) => {
+    setCategory(value);
+    setServerError(null);
+  }, []);
+
   const handleSubmit = useCallback(
     async (event: FormEvent<HTMLFormElement>) => {
       event.preventDefault();
@@ -95,9 +106,13 @@ export function useBugReportForm({
       isSavingRef.current = true;
       setIsSaving(true);
       setServerError(null);
+      const context = readBugReportContext();
       const result = await onSubmit({
         title: title.trim(),
         description: description.trim(),
+        category,
+        page_url: context.page_url,
+        user_agent: context.user_agent,
         request_id: requestId,
       });
       isSavingRef.current = false;
@@ -105,6 +120,7 @@ export function useBugReportForm({
       if (result.ok) {
         setTitle('');
         setDescription('');
+        setCategory('other');
         setTouched({ title: false, description: false });
         setSubmitted(false);
         setLastCreated(result.created ?? null);
@@ -118,12 +134,13 @@ export function useBugReportForm({
         setServerError(result.error);
       }
     },
-    [description, hasErrors, isRefreshing, onSubmit, requestId, title],
+    [category, description, hasErrors, isRefreshing, onSubmit, requestId, title],
   );
 
   return {
     title,
     description,
+    category,
     titleMaxLength: BUG_TITLE_MAX,
     descriptionMaxLength: BUG_DESCRIPTION_MAX,
     titleError: showTitleError ? validationErrors.title ?? null : null,
@@ -133,6 +150,7 @@ export function useBugReportForm({
     lastCreated,
     handleTitleChange,
     handleDescriptionChange,
+    handleCategoryChange,
     handleTitleBlur,
     handleDescriptionBlur,
     handleSubmit,

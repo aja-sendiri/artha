@@ -9,17 +9,36 @@ export const BUG_REPORT_STATUSES = ['queued', 'syncing', 'synced', 'failed'] as 
 export const bugReportStatusSchema = z.enum(BUG_REPORT_STATUSES);
 export type BugReportStatus = z.infer<typeof bugReportStatusSchema>;
 
+export const BUG_REPORT_CATEGORIES = ['ui', 'chat', 'email', 'sync', 'other'] as const;
+export const bugReportCategorySchema = z.enum(BUG_REPORT_CATEGORIES);
+export type BugReportCategory = z.infer<typeof bugReportCategorySchema>;
+
+export const BUG_CATEGORY_OPTIONS: ReadonlyArray<{
+  readonly value: BugReportCategory;
+  readonly label: string;
+}> = [
+  { value: 'ui', label: 'Tampilan / UI' },
+  { value: 'chat', label: 'Chat AI' },
+  { value: 'email', label: 'Email' },
+  { value: 'sync', label: 'Sinkronisasi data' },
+  { value: 'other', label: 'Lainnya' },
+];
+
 export const bugReportResourceSchema = z.object({
   id: z.uuid(),
   code: z.string().min(1),
   title: z.string(),
   description: z.string(),
+  category: bugReportCategorySchema,
+  page_url: z.string().nullable(),
+  user_agent: z.string().nullable(),
   status: bugReportStatusSchema,
   request_id: z.string(),
   github_issue_number: z.number().int().positive().nullable(),
   github_issue_url: z.string().nullable(),
   error_message: z.string().nullable(),
   synced_at: z.string().nullable(),
+  retry_count: z.number().int().nonnegative(),
   created_at: z.string(),
   updated_at: z.string(),
 });
@@ -35,6 +54,9 @@ export type BugReportsListResource = z.infer<typeof bugReportsListResourceSchema
 export interface CreateBugReportPayload {
   readonly title: string;
   readonly description: string;
+  readonly category: BugReportCategory;
+  readonly page_url?: string | null;
+  readonly user_agent?: string | null;
   readonly request_id: string;
 }
 
@@ -56,6 +78,19 @@ export function createBugReportRequestId(): string {
     return crypto.randomUUID();
   }
   return `${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
+}
+
+export function readBugReportContext(): {
+  readonly page_url: string | null;
+  readonly user_agent: string | null;
+} {
+  if (typeof window === 'undefined' || typeof navigator === 'undefined') {
+    return { page_url: null, user_agent: null };
+  }
+  return {
+    page_url: window.location.href.slice(0, 500),
+    user_agent: navigator.userAgent.slice(0, 300),
+  };
 }
 
 export function validateBugReportFields(input: {

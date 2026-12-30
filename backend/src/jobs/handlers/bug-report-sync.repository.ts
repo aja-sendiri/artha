@@ -9,7 +9,7 @@ export function createPostgresBugReportSyncRepository(): BugReportSyncRepository
   return {
     async findReport(bugReportId, userId, workspaceId) {
       const rows = await createBunSqlExecutor(getJobSqlClient()).query(
-        `select id, code, title, description, status, request_id,
+        `select id, code, title, description, category, page_url, user_agent, status, request_id,
                 github_issue_number, github_issue_url, created_at, synced_at,
                 (github_issue_url is not null) as already_synced
          from public.bug_reports

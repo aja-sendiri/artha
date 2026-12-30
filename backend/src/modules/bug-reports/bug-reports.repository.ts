@@ -49,6 +49,19 @@ function parseSingleBugReportRow(data: unknown): BugReportRecord {
 }
 
 export const defaultBugReportsRepository: BugReportsRepository = {
+  async countByUserSince(userId, sinceIso) {
+    const { count, error } = await getSupabaseAdmin()
+      .from('bug_reports')
+      .select('id', { count: 'exact', head: true })
+      .eq('user_id', userId)
+      .gte('created_at', sinceIso);
+
+    if (error !== null) {
+      throwSanitizedBugReportsDbError('countByUserSince', error, 'Gagal memeriksa kuota laporan bug.');
+    }
+    return count ?? 0;
+  },
+
   async listByUser(userId, workspaceId, query) {
     const { data, error } = await getSupabaseAdmin()
       .from('bug_reports')
@@ -79,6 +92,21 @@ export const defaultBugReportsRepository: BugReportsRepository = {
     return data !== null ? parseSingleBugReportRow(data) : null;
   },
 
+  async findById(id, userId, workspaceId) {
+    const { data, error } = await getSupabaseAdmin()
+      .from('bug_reports')
+      .select(BUG_REPORT_COLUMNS)
+      .eq('id', id)
+      .eq('user_id', userId)
+      .eq('workspace_id', workspaceId)
+      .maybeSingle();
+
+    if (error !== null) {
+      throwSanitizedBugReportsDbError('findById', error, 'Gagal memeriksa laporan bug.');
+    }
+    return data !== null ? parseSingleBugReportRow(data) : null;
+  },
+
   async createForUser(userId, workspaceId, input) {
     const { data, error } = await getSupabaseAdmin()
       .from('bug_reports')
@@ -87,6 +115,9 @@ export const defaultBugReportsRepository: BugReportsRepository = {
         workspace_id: workspaceId,
         title: input.title,
         description: input.description,
+        category: input.category,
+        page_url: input.page_url,
+        user_agent: input.user_agent,
         status: 'queued',
         request_id: input.request_id,
       })
@@ -97,5 +128,28 @@ export const defaultBugReportsRepository: BugReportsRepository = {
       throwSanitizedBugReportsDbError('createForUser', error, 'Gagal menyimpan laporan bug.');
     }
     return parseSingleBugReportRow(data);
+  },
+
+  async resetFailedForRetry(id, userId, workspaceId) {
+    const { data, error } = await getSupabaseAdmin()
+      .from('bug_reports')
+      .update({
+        status: 'queued',
+        error_message: null,
+        retry_count: 1,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', id)
+      .eq('user_id', userId)
+      .eq('workspace_id', workspaceId)
+      .eq('status', 'failed')
+      .is('github_issue_url', null)
+      .select(BUG_REPORT_COLUMNS)
+      .maybeSingle();
+
+    if (error !== null) {
+      throwSanitizedBugReportsDbError('resetFailedForRetry', error, 'Gagal memproses ulang laporan bug.');
+    }
+    return data !== null ? parseSingleBugReportRow(data) : null;
   },
 };

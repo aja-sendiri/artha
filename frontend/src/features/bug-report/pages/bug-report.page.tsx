@@ -17,7 +17,7 @@ const POLL_INTERVAL_MS = 8000;
 
 export function BugReportPage() {
   const { activeWorkspaceId } = useWorkspace();
-  const { items, showSkeleton, isRefreshing, loadError, retryLoad, submitReport } =
+  const { items, showSkeleton, isRefreshing, loadError, retryLoad, submitReport, retryReport } =
     useBugReports(activeWorkspaceId);
   const formCardRef = useRef<HTMLDivElement | null>(null);
   const [pollCount, setPollCount] = useState(0);
@@ -104,7 +104,7 @@ export function BugReportPage() {
         ) : items.length === 0 ? (
           <BugReportsEmptyState onStartReport={focusForm} />
         ) : (
-          <BugReportList items={items} />
+          <BugReportList items={items} onRetry={retryReport} />
         )}
       </section>
     </div>

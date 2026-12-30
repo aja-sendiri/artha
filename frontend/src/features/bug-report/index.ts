@@ -9,13 +9,16 @@ export {
   type BugReportsEmptyStateProps,
   type BugReportsErrorAlertProps,
 } from './components/bug-reports-list-states';
-export { listBugReports, createBugReport } from './api/bug-reports-api';
+export { listBugReports, createBugReport, retryBugReport } from './api/bug-reports-api';
 export {
+  BUG_CATEGORY_OPTIONS,
   BUG_DESCRIPTION_MAX,
   BUG_DESCRIPTION_MIN,
+  BUG_REPORT_CATEGORIES,
   BUG_REPORT_STATUSES,
   BUG_TITLE_MAX,
   BUG_TITLE_MIN,
+  bugReportCategorySchema,
   bugReportResourceSchema,
   bugReportsListResourceSchema,
   bugReportStatusSchema,
@@ -23,7 +26,9 @@ export {
   hasBugReportFormErrors,
   isBugReportResource,
   isBugReportsListResource,
+  readBugReportContext,
   validateBugReportFields,
+  type BugReportCategory,
   type BugReportFormErrors,
   type BugReportResource,
   type BugReportStatus,
@@ -32,6 +37,7 @@ export {
 } from './types/schema';
 export {
   formatBugReportDate,
+  getBugReportCategoryLabel,
   getBugReportStatusMeta,
   getSafeBugReportIssueUrl,
   isBugReportInProgress,

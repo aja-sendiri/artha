@@ -1,7 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { createBugReport, listBugReports } from '@/features/bug-report/api/bug-reports-api';
-import type { BugReportResource } from '@/features/bug-report/types/schema';
+import {
+  createBugReport,
+  listBugReports,
+  retryBugReport,
+} from '@/features/bug-report/api/bug-reports-api';
+import type { BugReportCategory, BugReportResource } from '@/features/bug-report/types/schema';
 
 interface LoadedBugReportsState {
   readonly workspaceId: string;
@@ -19,8 +23,12 @@ export interface UseBugReportsResult {
   readonly submitReport: (input: {
     readonly title: string;
     readonly description: string;
+    readonly category: BugReportCategory;
+    readonly page_url: string | null;
+    readonly user_agent: string | null;
     readonly request_id: string;
   }) => Promise<{ readonly ok: boolean; readonly error: string | null; readonly created?: BugReportResource | undefined }>;
+  readonly retryReport: (id: string) => Promise<{ readonly ok: boolean; readonly error: string | null }>;
 }
 
 export function useBugReports(activeWorkspaceId: string | null): UseBugReportsResult {
@@ -100,6 +108,9 @@ export function useBugReports(activeWorkspaceId: string | null): UseBugReportsRe
     async (input: {
       readonly title: string;
       readonly description: string;
+      readonly category: BugReportCategory;
+      readonly page_url: string | null;
+      readonly user_agent: string | null;
       readonly request_id: string;
     }) => {
       if (activeWorkspaceId === null) {
@@ -132,6 +143,41 @@ export function useBugReports(activeWorkspaceId: string | null): UseBugReportsRe
     [activeWorkspaceId],
   );
 
+  const retryReport = useCallback(
+    async (id: string) => {
+      if (activeWorkspaceId === null) {
+        return { ok: false, error: 'Workspace aktif belum tersedia.' };
+      }
+      const originWorkspaceId = activeWorkspaceId;
+      const originGen = workspaceGenRef.current;
+      try {
+        const updated = await retryBugReport(originWorkspaceId, id);
+        if (workspaceGenRef.current !== originGen) {
+          return { ok: false, error: null };
+        }
+        setLoadedState((prev) =>
+          prev !== null && prev.workspaceId === originWorkspaceId
+            ? {
+                ...prev,
+                items: prev.items.map((item) => (item.id === updated.id ? updated : item)),
+              }
+            : prev,
+        );
+        toast.success(`Laporan bug ${updated.code} dikirim ulang untuk diproses.`);
+        return { ok: true, error: null };
+      } catch (err: unknown) {
+        if (workspaceGenRef.current !== originGen) {
+          return { ok: false, error: null };
+        }
+        return {
+          ok: false,
+          error: err instanceof Error ? err.message : 'Gagal mengirim ulang laporan bug.',
+        };
+      }
+    },
+    [activeWorkspaceId],
+  );
+
   return {
     items,
     showSkeleton,
@@ -139,5 +185,6 @@ export function useBugReports(activeWorkspaceId: string | null): UseBugReportsRe
     loadError,
     retryLoad,
     submitReport,
+    retryReport,
   };
 }

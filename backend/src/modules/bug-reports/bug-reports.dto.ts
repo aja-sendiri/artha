@@ -13,8 +13,18 @@ export const BUG_REPORT_STATUSES = ['queued', 'syncing', 'synced', 'failed'] as 
 export const bugReportStatusSchema = z.enum(BUG_REPORT_STATUSES);
 export type BugReportStatus = z.infer<typeof bugReportStatusSchema>;
 
+export const BUG_REPORT_CATEGORIES = ['ui', 'chat', 'email', 'sync', 'other'] as const;
+export const bugReportCategorySchema = z.enum(BUG_REPORT_CATEGORIES);
+export type BugReportCategory = z.infer<typeof bugReportCategorySchema>;
+
+export const MAX_BUG_REPORT_PAGE_URL_CHARS = 500;
+export const MAX_BUG_REPORT_USER_AGENT_CHARS = 300;
+export const DEFAULT_BUG_REPORTS_DAILY_LIMIT = 10;
+export const MIN_BUG_REPORTS_DAILY_LIMIT = 1;
+export const MAX_BUG_REPORTS_DAILY_LIMIT = 100;
+
 export const BUG_REPORT_COLUMNS =
-  'id, user_id, workspace_id, code, title, description, status, request_id, github_issue_number, github_issue_url, error_message, synced_at, created_at, updated_at';
+  'id, user_id, workspace_id, code, title, description, category, page_url, user_agent, status, request_id, github_issue_number, github_issue_url, error_message, synced_at, retry_count, created_at, updated_at';
 
 export const bugReportRowSchema = z.object({
   id: z.string(),
@@ -23,12 +33,16 @@ export const bugReportRowSchema = z.object({
   code: z.string(),
   title: z.string(),
   description: z.string(),
+  category: bugReportCategorySchema,
+  page_url: z.string().nullable(),
+  user_agent: z.string().nullable(),
   status: bugReportStatusSchema,
   request_id: z.string(),
   github_issue_number: z.number().int().positive().nullable(),
   github_issue_url: z.string().nullable(),
   error_message: z.string().nullable(),
   synced_at: nullableTimestampSchema,
+  retry_count: z.number().int().nonnegative(),
   created_at: timestampSchema,
   updated_at: timestampSchema,
 });
@@ -40,12 +54,16 @@ export interface BugReportResource {
   readonly code: string;
   readonly title: string;
   readonly description: string;
+  readonly category: BugReportCategory;
+  readonly page_url: string | null;
+  readonly user_agent: string | null;
   readonly status: BugReportStatus;
   readonly request_id: string;
   readonly github_issue_number: number | null;
   readonly github_issue_url: string | null;
   readonly error_message: string | null;
   readonly synced_at: string | null;
+  readonly retry_count: number;
   readonly created_at: string;
   readonly updated_at: string;
 }
@@ -53,6 +71,9 @@ export interface BugReportResource {
 export interface CreateBugReportDto {
   readonly title: string;
   readonly description: string;
+  readonly category: BugReportCategory;
+  readonly page_url: string | null;
+  readonly user_agent: string | null;
 }
 
 export interface CreateBugReportInputDto extends CreateBugReportDto {
@@ -64,6 +85,7 @@ export interface ListBugReportsQueryDto {
 }
 
 export interface BugReportsRepository {
+  countByUserSince(userId: string, sinceIso: string): Promise<number>;
   listByUser(
     userId: string,
     workspaceId: string,
@@ -74,9 +96,19 @@ export interface BugReportsRepository {
     workspaceId: string,
     requestId: string,
   ): Promise<BugReportRecord | null>;
+  findById(
+    id: string,
+    userId: string,
+    workspaceId: string,
+  ): Promise<BugReportRecord | null>;
   createForUser(
     userId: string,
     workspaceId: string,
     input: CreateBugReportInputDto,
   ): Promise<BugReportRecord>;
+  resetFailedForRetry(
+    id: string,
+    userId: string,
+    workspaceId: string,
+  ): Promise<BugReportRecord | null>;
 }

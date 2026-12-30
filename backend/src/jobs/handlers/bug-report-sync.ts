@@ -40,8 +40,24 @@ function issueTitle(report: BugReportSyncRow): string {
   return `[Laporan Bug] ${report.code}: ${report.title}`;
 }
 
+const CATEGORY_LABELS: Record<BugReportSyncRow['category'], string> = {
+  ui: 'ui/ux',
+  chat: 'chat',
+  email: 'email',
+  sync: 'sinkronisasi',
+  other: 'lainnya',
+};
+
+const CATEGORY_GITHUB_LABELS: Record<BugReportSyncRow['category'], string> = {
+  ui: 'ui/ux',
+  chat: 'bug',
+  email: 'bug',
+  sync: 'bug',
+  other: 'bug',
+};
+
 function buildIssueBody(report: BugReportSyncRow): string {
-  return [
+  const lines = [
     `**${report.code}**`,
     '',
     '### Deskripsi bug',
@@ -50,10 +66,18 @@ function buildIssueBody(report: BugReportSyncRow): string {
     '',
     '---',
     `- Kode laporan: \`${report.code}\``,
+    `- Kategori: ${CATEGORY_LABELS[report.category]}`,
     `- ID permintaan: \`${report.request_id}\``,
     `- Dilaporkan: ${report.created_at}`,
-    '- Dilaporkan melalui halaman Laporkan Bug di aplikasi Artha.',
-  ].join('\n');
+  ];
+  if (report.page_url !== null) {
+    lines.push(`- Halaman: ${report.page_url}`);
+  }
+  if (report.user_agent !== null) {
+    lines.push(`- User agent: ${report.user_agent}`);
+  }
+  lines.push('- Dilaporkan melalui halaman Laporkan Bug di aplikasi Artha.');
+  return lines.join('\n');
 }
 
 function buildDeveloperEmail(report: BugReportSyncRow, issueUrl: string): {
@@ -67,10 +91,12 @@ function buildDeveloperEmail(report: BugReportSyncRow, issueUrl: string): {
       `Laporan bug ${report.code} sudah dibuat sebagai issue GitHub.`,
       '',
       `Judul: ${report.title}`,
+      `Kategori: ${CATEGORY_LABELS[report.category]}`,
       `Kode laporan: ${report.code}`,
       `ID permintaan: ${report.request_id}`,
       `Issue GitHub: ${issueUrl}`,
       `Dilaporkan: ${report.created_at}`,
+      ...(report.page_url !== null ? [`Halaman: ${report.page_url}`] : []),
       '',
       'Deskripsi:',
       report.description,
@@ -130,6 +156,7 @@ export function createBugReportSyncJobHandler(
         repository,
         title: issueTitle(report),
         body: buildIssueBody(report),
+        labels: [CATEGORY_GITHUB_LABELS[report.category]],
       });
       issue = { number: created.number, url: created.html_url };
     } catch (error: unknown) {

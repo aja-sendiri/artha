@@ -43,3 +43,14 @@ export async function createBugReport(
     workspaceId,
   });
 }
+
+export async function retryBugReport(
+  workspaceId: string,
+  id: string,
+  request: typeof apiRequest = apiRequest,
+): Promise<BugReportResource> {
+  return request(`/api/bug-reports/${encodeURIComponent(id)}/retry`, isBugReportResource, {
+    method: 'POST',
+    workspaceId,
+  });
+}

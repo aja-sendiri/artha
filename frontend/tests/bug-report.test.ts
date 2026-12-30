@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import {
   createBugReport as createBugReportApi,
   listBugReports,
+  retryBugReport as retryBugReportApi,
 } from '@/features/bug-report/api/bug-reports-api';
 import {
   BugReportForm,
@@ -27,6 +28,7 @@ import {
 } from '@/features/bug-report/types/schema';
 import {
   formatBugReportDate,
+  getBugReportCategoryLabel,
   getBugReportStatusMeta,
   getSafeBugReportIssueUrl,
   isBugReportInProgress,
@@ -37,12 +39,16 @@ const REPORT: BugReportResource = {
   code: 'BUG-00001',
   title: 'Tombol simpan tidak merespons',
   description: 'Saat menekan simpan, halaman tidak berubah.',
+  category: 'ui',
+  page_url: 'http://localhost:5173/approvals',
+  user_agent: 'Mozilla/5.0 Test',
   status: 'synced',
   request_id: 'req-1',
   github_issue_number: 12,
   github_issue_url: 'https://github.com/aja-sendiri/artha/issues/12',
   error_message: null,
   synced_at: '2026-12-30T10:00:00.000Z',
+  retry_count: 0,
   created_at: '2026-12-30T10:00:00.000Z',
   updated_at: '2026-12-30T10:00:00.000Z',
 };
@@ -105,7 +111,14 @@ describe('bug-report API and schemas', () => {
 
     const created = await createBugReportApi(
       'ws-1',
-      { title: 'Judul valid', description: 'Deskripsi bug yang lengkap.', request_id: 'req-9' },
+      {
+        title: 'Judul valid',
+        description: 'Deskripsi bug yang lengkap.',
+        category: 'chat',
+        page_url: 'http://localhost:5173/chat',
+        user_agent: 'Mozilla/5.0 Test',
+        request_id: 'req-9',
+      },
       fakeRequest,
     );
     expect(created.code).toBe('BUG-00001');
@@ -117,8 +130,18 @@ describe('bug-report API and schemas', () => {
     expect(JSON.parse(options.body)).toEqual({
       title: 'Judul valid',
       description: 'Deskripsi bug yang lengkap.',
+      category: 'chat',
+      page_url: 'http://localhost:5173/chat',
+      user_agent: 'Mozilla/5.0 Test',
       request_id: 'req-9',
     });
+
+    const retried = await retryBugReportApi('ws-1', REPORT.id, fakeRequest);
+    expect(retried.id).toBe(REPORT.id);
+    expect(calls[2]?.path).toBe(`/api/bug-reports/${REPORT.id}/retry`);
+    const retryOptions = calls[2]?.options as { method: string; workspaceId: string };
+    expect(retryOptions.method).toBe('POST');
+    expect(retryOptions.workspaceId).toBe('ws-1');
   });
 });
 
@@ -132,12 +155,14 @@ describe('bug-report formatters', () => {
     expect(
       getSafeBugReportIssueUrl({ ...REPORT, github_issue_url: 'javascript:alert(1)' }),
     ).toBeNull();
+    expect(getBugReportCategoryLabel('ui')).toBe('Tampilan / UI');
+    expect(getBugReportCategoryLabel('chat')).toBe('Chat AI');
     expect(formatBugReportDate('bukan-tanggal')).toBe('bukan-tanggal');
   });
 });
 
 describe('bug-report components', () => {
-  test('renders the form with accessible labels and counters', () => {
+  test('renders the form with accessible labels, category field, and public repo notice', () => {
     const html = renderToStaticMarkup(
       createElement(BugReportForm, {
         activeWorkspaceId: 'ws-1',
@@ -147,6 +172,8 @@ describe('bug-report components', () => {
     );
     expect(html).toContain('for="bug-report-title"');
     expect(html).toContain('for="bug-report-description"');
+    expect(html).toContain('bug-report-category');
+    expect(html).toContain('issue publik');
     expect(html).toContain('Kirim laporan bug');
     expect(html).not.toContain('—');
   });
@@ -156,6 +183,7 @@ describe('bug-report components', () => {
     expect(listHtml).toContain('Terkirim ke GitHub');
     expect(listHtml).toContain('BUG-00001');
     expect(listHtml).toContain('#12');
+    expect(listHtml).toContain('Kategori: Tampilan / UI');
 
     const failedHtml = renderToStaticMarkup(
       createElement(BugReportList, {
@@ -168,10 +196,20 @@ describe('bug-report components', () => {
             error_message: 'Integrasi GitHub belum dikonfigurasi.',
           },
         ],
+        onRetry: async () => ({ ok: true, error: null }),
       }),
     );
     expect(failedHtml).toContain('Perlu ditinjau');
     expect(failedHtml).toContain('Integrasi GitHub belum dikonfigurasi.');
+    expect(failedHtml).toContain('Kirim ulang');
+
+    const longDescription = 'x'.repeat(300);
+    const collapsedHtml = renderToStaticMarkup(
+      createElement(BugReportList, { items: [{ ...REPORT, description: longDescription }] }),
+    );
+    expect(collapsedHtml).toContain('line-clamp-3');
+    expect(collapsedHtml).toContain('Selengkapnya');
+    expect(collapsedHtml).toContain('aria-expanded="false"');
 
     expect(
       renderToStaticMarkup(createElement(BugReportsEmptyState, { onStartReport: () => undefined })),

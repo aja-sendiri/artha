@@ -1,4 +1,9 @@
-import type { BugReportResource, BugReportStatus } from '@/features/bug-report/types/schema';
+import type {
+  BugReportCategory,
+  BugReportResource,
+  BugReportStatus,
+} from '@/features/bug-report/types/schema';
+import { BUG_CATEGORY_OPTIONS } from '@/features/bug-report/types/schema';
 
 export type BugReportBadgeVariant = 'secondary' | 'warning' | 'default' | 'destructive';
 
@@ -20,6 +25,10 @@ export function getBugReportStatusMeta(status: BugReportStatus): BugReportStatus
 
 export function isBugReportInProgress(status: BugReportStatus): boolean {
   return status === 'queued' || status === 'syncing';
+}
+
+export function getBugReportCategoryLabel(category: BugReportCategory): string {
+  return BUG_CATEGORY_OPTIONS.find((option) => option.value === category)?.label ?? 'Lainnya';
 }
 
 export function formatBugReportDate(iso: string): string {

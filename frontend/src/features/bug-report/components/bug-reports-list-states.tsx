@@ -1,8 +1,11 @@
+import { useRef, useState } from 'react';
 import {
   AlertCircleIcon,
   BugIcon,
+  ChevronDownIcon,
   ExternalLinkIcon,
   RefreshCwIcon,
+  RotateCcwIcon,
 } from 'lucide-react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -19,9 +22,13 @@ import { Skeleton } from '@/components/ui/skeleton';
 import type { BugReportResource } from '@/features/bug-report/types/schema';
 import {
   formatBugReportDate,
+  getBugReportCategoryLabel,
   getBugReportStatusMeta,
   getSafeBugReportIssueUrl,
 } from '@/features/bug-report/utils/bug-report-formatters';
+
+const DESCRIPTION_COLLAPSED_CLASS = 'line-clamp-3';
+const DESCRIPTION_EXPANDED_CLASS = 'whitespace-pre-wrap break-words';
 
 export function BugReportsLoadingSkeleton() {
   return (
@@ -107,16 +114,78 @@ export function BugReportsErrorAlert({ message, onRetry }: BugReportsErrorAlertP
   );
 }
 
-export interface BugReportListProps {
-  readonly items: readonly BugReportResource[];
+function BugReportDescription({ description }: { readonly description: string }) {
+  const [expanded, setExpanded] = useState(false);
+  const shouldCollapse = description.length > 220 || description.split('\n').length > 3;
+  if (!shouldCollapse) {
+    return (
+      <p className="whitespace-pre-wrap break-words text-sm text-muted-foreground">{description}</p>
+    );
+  }
+  return (
+    <div className="flex flex-col gap-1">
+      <p
+        id="bug-report-description-text"
+        className={`text-sm text-muted-foreground ${expanded ? DESCRIPTION_EXPANDED_CLASS : DESCRIPTION_COLLAPSED_CLASS}`}
+      >
+        {description}
+      </p>
+      <button
+        type="button"
+        aria-expanded={expanded}
+        aria-controls="bug-report-description-text"
+        onClick={() => setExpanded((prev) => !prev)}
+        className="inline-flex w-fit cursor-pointer items-center gap-1 text-xs font-medium text-primary underline-offset-4 hover:underline focus-visible:rounded-xs focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
+      >
+        {expanded ? 'Tampilkan lebih sedikit' : 'Selengkapnya'}
+        <ChevronDownIcon
+          className={`size-3.5 transition-transform ${expanded ? 'rotate-180' : ''}`}
+          aria-hidden="true"
+        />
+      </button>
+    </div>
+  );
 }
 
-export function BugReportList({ items }: BugReportListProps) {
+export interface BugReportListProps {
+  readonly items: readonly BugReportResource[];
+  readonly onRetry?: ((id: string) => Promise<{ readonly ok: boolean; readonly error: string | null }>) | undefined;
+}
+
+export function BugReportList({ items, onRetry }: BugReportListProps) {
+  const [retryingId, setRetryingId] = useState<string | null>(null);
+  const [retryErrorId, setRetryErrorId] = useState<string | null>(null);
+  const [retryError, setRetryError] = useState<string | null>(null);
+  const retryingRef = useRef<string | null>(null);
+  const activeRetryingId =
+    retryingId !== null && items.some((item) => item.id === retryingId && item.status === 'failed')
+      ? retryingId
+      : null;
+
+  async function handleRetry(id: string): Promise<void> {
+    if (retryingRef.current !== null || onRetry === undefined) {
+      return;
+    }
+    retryingRef.current = id;
+    setRetryingId(id);
+    setRetryErrorId(null);
+    setRetryError(null);
+    const result = await onRetry(id);
+    retryingRef.current = null;
+    setRetryingId(null);
+    if (!result.ok) {
+      setRetryErrorId(id);
+      setRetryError(result.error ?? 'Gagal mengirim ulang laporan bug.');
+    }
+  }
+
   return (
     <ul className="flex flex-col gap-3">
       {items.map((report) => {
         const statusMeta = getBugReportStatusMeta(report.status);
         const issueUrl = getSafeBugReportIssueUrl(report);
+        const canRetry = report.status === 'failed' && report.github_issue_url === null && onRetry !== undefined;
+        const isRetrying = activeRetryingId === report.id;
         return (
           <li key={report.id}>
             <article className="flex flex-col gap-2 rounded-xl border border-border bg-card p-4">
@@ -133,14 +202,21 @@ export function BugReportList({ items }: BugReportListProps) {
                   {statusMeta.label}
                 </Badge>
               </div>
-              <p className="whitespace-pre-wrap break-words text-sm text-muted-foreground">
-                {report.description}
+              <p className="text-xs font-medium text-muted-foreground">
+                Kategori: {getBugReportCategoryLabel(report.category)}
               </p>
+              <BugReportDescription description={report.description} />
               {report.error_message !== null ? (
                 <p className="text-xs text-red-800 dark:text-red-200">{report.error_message}</p>
               ) : null}
+              {retryErrorId === report.id && retryError !== null ? (
+                <p role="alert" className="text-xs text-red-800 dark:text-red-200">
+                  {retryError}
+                </p>
+              ) : null}
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                 <span>ID permintaan: {report.request_id}</span>
+                {report.page_url !== null ? <span>Halaman: {report.page_url}</span> : null}
                 {issueUrl !== null ? (
                   <a
                     href={issueUrl}
@@ -158,6 +234,24 @@ export function BugReportList({ items }: BugReportListProps) {
                   </a>
                 ) : null}
               </div>
+              {canRetry ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={isRetrying || activeRetryingId !== null}
+                    onClick={() => void handleRetry(report.id)}
+                    className="min-h-11 cursor-pointer disabled:pointer-events-auto disabled:cursor-not-allowed sm:min-h-9"
+                  >
+                    <RotateCcwIcon
+                      className={isRetrying ? 'size-3.5 animate-spin motion-reduce:animate-none' : 'size-3.5'}
+                      aria-hidden="true"
+                    />
+                    {isRetrying ? 'Mengirim ulang...' : 'Kirim ulang'}
+                  </Button>
+                </div>
+              ) : null}
             </article>
           </li>
         );

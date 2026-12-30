@@ -4,14 +4,37 @@ import { AppException } from '../../exceptions/app-exception.js';
 import {
   DEFAULT_BUG_REPORTS_LIMIT,
   MAX_BUG_DESCRIPTION_CHARS,
+  MAX_BUG_REPORT_PAGE_URL_CHARS,
+  MAX_BUG_REPORT_USER_AGENT_CHARS,
   MAX_BUG_REPORTS_LIMIT,
   MAX_BUG_TITLE_CHARS,
   MIN_BUG_DESCRIPTION_CHARS,
   MIN_BUG_TITLE_CHARS,
+  bugReportCategorySchema,
   type CreateBugReportInputDto,
   type ListBugReportsQueryDto,
 } from './bug-reports.dto.js';
 import { stripControlAndBidiChars } from '../skills/skills.request.js';
+
+const bugReportIdSchema = z.uuid('ID laporan bug tidak valid.');
+
+const optionalContextSchema = z
+  .string()
+  .transform((value) => stripControlAndBidiChars(value, false).trim())
+  .transform((value) => (value === '' ? null : value))
+  .nullable();
+
+const pageUrlSchema = optionalContextSchema.pipe(
+  z
+    .string()
+    .max(MAX_BUG_REPORT_PAGE_URL_CHARS, 'URL halaman maksimal 500 karakter.')
+    .refine((value) => value.startsWith('http://') || value.startsWith('https://'), 'URL halaman tidak valid.')
+    .nullable(),
+);
+
+const userAgentSchema = optionalContextSchema.pipe(
+  z.string().max(MAX_BUG_REPORT_USER_AGENT_CHARS, 'User agent maksimal 300 karakter.').nullable(),
+);
 
 const requestIdSchema = z
   .string()
@@ -53,6 +76,9 @@ const createBugReportBodySchema = z
   .object({
     title: sanitizedTitleSchema,
     description: sanitizedDescriptionSchema,
+    category: bugReportCategorySchema.default('other'),
+    page_url: pageUrlSchema.optional(),
+    user_agent: userAgentSchema.optional(),
     request_id: requestIdSchema.optional(),
   })
   .strict();
@@ -102,6 +128,17 @@ export async function parseCreateBugReportRequest(
   return {
     title: parsed.data.title,
     description: parsed.data.description,
+    category: parsed.data.category,
+    page_url: parsed.data.page_url ?? null,
+    user_agent: parsed.data.user_agent ?? null,
     request_id: parsed.data.request_id ?? fallbackRequestId,
   };
+}
+
+export function parseBugReportIdParam(c: Context): string {
+  const parsed = bugReportIdSchema.safeParse(c.req.param('id'));
+  if (!parsed.success) {
+    throw new AppException(400, 'ID laporan bug tidak valid.');
+  }
+  return parsed.data;
 }

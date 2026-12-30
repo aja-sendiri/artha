@@ -18,11 +18,16 @@ const USER_B = '22222222-2222-4222-8222-222222222222';
 const WS_A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const WS_B = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 
-function createInMemoryRepo(seed: BugReportRecord[] = []): BugReportsRepository {
+function createInMemoryRepo(
+  seed: BugReportRecord[] = [],
+): BugReportsRepository & { replaceRow(updated: BugReportRecord): void } {
   const rows = [...seed];
   let seq = 1;
 
   return {
+    async countByUserSince(userId, sinceIso) {
+      return rows.filter((row) => row.user_id === userId && row.created_at >= sinceIso).length;
+    },
     async listByUser(userId, workspaceId, query) {
       return rows
         .filter((row) => row.user_id === userId && row.workspace_id === workspaceId)
@@ -38,6 +43,13 @@ function createInMemoryRepo(seed: BugReportRecord[] = []): BugReportsRepository 
         ) ?? null
       );
     },
+    async findById(id, userId, workspaceId) {
+      return (
+        rows.find(
+          (row) => row.id === id && row.user_id === userId && row.workspace_id === workspaceId,
+        ) ?? null
+      );
+    },
     async createForUser(userId, workspaceId, input: CreateBugReportInputDto) {
       const now = `2026-12-30T10:00:0${seq}.000Z`;
       const row: BugReportRecord = {
@@ -47,18 +59,51 @@ function createInMemoryRepo(seed: BugReportRecord[] = []): BugReportsRepository 
         code: `BUG-0000${seq}`,
         title: input.title,
         description: input.description,
+        category: input.category,
+        page_url: input.page_url,
+        user_agent: input.user_agent,
         status: 'queued',
         request_id: input.request_id,
         github_issue_number: null,
         github_issue_url: null,
         error_message: null,
         synced_at: null,
+        retry_count: 0,
         created_at: now,
         updated_at: now,
       };
       seq += 1;
       rows.unshift(row);
       return row;
+    },
+    async resetFailedForRetry(id, userId, workspaceId) {
+      const index = rows.findIndex(
+        (row) =>
+          row.id === id &&
+          row.user_id === userId &&
+          row.workspace_id === workspaceId &&
+          row.status === 'failed' &&
+          row.github_issue_url === null,
+      );
+      const current = rows[index];
+      if (current === undefined) {
+        return null;
+      }
+      const updated: BugReportRecord = {
+        ...current,
+        status: 'queued',
+        error_message: null,
+        retry_count: current.retry_count + 1,
+        updated_at: current.updated_at,
+      };
+      rows[index] = updated;
+      return updated;
+    },
+    replaceRow(updated: BugReportRecord) {
+      const index = rows.findIndex((row) => row.id === updated.id);
+      if (index >= 0) {
+        rows[index] = updated;
+      }
     },
   };
 }
@@ -69,6 +114,7 @@ function buildApp(
     bug_report_id: string;
     user_id: string;
     workspace_id: string;
+    idempotencyKey?: string;
   }> = [],
   options: {
     readonly enqueueError?: Error;
@@ -96,11 +142,12 @@ function buildApp(
       repo,
       authMiddleware,
       workspaceMiddleware,
-      enqueueSync: async (payload) => {
-        if (options.enqueueError !== undefined) {
-          throw options.enqueueError;
+      enqueueSync: async (payload, options) => {
+        if (options?.idempotencyKey !== undefined) {
+          enqueued.push({ ...payload, idempotencyKey: options.idempotencyKey });
+        } else {
+          enqueued.push(payload);
         }
-        enqueued.push(payload);
         return payload;
       },
     }),
@@ -115,7 +162,7 @@ describe('bug-reports service', () => {
     const report = await createBugReport(
       USER_A,
       WS_A,
-      { title: 'Tombol simpan tidak merespons', description: 'Saat menekan simpan, halaman tidak berubah.', request_id: 'req-service-1' },
+      { title: 'Tombol simpan tidak merespons', description: 'Saat menekan simpan, halaman tidak berubah.', category: 'ui', page_url: 'http://localhost:5173/approvals', user_agent: 'Mozilla/5.0', request_id: 'req-service-1' },
       {
         repo,
         enqueueSync: async (payload) => {
@@ -138,7 +185,7 @@ describe('bug-reports service', () => {
     const report = await createBugReport(
       USER_A,
       WS_A,
-      { title: 'Tombol simpan tidak merespons', description: 'Saat menekan simpan, halaman tidak berubah.', request_id: 'req-service-2' },
+      { title: 'Tombol simpan tidak merespons', description: 'Saat menekan simpan, halaman tidak berubah.', category: 'ui', page_url: null, user_agent: null, request_id: 'req-service-2' },
       {
         repo,
         enqueueSync: async () => {
@@ -166,13 +213,13 @@ describe('bug-reports service', () => {
     const first = await createBugReport(
       USER_A,
       WS_A,
-      { title: 'Tombol simpan tidak merespons', description: 'Saat menekan simpan, halaman tidak berubah.', request_id: 'req-same' },
+      { title: 'Tombol simpan tidak merespons', description: 'Saat menekan simpan, halaman tidak berubah.', category: 'ui', page_url: null, user_agent: null, request_id: 'req-same' },
       deps,
     );
     const second = await createBugReport(
       USER_A,
       WS_A,
-      { title: 'Tombol simpan tidak merespons', description: 'Saat menekan simpan, halaman tidak berubah.', request_id: 'req-same' },
+      { title: 'Tombol simpan tidak merespons', description: 'Saat menekan simpan, halaman tidak berubah.', category: 'ui', page_url: null, user_agent: null, request_id: 'req-same' },
       deps,
     );
 
@@ -182,9 +229,9 @@ describe('bug-reports service', () => {
 
   test('lists only the current user reports in the active workspace', async () => {
     const repo = createInMemoryRepo();
-    await createBugReport(USER_A, WS_A, { title: 'Laporan A', description: 'Deskripsi laporan A yang cukup panjang.', request_id: 'req-a' }, { repo, enqueueSync: async (p) => p });
-    await createBugReport(USER_B, WS_A, { title: 'Laporan B', description: 'Deskripsi laporan B yang cukup panjang.', request_id: 'req-b' }, { repo, enqueueSync: async (p) => p });
-    await createBugReport(USER_A, WS_B, { title: 'Laporan C', description: 'Deskripsi laporan C yang cukup panjang.', request_id: 'req-c' }, { repo, enqueueSync: async (p) => p });
+    await createBugReport(USER_A, WS_A, { title: 'Laporan A', description: 'Deskripsi laporan A yang cukup panjang.', category: 'other', page_url: null, user_agent: null, request_id: 'req-a' }, { repo, enqueueSync: async (p) => p });
+    await createBugReport(USER_B, WS_A, { title: 'Laporan B', description: 'Deskripsi laporan B yang cukup panjang.', category: 'other', page_url: null, user_agent: null, request_id: 'req-b' }, { repo, enqueueSync: async (p) => p });
+    await createBugReport(USER_A, WS_B, { title: 'Laporan C', description: 'Deskripsi laporan C yang cukup panjang.', category: 'other', page_url: null, user_agent: null, request_id: 'req-c' }, { repo, enqueueSync: async (p) => p });
 
     const rows = await listBugReports(USER_A, WS_A, { limit: 20 }, { repo });
     expect(rows.map((row) => row.title)).toEqual(['Laporan A']);
@@ -255,8 +302,8 @@ describe('bug-reports route', () => {
   test('lists only own workspace reports and validates limit', async () => {
     const repo = createInMemoryRepo();
     const app = buildApp(repo, [], { authUserId: USER_A, activeWorkspaceId: WS_A });
-    await repo.createForUser(USER_A, WS_A, { title: 'Laporan A', description: 'Deskripsi laporan A yang cukup panjang.', request_id: 'req-a' });
-    await repo.createForUser(USER_B, WS_A, { title: 'Laporan B', description: 'Deskripsi laporan B yang cukup panjang.', request_id: 'req-b' });
+    await repo.createForUser(USER_A, WS_A, { title: 'Laporan A', description: 'Deskripsi laporan A yang cukup panjang.', category: 'other', page_url: null, user_agent: null, request_id: 'req-a' });
+    await repo.createForUser(USER_B, WS_A, { title: 'Laporan B', description: 'Deskripsi laporan B yang cukup panjang.', category: 'other', page_url: null, user_agent: null, request_id: 'req-b' });
 
     const listRes = await app.request('/api/bug-reports?limit=1');
     const listBody = await listRes.json();
@@ -266,5 +313,112 @@ describe('bug-reports route', () => {
 
     const badRes = await app.request('/api/bug-reports?limit=999');
     expect(badRes.status).toBe(400);
+  });
+
+  test('retries only failed reports, re-enqueues with a retry key, and rejects others', async () => {
+    const repo = createInMemoryRepo();
+    const enqueued: Array<{ bug_report_id: string; user_id: string; workspace_id: string; idempotencyKey?: string }> = [];
+    const app = buildApp(repo, enqueued);
+    const created = await repo.createForUser(USER_A, WS_A, {
+      title: 'Laporan gagal',
+      description: 'Deskripsi laporan gagal yang cukup panjang.',
+      category: 'ui',
+      page_url: null,
+      user_agent: null,
+      request_id: 'req-retry',
+    });
+    repo.replaceRow({ ...created, status: 'failed', error_message: 'Issue GitHub belum berhasil dibuat.' });
+
+    const retryRes = await app.request(`/api/bug-reports/${created.id}/retry`, {
+      method: 'POST',
+      headers: { 'X-Request-Id': 'retry-1' },
+    });
+    const retryBody = await retryRes.json();
+    expect(retryRes.status).toBe(200);
+    expect(retryBody.data.status).toBe('queued');
+    expect(retryBody.data.retry_count).toBe(1);
+    expect(retryBody.data.error_message).toBeNull();
+    expect(enqueued.at(-1)).toEqual({
+      bug_report_id: created.id,
+      user_id: USER_A,
+      workspace_id: WS_A,
+      idempotencyKey: `bug_report_sync:${created.id}:retry:1`,
+    });
+
+    const secondRetry = await app.request(`/api/bug-reports/${created.id}/retry`, { method: 'POST' });
+    expect(secondRetry.status).toBe(409);
+
+    const badId = await app.request('/api/bug-reports/not-a-uuid/retry', { method: 'POST' });
+    expect(badId.status).toBe(400);
+
+    const missing = await app.request('/api/bug-reports/70000000-0000-4000-8000-000000000099/retry', {
+      method: 'POST',
+    });
+    expect(missing.status).toBe(404);
+  });
+
+  test('rejects a report when the daily per-user quota is reached', async () => {
+    const repo = createInMemoryRepo();
+    const app = buildApp(repo);
+    for (let index = 0; index < 10; index += 1) {
+      await createBugReport(
+        USER_A,
+        WS_A,
+        { title: `Laporan ${index}`, description: 'Deskripsi laporan yang cukup panjang.', category: 'other', page_url: null, user_agent: null, request_id: `req-quota-${index}` },
+        { repo, enqueueSync: async (p) => p },
+      );
+    }
+    const res = await app.request('/api/bug-reports', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        title: 'Laporan kelebihan',
+        description: 'Deskripsi laporan yang cukup panjang.',
+      }),
+    });
+    expect(res.status).toBe(429);
+  });
+
+  test('stores category and diagnostic context and rejects invalid context', async () => {
+    const repo = createInMemoryRepo();
+    const app = buildApp(repo);
+    const okRes = await app.request('/api/bug-reports', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        title: 'Chat tidak merespons',
+        description: 'Pesan tidak terkirim saat mengirim pertanyaan.',
+        category: 'chat',
+        page_url: 'http://localhost:5173/chat',
+        user_agent: 'Mozilla/5.0 Test',
+      }),
+    });
+    const okBody = await okRes.json();
+    expect(okRes.status).toBe(201);
+    expect(okBody.data.category).toBe('chat');
+    expect(okBody.data.page_url).toBe('http://localhost:5173/chat');
+    expect(okBody.data.user_agent).toBe('Mozilla/5.0 Test');
+
+    const badCategory = await app.request('/api/bug-reports', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        title: 'Judul valid',
+        description: 'Deskripsi yang cukup panjang.',
+        category: 'unknown',
+      }),
+    });
+    expect(badCategory.status).toBe(400);
+
+    const badUrl = await app.request('/api/bug-reports', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        title: 'Judul valid',
+        description: 'Deskripsi yang cukup panjang.',
+        page_url: 'javascript:alert(1)',
+      }),
+    });
+    expect(badUrl.status).toBe(400);
   });
 });

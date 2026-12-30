@@ -29,6 +29,7 @@ export interface EnvConfig {
   readonly githubToken: string;
   readonly githubBugRepository: string;
   readonly bugReportNotifyEmail: string;
+  readonly bugReportDailyLimit: number;
 }
 
 const DEFAULT_AI_MAX_STEPS = 6;
@@ -56,6 +57,9 @@ const MIN_CHAT_BURST_RUN_LIMIT_PER_MIN = 1;
 const MAX_CHAT_BURST_RUN_LIMIT_PER_MIN = 120;
 
 const DEFAULT_GITHUB_BUG_REPOSITORY = 'aja-sendiri/artha';
+const DEFAULT_BUG_REPORT_DAILY_LIMIT = 10;
+const MIN_BUG_REPORT_DAILY_LIMIT = 1;
+const MAX_BUG_REPORT_DAILY_LIMIT = 100;
 
 function parsePort(rawPort: string | undefined): number {
   const parsed = Number(rawPort ?? 3000);
@@ -237,6 +241,13 @@ export function loadEnvConfig(source: NodeJS.ProcessEnv = process.env): EnvConfi
     githubToken: source.GITHUB_TOKEN?.trim() ?? '',
     githubBugRepository: parseGithubBugRepository(source.GITHUB_BUG_REPOSITORY),
     bugReportNotifyEmail: source.BUG_REPORT_NOTIFY_EMAIL?.trim() ?? '',
+    bugReportDailyLimit: parseBoundedInt(
+      'BUG_REPORT_DAILY_LIMIT',
+      source.BUG_REPORT_DAILY_LIMIT,
+      DEFAULT_BUG_REPORT_DAILY_LIMIT,
+      MIN_BUG_REPORT_DAILY_LIMIT,
+      MAX_BUG_REPORT_DAILY_LIMIT,
+    ),
   };
 }
 
