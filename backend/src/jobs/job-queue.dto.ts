@@ -4,7 +4,8 @@ export type JobType =
   | 'send_email'
   | 'sync_gmail'
   | 'scheduled_task_run'
-  | 'read_image';
+  | 'read_image'
+  | 'sync_google_file';
 
 export type JobStatus = 'queued' | 'running' | 'retrying' | 'completed' | 'dead';
 
@@ -48,6 +49,17 @@ export interface ReadImageJobPayload {
   readonly context_file_id: string;
   readonly user_id: string;
   readonly workspace_id: string;
+}
+
+export interface SyncGoogleFileJobPayload {
+  readonly google_drive_file_id: string;
+  readonly user_id: string;
+  readonly workspace_id: string;
+}
+
+export interface EnqueueSyncGoogleFileResult {
+  readonly job: JobRecord;
+  readonly alreadyQueued: boolean;
 }
 
 export interface EnqueueSyncGmailResult {
@@ -101,6 +113,7 @@ export interface JobQueue {
   ): Promise<JobRecord>;
   enqueueSendEmail(payload: SendEmailJobPayload): Promise<JobRecord>;
   enqueueSyncGmail?(payload: SyncGmailJobPayload): Promise<EnqueueSyncGmailResult>;
+  enqueueSyncGoogleFile?(payload: SyncGoogleFileJobPayload): Promise<EnqueueSyncGoogleFileResult>;
   enqueueScheduledTaskRun?(
     payload: ScheduledTaskRunJobPayload,
     options?: EnqueueJobOptions,

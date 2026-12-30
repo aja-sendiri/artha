@@ -85,6 +85,11 @@ const ACTION_TYPE_LABELS: Record<ApprovalActionType, string> = {
   purchase_order_draft: 'Draf pesanan (PO)',
   invoice_draft: 'Draf invoice',
   followup_message: 'Tindak lanjut tagihan',
+  google_sheet_create: 'Buat Google Sheets',
+  google_sheet_append_rows: 'Tambah baris Google Sheets',
+  google_sheet_update_range: 'Ubah sel Google Sheets',
+  google_doc_create: 'Buat Google Docs',
+  google_doc_edit_text: 'Edit Google Docs',
 };
 
 const detailItemSchema = z.object({

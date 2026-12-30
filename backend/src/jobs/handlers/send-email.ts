@@ -5,7 +5,7 @@ import { sendEmail, type OutgoingEmail, type SendEmail } from '../../lib/mailer.
 import type { SendEmailJobPayload } from '../job-queue.dto.js';
 import { sanitizeJobError } from '../postgres-job-queue.js';
 import type { JobHandler, JobHandlerContext } from '../worker-runner.js';
-import { buildContactEmail, parseEmail } from './send-email.content.js';
+import { buildContactEmail, parseEmail, resolveContactSenderName } from './send-email.content.js';
 import type { SendEmailRepository } from './send-email.dto.js';
 import { createPostgresSendEmailRepository } from './send-email.repository.js';
 
@@ -51,7 +51,7 @@ async function sendContactEmail(
 
   const email: OutgoingEmail = {
     to,
-    fromName: context.workspace_name,
+    fromName: resolveContactSenderName(context),
     ...(context.gmail_email !== null && context.gmail_refresh_token !== null
       ? {
           gmail: {

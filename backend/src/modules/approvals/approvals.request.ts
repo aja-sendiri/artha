@@ -25,6 +25,11 @@ export const approvalActionTypeSchema = z.enum([
   'purchase_order_draft',
   'invoice_draft',
   'followup_message',
+  'google_sheet_create',
+  'google_sheet_append_rows',
+  'google_sheet_update_range',
+  'google_doc_create',
+  'google_doc_edit_text',
 ]);
 
 const approvalIdParamSchema = z.object({
@@ -96,8 +101,10 @@ const editApprovalBodySchema = z.strictObject({
     .min(1, 'Isi pesan wajib diisi.')
     .max(10_000, 'Isi pesan maksimal 10000 karakter.')
     .optional(),
+  message_html: optionalText('Format pesan', 30_000),
   email_subject: optionalText('Subjek email', 200),
   email_body: optionalText('Isi email', 10_000),
+  email_body_html: optionalText('Format email', 30_000),
   items: z
     .array(
       z.strictObject({

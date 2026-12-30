@@ -420,12 +420,32 @@ describe('approvals module', () => {
       decideApproval(DRAFT_ID, { decision: 'reject' }, OWNER_ID, WORKSPACE_A, repo, queue),
     ).rejects.toMatchObject({ statusCode: 409 });
 
+    await expect(
+      createApproval(
+        {
+          action_type: 'stock_adjustment',
+          title: 'Tambah stok invalid',
+          summary: null,
+          payload: {},
+          confidence_score: 90,
+          total_amount: 100000,
+          idempotency_key: 'idem-bad',
+          duplicate_warning: null,
+        },
+        OWNER_ID,
+        WORKSPACE_A,
+        repo,
+      ),
+    ).rejects.toMatchObject({ statusCode: 400 });
+
     const created = await createApproval(
       {
         action_type: 'stock_adjustment',
         title: 'Tambah stok',
         summary: null,
-        payload: {},
+        payload: {
+          items: [{ product_id: '33333333-3333-4333-8333-333333333333', delta_qty: 5 }],
+        },
         confidence_score: 90,
         total_amount: 100000,
         idempotency_key: 'idem-02',

@@ -95,6 +95,7 @@ export function createScheduledTaskRunJobHandler(
 
     const safeMode = toSafeScheduledMode(task.mode);
 
+    let finalizingSuccess = false;
     try {
       const context = await repo.ensureRunContext({
         run: claimedRun,
@@ -161,6 +162,7 @@ export function createScheduledTaskRunJobHandler(
       );
       const cleanedSummary = (rawSummary ?? '').replace(/\s+/g, ' ').trim().slice(0, 1000);
 
+      finalizingSuccess = true;
       await repo.finalizeSuccess({
         runId: claimedRun.id,
         taskId: task.id,
@@ -173,6 +175,9 @@ export function createScheduledTaskRunJobHandler(
         waitingInput: outcome.status === 'waiting_input',
       });
     } catch (error: unknown) {
+      if (finalizingSuccess) {
+        throw error;
+      }
       await repo.finalizeFailure({
         runId: claimedRun.id,
         taskId: task.id,
@@ -204,6 +209,7 @@ export function startScheduledTasksScheduler(options: {
       return;
     }
     running = true;
+    let finalizingSuccess = false;
     try {
       await options.claimDueTasks();
     } catch (error: unknown) {

@@ -6,6 +6,7 @@ import type {
   AgentRunJobPayload,
   EnqueueJobOptions,
   EnqueueSyncGmailResult,
+  EnqueueSyncGoogleFileResult,
   ExecuteApprovedActionJobPayload,
   FailJobResult,
   JobQueue,
@@ -16,8 +17,10 @@ import type {
   SendEmailJobPayload,
   SqlQueryExecutor,
   SyncGmailJobPayload,
+  SyncGoogleFileJobPayload,
 } from './job-queue.dto.js';
 import { enqueueSyncGmailForExecutor } from './sync-gmail-enqueue.js';
+import { enqueueSyncGoogleFileForExecutor } from './sync-google-file-enqueue.js';
 
 const DEFAULT_MAX_ATTEMPTS = 3;
 const READ_IMAGE_MAX_ATTEMPTS = 5;
@@ -42,6 +45,7 @@ const jobRowSchema = z.object({
     'sync_gmail',
     'scheduled_task_run',
     'read_image',
+    'sync_google_file',
   ]),
   workspace_id: z.string().nullable().default(null),
   payload: z.record(z.string(), z.unknown()).default({}),
@@ -96,7 +100,7 @@ export function sanitizeJobError(
     .replace(/\bBearer\s+\S+/gi, 'Bearer [redacted]')
     .replace(/\bBasic\s+\S+/gi, 'Basic [redacted]')
     .replace(/\b(x-goog-api-key|x-api-key)\s*[:=]\s*\S+/gi, '$1: [redacted]')
-    .replace(/\b(api_key|password|token)\s*=\s*\S+/gi, '$1=[redacted]')
+    .replace(/\b(api_key|password|token|refresh_token|access_token|client_secret|code)\s*=\s*\S+/gi, '$1=[redacted]')
     .replace(/\b(?:sk|gsk|pk|rk)[-_][A-Za-z0-9_-]{8,}\b/g, '[redacted]')
     .replace(/\bAIza[A-Za-z0-9_-]{12,}\b/g, '[redacted]')
     .replace(/\beyJ[A-Za-z0-9_.-]{10,}\b/g, '[redacted]')
@@ -237,6 +241,18 @@ export function createPostgresJobQueue(executor: SqlQueryExecutor): JobQueue {
 
     enqueueSyncGmail(payload: SyncGmailJobPayload): Promise<EnqueueSyncGmailResult> {
       return enqueueSyncGmailForExecutor(
+        executor,
+        JOB_COLUMNS,
+        DEFAULT_MAX_ATTEMPTS,
+        parseJobRow,
+        payload,
+      );
+    },
+
+    enqueueSyncGoogleFile(
+      payload: SyncGoogleFileJobPayload,
+    ): Promise<EnqueueSyncGoogleFileResult> {
+      return enqueueSyncGoogleFileForExecutor(
         executor,
         JOB_COLUMNS,
         DEFAULT_MAX_ATTEMPTS,

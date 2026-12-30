@@ -313,7 +313,6 @@ describe('sync_gmail worker handler & attachment extraction', () => {
       findAttachment: async (): Promise<ExistingGmailAttachmentRecord | null> => null,
       upsertAttachment: async (input) => void attachments.push(input),
       updateProgress: async () => {},
-      listEligibleUsers: async () => [],
     };
 
     const gmail: GmailSyncApiClient = {
@@ -417,7 +416,6 @@ describe('sync_gmail worker handler & attachment extraction', () => {
       findAttachment: async () => null,
       upsertAttachment: async () => {},
       updateProgress: async () => {},
-      listEligibleUsers: async () => [],
     };
     const handler = createSyncGmailJobHandler({
       repo,

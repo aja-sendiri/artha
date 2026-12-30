@@ -56,6 +56,10 @@ export const supabaseApprovalsRepository: ApprovalsRepository = {
         builder = builder.or(orFilter);
       }
     }
+    if (query.limit !== undefined && Number.isFinite(query.limit)) {
+      const bounded = Math.min(Math.max(1, Math.trunc(query.limit)), 200);
+      builder = builder.limit(bounded);
+    }
 
     const { data, error } = await builder;
     if (error !== null) {
@@ -276,6 +280,26 @@ export const supabaseApprovalsRepository: ApprovalsRepository = {
 
   async deleteById(id, userId, workspaceId) {
     const supabase = getSupabaseAdmin();
+    const { data: existing, error: findError } = await supabase
+      .from('action_drafts')
+      .select('status')
+      .eq('id', id)
+      .eq('user_id', userId)
+      .eq('workspace_id', workspaceId)
+      .maybeSingle();
+    if (findError !== null) {
+      throwSanitizedApprovalsDbError('deleteById', findError);
+    }
+    if (existing === null) {
+      return null;
+    }
+    if (existing.status !== 'pending_review' && existing.status !== 'rejected') {
+      throw new AppException(
+        409,
+        `Draf dengan status "${String(existing.status)}" tidak dapat dihapus.`,
+      );
+    }
+
     const { error: notificationError } = await supabase
       .from('notifications')
       .delete()
@@ -293,6 +317,7 @@ export const supabaseApprovalsRepository: ApprovalsRepository = {
       .eq('id', id)
       .eq('user_id', userId)
       .eq('workspace_id', workspaceId)
+      .in('status', ['pending_review', 'rejected'])
       .select('title')
       .maybeSingle();
 

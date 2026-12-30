@@ -11,6 +11,8 @@ export interface EnvConfig {
   readonly supabaseServiceRoleKey: string;
   readonly authVerifyMode: AuthVerifyMode;
   readonly appEncryptionKey: string;
+  readonly resendApiKey: string;
+  readonly resendFromEmail: string;
   readonly gmailUser: string;
   readonly gmailAppPassword: string;
   readonly googleClientId: string;
@@ -158,15 +160,57 @@ function parseAppEncryptionKey(rawKey: string | undefined): string {
   return trimmed;
 }
 
+function parseFrontendUrl(rawValue: string | undefined, isProd: boolean): string {
+  const trimmed = rawValue?.trim() ?? '';
+  if (trimmed === '') {
+    if (isProd) {
+      throw new Error('FRONTEND_URL must be set in production.');
+    }
+    return 'http://localhost:5173';
+  }
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    throw new Error('FRONTEND_URL must be a valid HTTP or HTTPS origin.');
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    throw new Error('FRONTEND_URL must use http or https protocol.');
+  }
+  if (isProd && parsed.protocol !== 'https:') {
+    throw new Error('FRONTEND_URL must use https protocol in production.');
+  }
+  return parsed.origin;
+}
+
 export function loadEnvConfig(source: NodeJS.ProcessEnv = process.env): EnvConfig {
+  const isProd = source.NODE_ENV?.trim() === 'production';
+  const supabaseUrl = source.SUPABASE_URL?.trim() ?? '';
+  const supabaseServiceRoleKey = source.SUPABASE_SERVICE_ROLE_KEY?.trim() ?? '';
+  const appEncryptionKey = parseAppEncryptionKey(source.APP_ENCRYPTION_KEY);
+
+  if (isProd) {
+    if (supabaseUrl === '') {
+      throw new Error('SUPABASE_URL must be set in production.');
+    }
+    if (supabaseServiceRoleKey === '') {
+      throw new Error('SUPABASE_SERVICE_ROLE_KEY must be set in production.');
+    }
+    if (appEncryptionKey === '') {
+      throw new Error('APP_ENCRYPTION_KEY must be set in production.');
+    }
+  }
+
   return {
     port: parsePort(source.PORT),
-    frontendUrl: source.FRONTEND_URL ?? 'http://localhost:5173',
-    supabaseUrl: source.SUPABASE_URL?.trim() ?? '',
+    frontendUrl: parseFrontendUrl(source.FRONTEND_URL, isProd),
+    supabaseUrl,
     supabaseAnonKey: source.SUPABASE_ANON_KEY?.trim() ?? '',
-    supabaseServiceRoleKey: source.SUPABASE_SERVICE_ROLE_KEY?.trim() ?? '',
+    supabaseServiceRoleKey,
     authVerifyMode: parseAuthVerifyMode(source.AUTH_VERIFY_MODE),
-    appEncryptionKey: parseAppEncryptionKey(source.APP_ENCRYPTION_KEY),
+    appEncryptionKey,
+    resendApiKey: source.RESEND_API_KEY?.trim() ?? '',
+    resendFromEmail: source.RESEND_FROM_EMAIL?.trim() || 'notifications@tryartha.biz.id',
     gmailUser: source.GMAIL_USER?.trim() ?? '',
     gmailAppPassword: source.GMAIL_APP_PASSWORD?.replace(/\s+/g, '') ?? '',
     googleClientId: source.GOOGLE_CLIENT_ID?.trim() ?? '',

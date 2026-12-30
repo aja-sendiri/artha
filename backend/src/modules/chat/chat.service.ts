@@ -1,9 +1,15 @@
+import { z } from 'zod';
 import { env } from '../../config/env.js';
 import { AppException } from '../../exceptions/app-exception.js';
 import type { JobQueue } from '../../jobs/job-queue.dto.js';
 import { getJobQueue } from '../../jobs/job-queue.js';
 import type { ApprovalActionType } from '../approvals/approvals.dto.js';
-import type { AgentRunEventRecord, AgentRunRecord, AgentRunStatus } from './agent/agent.dto.js';
+import type {
+  AgentRunEventRecord,
+  AgentRunRecord,
+  AgentRunStatus,
+  ToolCallRecord,
+} from './agent/agent.dto.js';
 import { sanitizeReasoningText } from './agent/run-orchestrator.helpers.js';
 import type {
   ActionPolicyRepository,
@@ -77,6 +83,33 @@ export async function listConversations(
   return repo.listConversations(userId, workspaceId, limit);
 }
 
+const DRAFT_TOOL_NAMES = new Set([
+  'create_action_draft',
+  'draft_google_sheet_create',
+  'draft_google_sheet_append_rows',
+  'draft_google_sheet_update_range',
+  'draft_google_doc_create',
+  'draft_google_doc_edit_text',
+]);
+
+function extractDraftIdsFromToolCalls(toolCalls: readonly ToolCallRecord[]): string[] {
+  const seen = new Set<string>();
+  for (const toolCall of toolCalls) {
+    if (!DRAFT_TOOL_NAMES.has(toolCall.tool_name) || toolCall.status !== 'completed') {
+      continue;
+    }
+    const rawId = toolCall.result_summary?.draft_id;
+    if (typeof rawId !== 'string') {
+      continue;
+    }
+    const trimmed = rawId.trim();
+    if (z.uuid().safeParse(trimmed).success) {
+      seen.add(trimmed);
+    }
+  }
+  return Array.from(seen);
+}
+
 export async function getConversationDetail(
   conversationId: string,
   userId: string,
@@ -94,10 +127,35 @@ export async function getConversationDetail(
     repo.findLatestRunForConversation(conversationId, userId, workspaceId),
   ]);
 
+  if (latestRun === null) {
+    return {
+      conversation,
+      messages,
+      latestRun: null,
+      latestRunToolCalls: [],
+      latestRunReasoningSteps: [],
+      draftStatuses: {},
+    };
+  }
+
+  const [toolCalls, events] = await Promise.all([
+    repo.listToolCallsForRun(latestRun.id, userId, workspaceId),
+    repo.listRunEventsAfter(latestRun.id, userId, workspaceId, 0, 200),
+  ]);
+  const latestRunReasoningSteps = extractReasoningStepsFromEvents(events);
+  const draftIds = extractDraftIdsFromToolCalls(toolCalls);
+  const draftStatuses =
+    draftIds.length > 0 && repo.listDraftStatusesByIds !== undefined
+      ? await repo.listDraftStatusesByIds(draftIds, userId, workspaceId)
+      : {};
+
   return {
     conversation,
     messages,
     latestRun,
+    latestRunToolCalls: toolCalls,
+    latestRunReasoningSteps,
+    draftStatuses,
   };
 }
 

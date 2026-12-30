@@ -1,4 +1,5 @@
 import type { JobQueue } from '../../jobs/job-queue.dto.js';
+import type { ApprovalStatus } from '../approvals/approvals.dto.js';
 import type { AgentMode } from './chat-policies.dto.js';
 import type {
   AgentRunEventRecord,
@@ -33,6 +34,8 @@ export interface ChatAutocompleteDto {
   readonly conversation_id?: string | undefined;
 }
 
+export const MAX_MENTIONED_ENTITIES_PER_KIND = 5;
+
 export interface EnqueueMessageDto {
   readonly conversation_id: string;
   readonly content: string;
@@ -40,6 +43,8 @@ export interface EnqueueMessageDto {
   readonly mode?: AgentMode | undefined;
   readonly context_file_ids?: readonly string[] | undefined;
   readonly skill_ids?: readonly string[] | undefined;
+  readonly product_ids?: readonly string[] | undefined;
+  readonly contact_ids?: readonly string[] | undefined;
 }
 
 export interface EnqueueMessageResult {
@@ -51,10 +56,18 @@ export interface EnqueueMessageResult {
   readonly idempotent_replay: boolean;
 }
 
+export interface ChatDraftStatusSnapshot {
+  readonly status: ApprovalStatus;
+  readonly execution_error: string | null;
+}
+
 export interface ConversationDetailRecord {
   readonly conversation: ConversationRecord;
   readonly messages: ChatMessageRecord[];
   readonly latestRun: AgentRunRecord | null;
+  readonly latestRunToolCalls?: ToolCallRecord[] | undefined;
+  readonly latestRunReasoningSteps?: RunReasoningStep[] | undefined;
+  readonly draftStatuses?: Record<string, ChatDraftStatusSnapshot> | undefined;
 }
 
 export interface RunReasoningStep {
@@ -130,6 +143,11 @@ export interface ChatRepository {
     userId: string,
     workspaceId: string,
   ): Promise<ToolCallRecord[]>;
+  listDraftStatusesByIds?(
+    draftIds: readonly string[],
+    userId: string,
+    workspaceId: string,
+  ): Promise<Record<string, ChatDraftStatusSnapshot>>;
   cancelRun(
     runId: string,
     userId: string,

@@ -3,6 +3,10 @@ import { AppException } from '../../exceptions/app-exception.js';
 import { getJobQueue } from '../../jobs/job-queue.js';
 import { decryptSecret, encryptSecret } from '../../lib/crypto.js';
 import {
+  consumeOAuthStateNonce,
+  generateOAuthStateNonce,
+} from '../../lib/oauth-state-nonce.js';
+import {
   buildGoogleAuthUrl,
   exchangeGoogleCode,
   hasGmailReadonlyScope,
@@ -35,7 +39,11 @@ export { supabaseGmailMessagesRepository, supabaseGmailRepository };
 type AuditRecorder = Pick<AuthRepository, 'recordAuditLog'>;
 
 const STATE_TTL_MS = 10 * 60 * 1000;
-const stateSchema = z.object({ user_id: z.string(), expires_at: z.number() });
+const stateSchema = z.object({
+  user_id: z.string(),
+  expires_at: z.number(),
+  nonce: z.string().min(1),
+});
 
 const googleClient: GoogleClient = {
   exchangeCode: exchangeGoogleCode,
@@ -61,14 +69,24 @@ function assertConfigured(): void {
 function isValidState(state: string, userId: string): boolean {
   try {
     const parsed = stateSchema.parse(JSON.parse(decryptSecret(state)));
-    return parsed.user_id === userId && parsed.expires_at > Date.now();
+    return (
+      parsed.user_id === userId &&
+      parsed.expires_at > Date.now() &&
+      consumeOAuthStateNonce(parsed.nonce, parsed.expires_at)
+    );
   } catch {
     return false;
   }
 }
 
 export function createGmailState(userId: string, expiresAt = Date.now() + STATE_TTL_MS): string {
-  return encryptSecret(JSON.stringify({ user_id: userId, expires_at: expiresAt }));
+  return encryptSecret(
+    JSON.stringify({
+      user_id: userId,
+      expires_at: expiresAt,
+      nonce: generateOAuthStateNonce(),
+    }),
+  );
 }
 
 export function createGmailAuthUrl(userId: string): string {

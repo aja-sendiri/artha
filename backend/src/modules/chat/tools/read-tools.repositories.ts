@@ -40,6 +40,11 @@ export interface ProductsReadRepository {
     },
   ): Promise<ProductSummaryRow[]>;
   existsForUser(productId: string, userId: string, workspaceId: string): Promise<boolean>;
+  listByIds?(
+    ids: readonly string[],
+    userId: string,
+    workspaceId: string,
+  ): Promise<ProductSummaryRow[]>;
 }
 
 export interface ContactsReadRepository {
@@ -53,6 +58,11 @@ export interface ContactsReadRepository {
     },
   ): Promise<ContactSummaryRow[]>;
   existsForUser(contactId: string, userId: string, workspaceId: string): Promise<boolean>;
+  listByIds?(
+    ids: readonly string[],
+    userId: string,
+    workspaceId: string,
+  ): Promise<ContactSummaryRow[]>;
 }
 
 export interface ReadToolsRepositories {
@@ -167,6 +177,30 @@ export function createSupabaseProductsReadRepository(
 
       return data !== null;
     },
+
+    async listByIds(ids, userId, workspaceId) {
+      if (ids.length === 0) {
+        return [];
+      }
+      const supabase = getSupabaseAdmin();
+      const { data, error } = await supabase
+        .from('products')
+        .select('id, sku, name, unit, stock_qty, min_stock_threshold, buy_price, sell_price')
+        .eq('user_id', userId)
+        .eq('workspace_id', workspaceId)
+        .in('id', [...ids]);
+
+      if (error !== null) {
+        throw new AppException(500, 'Failed to load mentioned products.');
+      }
+
+      const parsed = z.array(productRowSchema).safeParse(data ?? []);
+      if (!parsed.success) {
+        throw new AppException(500, 'Database rows for products failed validation.');
+      }
+
+      return parsed.data;
+    },
   };
 }
 
@@ -219,6 +253,30 @@ export function createSupabaseContactsReadRepository(): ContactsReadRepository {
       }
 
       return data !== null;
+    },
+
+    async listByIds(ids, userId, workspaceId) {
+      if (ids.length === 0) {
+        return [];
+      }
+      const supabase = getSupabaseAdmin();
+      const { data, error } = await supabase
+        .from('contacts')
+        .select('id, type, name, phone, email, notes')
+        .eq('user_id', userId)
+        .eq('workspace_id', workspaceId)
+        .in('id', [...ids]);
+
+      if (error !== null) {
+        throw new AppException(500, 'Failed to load mentioned contacts.');
+      }
+
+      const parsed = z.array(contactRowSchema).safeParse(data ?? []);
+      if (!parsed.success) {
+        throw new AppException(500, 'Database rows for contacts failed validation.');
+      }
+
+      return parsed.data;
     },
   };
 }

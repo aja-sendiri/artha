@@ -3,7 +3,11 @@ import type { JobQueue } from '../../jobs/job-queue.dto.js';
 import { isUniqueViolation } from '../../lib/db-helpers.js';
 import { MAX_SKILL_IDS_PER_MESSAGE } from '../skills/skills.dto.js';
 import type { AgentRunRecord } from './agent/agent.dto.js';
-import type { EnqueueMessageDto, EnqueueMessageResult } from './chat.dto.js';
+import {
+  MAX_MENTIONED_ENTITIES_PER_KIND,
+  type EnqueueMessageDto,
+  type EnqueueMessageResult,
+} from './chat.dto.js';
 import {
   AGENT_RUN_COLUMNS,
   agentRunRowSchema,
@@ -164,6 +168,34 @@ export async function enqueueMessageRunInTransaction(
     }
   }
 
+  const uniqueProductIds = Array.from(new Set(input.product_ids ?? []));
+  if (uniqueProductIds.length > MAX_MENTIONED_ENTITIES_PER_KIND) {
+    throw new AppException(400, `Maksimal ${MAX_MENTIONED_ENTITIES_PER_KIND} produk per pesan.`);
+  }
+  if (uniqueProductIds.length > 0) {
+    const productRows = await txExecutor.query(
+      'select id from public.products where user_id = $1 and workspace_id = $2 and id = any($3::uuid[])',
+      [userId, workspaceId, uniqueProductIds],
+    );
+    if (productRows.length !== uniqueProductIds.length) {
+      throw new AppException(404, 'Produk tidak ditemukan pada workspace aktif.');
+    }
+  }
+
+  const uniqueContactIds = Array.from(new Set(input.contact_ids ?? []));
+  if (uniqueContactIds.length > MAX_MENTIONED_ENTITIES_PER_KIND) {
+    throw new AppException(400, `Maksimal ${MAX_MENTIONED_ENTITIES_PER_KIND} kontak per pesan.`);
+  }
+  if (uniqueContactIds.length > 0) {
+    const contactRows = await txExecutor.query(
+      'select id from public.contacts where user_id = $1 and workspace_id = $2 and id = any($3::uuid[])',
+      [userId, workspaceId, uniqueContactIds],
+    );
+    if (contactRows.length !== uniqueContactIds.length) {
+      throw new AppException(404, 'Kontak tidak ditemukan pada workspace aktif.');
+    }
+  }
+
   const existingRuns = await txExecutor.query(
     'select id, conversation_id, trigger_message_id, status from public.agent_runs where user_id = $1 and workspace_id = $2 and idempotency_key = $3 limit 1',
     [userId, workspaceId, runKey],
@@ -213,12 +245,20 @@ export async function enqueueMessageRunInTransaction(
   }
 
   const partsJson = JSON.stringify([{ type: 'text', text: input.content }]);
+  const messageMetadata: Record<string, unknown> = {};
+  if (uniqueProductIds.length > 0) {
+    messageMetadata.mentioned_product_ids = uniqueProductIds;
+  }
+  if (uniqueContactIds.length > 0) {
+    messageMetadata.mentioned_contact_ids = uniqueContactIds;
+  }
+  const metadataJson = JSON.stringify(messageMetadata);
   const insertedMessages = await txExecutor.query(
-    `insert into public.chat_messages (conversation_id, user_id, workspace_id, role, content, parts, idempotency_key)
-     values ($1, $2, $3, 'user', $4, $5::jsonb, $6)
+    `insert into public.chat_messages (conversation_id, user_id, workspace_id, role, content, parts, metadata, idempotency_key)
+     values ($1, $2, $3, 'user', $4, $5::jsonb, $6::jsonb, $7)
      on conflict (workspace_id, idempotency_key) where idempotency_key is not null do nothing
      returning id`,
-    [input.conversation_id, userId, workspaceId, input.content, partsJson, messageKey],
+    [input.conversation_id, userId, workspaceId, input.content, partsJson, metadataJson, messageKey],
   );
 
   let messageId: string;

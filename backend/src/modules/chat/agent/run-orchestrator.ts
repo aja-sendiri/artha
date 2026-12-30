@@ -17,6 +17,7 @@ import {
 } from '../tools/read-tools.js';
 import type { AgentRunRepository } from './agent.dto.js';
 import { createSupabaseAgentRunRepository } from './agent.repository.js';
+import { loadMentionedEntitiesContext } from './mentioned-entities.helper.js';
 import { buildAgentMessages, buildAgentSystemInstructions } from './prompts.js';
 import { createRunAbortGuard } from './run-abort-guard.js';
 import { generateAndPersistConversationTitle } from '../chat-title.service.js';
@@ -33,7 +34,7 @@ import {
   type GmailToolsInput,
 } from './run-orchestrator.helpers.js';
 
-const DEFAULT_TIMEOUT_MS = 60_000;
+const DEFAULT_TIMEOUT_MS = 120_000;
 const DEFAULT_CANCEL_POLL_INTERVAL_MS = 1_000;
 const DEFAULT_MAX_HISTORY_MESSAGES = 20;
 
@@ -152,7 +153,14 @@ export async function runAgentOrchestration(
       input.workspaceId,
       maxHistory,
     );
-    const messages = buildAgentMessages(history, maxHistory);
+    const mentionedContext = await loadMentionedEntitiesContext({
+      history,
+      triggerMessageId: input.triggerMessageId,
+      userId: input.userId,
+      workspaceId: input.workspaceId,
+      readRepos: deps.readRepos,
+    });
+    const messages = buildAgentMessages(history, maxHistory, mentionedContext);
     if (messages.length === 0) {
       const errorMessage = 'Tidak ada pesan pengguna untuk diproses.';
       await recordRunFailure(deps.agentRepo, input.runId, input.userId, input.workspaceId, errorMessage, 0);
@@ -170,9 +178,9 @@ export async function runAgentOrchestration(
       agentRepo: deps.agentRepo,
       readRepos: deps.readRepos,
       fileRepo: deps.fileRepo,
-      gmailMessagesRepo: deps.gmailTools?.messagesRepo,
       gmailRepo: deps.gmailTools?.gmailRepo,
-      gmailSyncQueue: deps.gmailTools?.syncQueue,
+      gmailClient: deps.gmailTools?.client,
+      gmailDecryptToken: deps.gmailTools?.decryptToken,
       policyRepo: deps.policyRepo,
       jobQueue: deps.jobQueue,
       onAskUserRequested: (payload) => { askUserPayload = payload; },
@@ -297,10 +305,7 @@ export function createAgentRunJobHandler(
       approvals: supabaseApprovalsRepository,
     },
     fileRepo: deps?.fileRepo ?? createSupabaseFileContextRepository(),
-    gmailTools: resolveDefaultGmailTools(
-      deps?.gmailTools,
-      providedJobQueue !== undefined ? () => providedJobQueue : undefined,
-    ),
+    gmailTools: resolveDefaultGmailTools(deps?.gmailTools),
     policyRepo: deps?.policyRepo ?? defaultActionPolicyRepository,
     skillsRepo: deps?.skillsRepo ?? defaultSkillsRepository,
     jobQueue: providedJobQueue,

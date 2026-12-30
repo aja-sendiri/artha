@@ -1066,4 +1066,48 @@ describe('contexts scope isolation', () => {
     });
     assert.equal(badUploadRes.status, 400);
   });
+
+  it('omits storage_path from ContextFileResource and exposes has_storage_file', async () => {
+    const { toContextFileResource } = await import('../../src/modules/contexts/contexts.resource.js');
+    const now = new Date().toISOString();
+    const withFile = toContextFileResource({
+      id: 'ctx-1',
+      user_id: USER_ID,
+      workspace_id: WORKSPACE_A,
+      file_name: 'nota.pdf',
+      source_type: 'pdf',
+      storage_path: `${USER_ID}/${WORKSPACE_A}/nota.pdf`,
+      mime_type: 'application/pdf',
+      file_size: 120,
+      content_hash: 'b'.repeat(64),
+      ai_status: 'completed',
+      ai_extracted_json: null,
+      ai_confidence: 90,
+      error_message: null,
+      created_at: now,
+      updated_at: now,
+    });
+    assert.equal('storage_path' in withFile, false);
+    assert.equal(withFile.has_storage_file, true);
+
+    const withoutFile = toContextFileResource({
+      id: 'ctx-2',
+      user_id: USER_ID,
+      workspace_id: WORKSPACE_A,
+      file_name: 'catatan.txt',
+      source_type: 'chat_text',
+      storage_path: null,
+      mime_type: 'text/plain',
+      file_size: 12,
+      content_hash: 'c'.repeat(64),
+      ai_status: 'completed',
+      ai_extracted_json: null,
+      ai_confidence: 100,
+      error_message: null,
+      created_at: now,
+      updated_at: now,
+    });
+    assert.equal('storage_path' in withoutFile, false);
+    assert.equal(withoutFile.has_storage_file, false);
+  });
 });

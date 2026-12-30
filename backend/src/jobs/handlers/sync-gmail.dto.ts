@@ -42,11 +42,6 @@ export interface UpsertGmailAttachmentInput {
   readonly extraction_status: GmailAttachmentExtractionStatus;
 }
 
-export interface SyncEligibleUser {
-  readonly user_id: string;
-  readonly attachment_workspace_id: string | null;
-}
-
 export interface SyncGmailRepository {
   findConnection(userId: string): Promise<SyncGmailConnectionRecord | null>;
   markSyncSuccess(userId: string, syncedAtIso: string, lastHistoryId: string | null): Promise<void>;
@@ -60,7 +55,6 @@ export interface SyncGmailRepository {
   ): Promise<ExistingGmailAttachmentRecord | null>;
   upsertAttachment(input: UpsertGmailAttachmentInput): Promise<void>;
   updateProgress(jobId: string, workerId: string, progress: number): Promise<void>;
-  listEligibleUsers(staleBeforeIso: string): Promise<SyncEligibleUser[]>;
 }
 
 export interface GmailSyncApiClient {

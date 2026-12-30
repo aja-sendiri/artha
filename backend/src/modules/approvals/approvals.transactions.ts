@@ -2,10 +2,11 @@ import { AppException } from '../../exceptions/app-exception.js';
 import type { JobQueue, SqlQueryExecutor } from '../../jobs/job-queue.dto.js';
 import { getJobQueue, getJobSqlClient } from '../../jobs/job-queue.js';
 import { createBunSqlExecutor } from '../../jobs/postgres-job-queue.js';
-import type {
-  ActionDraftRowDto,
-  ApprovalPermissionScope,
-  AuditLogInputDto,
+import {
+  isGoogleWorkspaceActionType,
+  type ActionDraftRowDto,
+  type ApprovalPermissionScope,
+  type AuditLogInputDto,
 } from './approvals.dto.js';
 import { ACTION_DRAFT_COLUMNS, parseActionDraftRow } from './approvals.mapper.js';
 
@@ -78,7 +79,9 @@ export async function decideApprovalInTransaction(
   );
 
   if (nextStatus === 'approved') {
+    const canPersistPolicy = !isGoogleWorkspaceActionType(updated.action_type);
     if (
+      canPersistPolicy &&
       permissionScope === 'session' &&
       updated.session_id !== undefined &&
       updated.session_id !== null
@@ -89,7 +92,7 @@ export async function decideApprovalInTransaction(
          on conflict (conversation_id, action_type) do nothing`,
         [updated.user_id, updated.workspace_id, updated.session_id, updated.action_type],
       );
-    } else if (permissionScope === 'always') {
+    } else if (canPersistPolicy && permissionScope === 'always') {
       await txExecutor.query(
         `insert into public.workspace_action_policies (user_id, workspace_id, action_type, allow_mode)
          values ($1, $2, $3, 'always')

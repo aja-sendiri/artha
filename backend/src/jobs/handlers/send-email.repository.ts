@@ -10,6 +10,7 @@ const contactEmailRowSchema = z.object({
   payload: z.record(z.string(), z.unknown()),
   total_amount: z.coerce.number().nullable(),
   workspace_name: z.string(),
+  owner_name: z.string().nullable().optional(),
   contact_name: z.string().nullable(),
   contact_email: z.string().nullable(),
   owner_email: z.string().nullable(),
@@ -34,6 +35,12 @@ export function createPostgresSendEmailRepository(): SendEmailRepository {
       const rows = await createBunSqlExecutor(getJobSqlClient()).query(
         `select d.action_type, d.title, d.payload, d.total_amount,
                 w.name as workspace_name,
+                nullif(btrim(coalesce(
+                  nullif(btrim(p.full_name), ''),
+                  nullif(btrim(u.raw_user_meta_data ->> 'full_name'), ''),
+                  nullif(btrim(u.raw_user_meta_data ->> 'name'), ''),
+                  ''
+                )), '') as owner_name,
                 c.name as contact_name, c.email as contact_email,
                 u.email as owner_email,
                 g.email as gmail_email,
@@ -48,6 +55,7 @@ export function createPostgresSendEmailRepository(): SendEmailRepository {
          from public.action_drafts d
          join public.workspaces w on w.id = d.workspace_id and w.owner_id = d.user_id
          join auth.users u on u.id = d.user_id
+         left join public.profiles p on p.id = d.user_id
          left join public.gmail_connections g on g.user_id = d.user_id
          left join public.contacts c
            on c.id = d.contact_id and c.user_id = d.user_id and c.workspace_id = d.workspace_id

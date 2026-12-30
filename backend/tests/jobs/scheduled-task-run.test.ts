@@ -284,4 +284,26 @@ describe('scheduled_task_run job handler', () => {
     expect(successCalled).toBe(false);
     expect(cancelledCalled).toBe(true);
   });
+
+  test('does not call finalizeFailure when finalizeSuccess throws after completed run', async () => {
+    let failureCalled = false;
+    const repo = makeExecutionRepo({
+      finalizeSuccess: async () => {
+        throw new Error('transient db write error');
+      },
+      finalizeFailure: async () => {
+        failureCalled = true;
+        return { autoPaused: false, consecutiveFailures: 1 };
+      },
+    });
+    const handler = createScheduledTaskRunJobHandler({
+      repo,
+      runOrchestrator: async () => ({ status: 'completed' }),
+    });
+
+    await expect(
+      handler({ job: makeJob(), signal: new AbortController().signal, attempt: 1 }),
+    ).rejects.toThrow('transient db write error');
+    expect(failureCalled).toBe(false);
+  });
 });

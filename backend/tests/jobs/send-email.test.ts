@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { buildContactEmail } from '../../src/jobs/handlers/send-email.content.js';
+import { buildContactEmail, resolveContactSenderName } from '../../src/jobs/handlers/send-email.content.js';
 import type {
   ContactEmailContext,
   ContactEmailResult,
@@ -103,16 +103,25 @@ describe('contact email', () => {
     expect(env.results.map((result) => result.event)).toEqual(['email_sent']);
   });
 
-  test('sends from the connected Gmail of the owner', async () => {
+  test('sends from the connected Gmail of the owner using owner_name when available', async () => {
     const env = setup({
-      contact: makeContact({ gmail_email: 'toko@example.com', gmail_refresh_token: 'encrypted' }),
+      contact: makeContact({
+        owner_name: 'Budi Santoso',
+        gmail_email: 'toko@example.com',
+        gmail_refresh_token: 'encrypted',
+      }),
     });
     await env.run();
+    expect(env.sent[0]?.fromName).toBe('Budi Santoso');
+    expect(env.sent[0]?.subject).toBe('Pesanan barang PO-12 dari Budi Santoso');
+    expect(env.sent[0]?.text).toContain('Terima kasih,\nBudi Santoso');
     expect(env.sent[0]?.gmail).toEqual({
       email: 'toko@example.com',
       refreshTokenEncrypted: 'encrypted',
     });
     expect(env.sent[0]?.replyTo).toBeUndefined();
+    expect(resolveContactSenderName({ owner_name: '  ', workspace_name: 'Toko Contoh' })).toBe('Toko Contoh');
+    expect(resolveContactSenderName({ owner_name: null, workspace_name: '' })).toBe('Pengguna Artha');
   });
 
   test('asks the owner to reconnect when Gmail access was revoked', async () => {
@@ -160,10 +169,14 @@ describe('contact email', () => {
 });
 
 describe('owner email', () => {
-  test('sends the notification and records the message id', async () => {
+  test('sends the notification with Artha OTP-style card and records the message id', async () => {
     const env = setup();
     await env.run(OWNER_PAYLOAD);
     expect(env.sent[0]?.to).toBe('owner@example.com');
+    expect(env.sent[0]?.html).toContain('artha-logo.png');
+    expect(env.sent[0]?.html).toContain('border-radius:16px');
+    expect(env.sent[0]?.html).toContain('linear-gradient(90deg,#115ab2');
+    expect(env.sent[0]?.html).toContain('Notifikasi otomatis dari Artha.');
     expect(env.ownerSent).toEqual(['<message-1>']);
   });
 
@@ -195,20 +208,40 @@ describe('buildContactEmail', () => {
     ).toBe('Halo');
   });
 
-  test('designs the email from the same text and escapes it', () => {
-    const order = buildContactEmail(makeContact({ workspace_name: 'Toko <b>&' }));
-    expect(order?.html).toContain('Toko &lt;b&gt;&amp;');
-    expect(order?.html).not.toContain('Toko <b>');
+  test('designs personal contact email cleanly without blue card, ASCII art, or Artha footer', () => {
+    const order = buildContactEmail(makeContact({ owner_name: 'Budi <b>&' }));
+    expect(order?.html).toContain('Budi &lt;b&gt;&amp;');
+    expect(order?.html).not.toContain('Budi <b>');
     expect(order?.html).toContain('10 kg x Rp85.000');
     expect(order?.html).toContain('Rp850.000');
+    expect(order?.html).not.toContain('linear-gradient');
+    expect(order?.html).not.toContain('artha-logo.png');
+    expect(order?.html).not.toContain('melalui Artha');
+    expect(order?.html).not.toContain('&#9670;');
     const message = buildContactEmail(
       makeContact({
         action_type: 'followup_message',
+        owner_name: 'Budi Santoso',
         payload: { message: 'Halo <img src=x onerror=alert(1)>\n\nTerima kasih' },
       }),
     );
+    expect(message?.subject).toBe('Pesan dari Budi Santoso');
     expect(message?.html).toContain('&lt;img src=x onerror=alert(1)&gt;');
     expect(message?.html).not.toContain('<img');
+    expect(message?.html).not.toContain('Workspace Utama');
+    expect(message?.html).not.toContain('melalui Artha');
+  });
+
+  test('derives plain text when email_body_html is provided without email_body', () => {
+    const htmlOnly = buildContactEmail(
+      makeContact({
+        action_type: 'followup_message',
+        owner_name: 'Budi Santoso',
+        payload: { email_body_html: '<p>Halo <strong>Budi</strong></p>' },
+      }),
+    );
+    expect(htmlOnly?.text).toContain('Halo Budi');
+    expect(htmlOnly?.html).toContain('<strong>Budi</strong>');
   });
 
   test('refuses to build an incomplete order or an empty message', () => {

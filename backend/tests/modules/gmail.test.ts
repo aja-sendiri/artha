@@ -257,7 +257,12 @@ describe('gmail connection', () => {
 
 describe('google client', () => {
   test('rejects a grant without send scope and returns granted scopes', async () => {
-    const id_token = idToken({ email: 'toko@example.com', email_verified: true });
+    const id_token = idToken({
+      email: 'toko@example.com',
+      email_verified: true,
+      iss: 'https://accounts.google.com',
+      aud: env.googleClientId !== '' ? env.googleClientId : 'test-client-id',
+    });
     stubFetch([
       Response.json({ refresh_token: 'refresh-1', id_token, scope: 'openid email' }),
       Response.json({

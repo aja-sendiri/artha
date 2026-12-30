@@ -491,4 +491,27 @@ describe('create_action_draft tool', () => {
     expect(validAdjRes.ok).toBe(true);
     expect(deps.drafts.length).toBe(1);
   });
+
+  test('rejects Google Workspace action types in create_action_draft', async () => {
+    const deps = createFakeDraftDeps();
+    const draftTool = createActionDraftTool({
+      userId: OWNER_ID,
+      workspaceId: WORKSPACE_A,
+      sessionId: SESSION_ID,
+      messageId: MESSAGE_ID,
+      runId: RUN_ID,
+      approvalsRepo: deps.approvalsRepo,
+      contactsRepo: deps.contactsRepo,
+    });
+    const res = await draftTool.execute(
+      {
+        action_type: 'google_sheet_append_rows',
+        title: 'Tambah Baris Tanpa Validasi',
+        payload: { external_file_id: 'sheet-unlinked', range: 'A1', rows: [['x']] },
+      },
+      { toolCallId: 'tc-gw-bypass', messages: [] },
+    );
+    expect(res.ok).toBe(false);
+    expect(deps.drafts.length).toBe(0);
+  });
 });

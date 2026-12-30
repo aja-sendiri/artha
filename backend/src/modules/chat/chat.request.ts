@@ -6,11 +6,12 @@ import type { ApprovalActionType } from '../approvals/approvals.dto.js';
 import { approvalActionTypeSchema } from '../approvals/approvals.request.js';
 import { MAX_SKILL_IDS_PER_MESSAGE } from '../skills/skills.dto.js';
 import { agentModeSchema } from './chat-policies.dto.js';
-import type {
-  ChatAutocompleteDto,
-  CreateConversationDto,
-  EnqueueMessageDto,
-  RenameConversationDto,
+import {
+  MAX_MENTIONED_ENTITIES_PER_KIND,
+  type ChatAutocompleteDto,
+  type CreateConversationDto,
+  type EnqueueMessageDto,
+  type RenameConversationDto,
 } from './chat.dto.js';
 import {
   MAX_GENERATED_TITLE_CHARS,
@@ -74,6 +75,24 @@ const enqueueMessageBodySchema = z.object({
     .refine(
       (ids) => ids.length <= MAX_SKILL_IDS_PER_MESSAGE,
       `Maksimal ${MAX_SKILL_IDS_PER_MESSAGE} skill per pesan.`,
+    )
+    .optional(),
+  product_ids: z
+    .array(z.uuid('Setiap ID produk harus berupa UUID valid.'))
+    .max(20, `Maksimal ${MAX_MENTIONED_ENTITIES_PER_KIND} produk per pesan.`)
+    .transform((ids) => Array.from(new Set(ids)))
+    .refine(
+      (ids) => ids.length <= MAX_MENTIONED_ENTITIES_PER_KIND,
+      `Maksimal ${MAX_MENTIONED_ENTITIES_PER_KIND} produk per pesan.`,
+    )
+    .optional(),
+  contact_ids: z
+    .array(z.uuid('Setiap ID kontak harus berupa UUID valid.'))
+    .max(20, `Maksimal ${MAX_MENTIONED_ENTITIES_PER_KIND} kontak per pesan.`)
+    .transform((ids) => Array.from(new Set(ids)))
+    .refine(
+      (ids) => ids.length <= MAX_MENTIONED_ENTITIES_PER_KIND,
+      `Maksimal ${MAX_MENTIONED_ENTITIES_PER_KIND} kontak per pesan.`,
     )
     .optional(),
 });
@@ -221,6 +240,8 @@ export async function parseEnqueueMessageRequest(c: Context): Promise<EnqueueMes
     mode: parsed.data.mode,
     context_file_ids: uniqueFileIds,
     skill_ids: parsed.data.skill_ids,
+    product_ids: parsed.data.product_ids,
+    contact_ids: parsed.data.contact_ids,
   };
 }
 

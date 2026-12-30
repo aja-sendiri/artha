@@ -7,6 +7,7 @@ import type {
   ToolCallRecord,
 } from './agent/agent.dto.js';
 import type {
+  ChatDraftStatusSnapshot,
   ConversationDetailRecord,
   ConversationRecord,
   EnqueueMessageResult,
@@ -69,6 +70,9 @@ export interface ConversationDetailResource {
   readonly conversation: ConversationResource;
   readonly messages: ChatMessageResource[];
   readonly latest_run: AgentRunResource | null;
+  readonly latest_run_tool_calls?: ToolCallResource[];
+  readonly latest_run_reasoning_steps?: RunReasoningStep[];
+  readonly draft_statuses?: Record<string, ChatDraftStatusSnapshot>;
 }
 
 export interface RunDetailResource {
@@ -188,6 +192,15 @@ export function toConversationDetailResource(
     conversation: toConversationResource(detail.conversation),
     messages: detail.messages.map(toChatMessageResource),
     latest_run: detail.latestRun !== null ? toAgentRunResource(detail.latestRun) : null,
+    ...(detail.latestRunToolCalls !== undefined
+      ? { latest_run_tool_calls: detail.latestRunToolCalls.map(toToolCallResource) }
+      : {}),
+    ...(detail.latestRunReasoningSteps !== undefined
+      ? { latest_run_reasoning_steps: detail.latestRunReasoningSteps }
+      : {}),
+    ...(detail.draftStatuses !== undefined
+      ? { draft_statuses: detail.draftStatuses }
+      : {}),
   };
 }
 

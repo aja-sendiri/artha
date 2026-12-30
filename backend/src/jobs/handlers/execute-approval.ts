@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { validateStockActionPayload } from '../../modules/approvals/approvals-payload.js';
 import { sanitizeJobError } from '../postgres-job-queue.js';
 import type { JobHandler } from '../worker-runner.js';
+import { isGoogleWorkspaceActionType } from '../../modules/approvals/approvals.dto.js';
 import {
   DomainExecutionError,
   DraftStateConflictError,
@@ -12,6 +13,7 @@ import {
 } from './execute-approval.dto.js';
 import { createPostgresApprovalExecutorRepository } from './execute-approval.repository.js';
 import { parseEmail } from './send-email.content.js';
+import { executeGoogleWorkspaceDraftAction } from './execute-google-workspace.js';
 import {
   executeFollowupMessage,
   executeInvoiceDraft,
@@ -188,6 +190,7 @@ async function dispatchByActionType(
   tx: ApprovalExecutorTx,
   draft: ExecutableDraftRow,
   executedAt: string,
+  executeGoogleAction: typeof executeGoogleWorkspaceDraftAction = executeGoogleWorkspaceDraftAction,
 ): Promise<void> {
   switch (draft.action_type) {
     case 'record_purchase':
@@ -217,6 +220,51 @@ async function dispatchByActionType(
       await executeFollowupMessage(tx, draft, executedAt);
       await tx.enqueueContactEmail(draft);
       return;
+    case 'google_sheet_create':
+    case 'google_sheet_append_rows':
+    case 'google_sheet_update_range':
+    case 'google_doc_create':
+    case 'google_doc_edit_text': {
+      let result: Awaited<ReturnType<typeof executeGoogleWorkspaceDraftAction>>;
+      try {
+        result = await executeGoogleAction(draft, draft.user_id, draft.workspace_id);
+      } catch (error: unknown) {
+        const message =
+          error instanceof Error ? error.message : 'Gagal menjalankan aksi Google Workspace.';
+        throw new DomainExecutionError(message);
+      }
+      const updated = await tx.markDraftExecuted(
+        draft.id,
+        draft.user_id,
+        draft.workspace_id,
+        executedAt,
+      );
+      if (!updated) {
+        throw new DraftStateConflictError();
+      }
+      await tx.insertAuditLog({
+        user_id: draft.user_id,
+        workspace_id: draft.workspace_id,
+        entity_type: 'action_draft',
+        entity_id: draft.id,
+        event: 'approval_executed',
+        metadata: {
+          action_type: draft.action_type,
+          external_file_id: result.externalFileId,
+          google_drive_file_id: result.googleDriveFileId,
+          executed_at: executedAt,
+        },
+      });
+      await tx.insertNotification({
+        user_id: draft.user_id,
+        workspace_id: draft.workspace_id,
+        action_draft_id: draft.id,
+        channel: 'in_app',
+        title: 'Aksi Google Workspace dijalankan',
+        body: `Draf "${draft.title}" berhasil dijalankan.`,
+      });
+      return;
+    }
     default: {
       const exhaustiveCheck: never = draft.action_type;
       throw new DomainExecutionError(`Tipe aksi tidak dikenali: ${String(exhaustiveCheck)}.`);
@@ -229,6 +277,7 @@ export async function executeApprovalDraft(
   userId: string,
   workspaceId: string,
   repo: ApprovalExecutorRepository = createPostgresApprovalExecutorRepository(),
+  executeGoogleAction: typeof executeGoogleWorkspaceDraftAction = executeGoogleWorkspaceDraftAction,
 ): Promise<ExecuteApprovalOutcome> {
   const existing = await repo.findDraft(draftId, userId, workspaceId);
   if (existing === null) {
@@ -248,6 +297,82 @@ export async function executeApprovalDraft(
   let claimedDraft: ExecutableDraftRow | null = null;
 
   try {
+    if (isGoogleWorkspaceActionType(existing.action_type)) {
+      const claimed = await repo.runInTransaction(async (tx) =>
+        tx.claimApprovedDraft(draftId, userId, workspaceId),
+      );
+      if (claimed === null || claimed.workspace_id !== workspaceId) {
+        const latest = await repo.findDraft(draftId, userId, workspaceId);
+        if (latest?.status === 'executed') {
+          return { status: 'noop_already_executed', draftId };
+        }
+        return {
+          status: 'skipped',
+          draftId,
+          reason: latest === null ? 'draft_not_found' : `status_${latest.status}`,
+        };
+      }
+      claimedDraft = claimed;
+
+      let result: Awaited<ReturnType<typeof executeGoogleWorkspaceDraftAction>>;
+      try {
+        result = await executeGoogleAction(claimed, claimed.user_id, claimed.workspace_id);
+      } catch (error: unknown) {
+        const rawMessage = error instanceof Error ? error.message : '';
+        const isSafeIndonesianMessage =
+          rawMessage.includes('Google') ||
+          rawMessage.includes('terhubung') ||
+          rawMessage.includes('tertaut') ||
+          rawMessage.includes('berubah sejak draf dibuat') ||
+          rawMessage.includes('find_text') ||
+          rawMessage.includes('workspace aktif');
+        throw new DomainExecutionError(
+          isSafeIndonesianMessage && rawMessage.trim() !== ''
+            ? rawMessage
+            : 'Gagal menjalankan aksi Google Workspace. Periksa koneksi dan coba lagi.',
+        );
+      }
+
+      await repo.runInTransaction(async (tx) => {
+        const updated = await tx.markDraftExecuted(
+          claimed.id,
+          claimed.user_id,
+          claimed.workspace_id,
+          executedAt,
+        );
+        if (!updated) {
+          throw new DraftStateConflictError();
+        }
+        await tx.insertAuditLog({
+          user_id: claimed.user_id,
+          workspace_id: claimed.workspace_id,
+          entity_type: 'action_draft',
+          entity_id: claimed.id,
+          event: 'approval_executed',
+          metadata: {
+            action_type: claimed.action_type,
+            external_file_id: result.externalFileId,
+            google_drive_file_id: result.googleDriveFileId,
+            executed_at: executedAt,
+          },
+        });
+        await tx.insertNotification({
+          user_id: claimed.user_id,
+          workspace_id: claimed.workspace_id,
+          action_draft_id: claimed.id,
+          channel: 'in_app',
+          title: 'Aksi Google Workspace dijalankan',
+          body: `Draf "${claimed.title}" berhasil dijalankan.`,
+        });
+      });
+
+      return {
+        status: 'executed',
+        draftId: claimed.id,
+        actionType: claimed.action_type,
+      };
+    }
+
     const claimedOutcome = await repo.runInTransaction<ExecuteApprovalOutcome>(async (tx) => {
       const claimed = await tx.claimApprovedDraft(draftId, userId, workspaceId);
       if (claimed === null || claimed.workspace_id !== workspaceId) {
@@ -255,7 +380,7 @@ export async function executeApprovalDraft(
       }
 
       claimedDraft = claimed;
-      await dispatchByActionType(tx, claimed, executedAt);
+      await dispatchByActionType(tx, claimed, executedAt, executeGoogleAction);
       return {
         status: 'executed',
         draftId: claimed.id,
