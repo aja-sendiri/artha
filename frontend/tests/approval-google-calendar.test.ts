@@ -118,5 +118,15 @@ describe('google calendar approvals and chat mapping', () => {
       }),
     );
     expect(toolbarCreateHtml).toContain('Buat jadwal Google Calendar');
+
+    const badZoneHtml = renderToStaticMarkup(
+      createElement(ApprovalGoogleCalendarPreview, {
+        draft: {
+          ...SAMPLE_DRAFT,
+          payload: { ...SAMPLE_DRAFT.payload, time_zone: 'Invalid/NonExistent' },
+        },
+      }),
+    );
+    expect(badZoneHtml).toContain('WIB');
   });
 });

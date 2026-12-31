@@ -82,13 +82,21 @@ export function TermsContent() {
           <em>Google OAuth</em> dan <em>Google Picker</em> dengan ruang lingkup akses terbatas (
           <em>drive.file</em>) sehingga Artha hanya dapat membaca atau memperbarui berkas Google
           Sheets dan Google Docs yang Anda pilih sendiri atau yang dibuat atas persetujuan Anda.
-          Notifikasi <em>email</em> sistem dapat dikirim melalui penyedia layanan <em>email</em>{' '}
-          transaksional (seperti Resend atau SMTP yang dikonfigurasi pengelola server).
+          Integrasi Google Calendar menggunakan otorisasi terpisah (<em>calendar.events.owned</em>{' '}
+          dan <em>calendar.calendarlist.readonly</em>) di mana setiap pembuatan atau perubahan
+          jadwal wajib disetujui secara manual tanpa pengiriman undangan otomatis.
+        </p>
+        <p>
+          Integrasi Telegram Bot resmi Artha bersifat opsional untuk menerima notifikasi satu arah
+          atas draf yang menunggu persetujuan dengan tautan kembali ke Artha; persetujuan aksi
+          tetap dilakukan di aplikasi web. Notifikasi <em>email</em> sistem dapat dikirim melalui
+          penyedia layanan <em>email</em> transaksional (seperti Resend atau SMTP yang
+          dikonfigurasi pengelola server).
         </p>
         <p>
           Seluruh integrasi tersebut tidak wajib untuk menggunakan fitur inti Artha dan dapat
-          diputus atau dicabut kapan saja melalui halaman Pengaturan aplikasi maupun pengaturan
-          keamanan akun Google Anda.
+          diputus atau dicabut kapan saja melalui halaman Pengaturan aplikasi, pengaturan keamanan
+          akun Google, maupun pengaturan bot di Telegram Anda.
         </p>
       </LegalSection>
 

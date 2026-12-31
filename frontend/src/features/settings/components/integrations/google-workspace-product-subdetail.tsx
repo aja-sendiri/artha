@@ -108,7 +108,7 @@ export function GoogleWorkspaceProductSubdetail({
                 asChild
                 variant="ghost"
                 size="sm"
-                className="h-8 cursor-pointer px-2 text-xs text-primary"
+                className="min-h-11 cursor-pointer px-2 text-xs text-primary sm:min-h-8"
               >
                 <Link to="/chat">
                   <MessageSquareIcon className="size-3.5" aria-hidden="true" />

@@ -2,6 +2,7 @@ import {
   isManualOnlyExternalActionType,
   type ActionDraft,
 } from '@/features/approvals/types/schema';
+import { payloadItemSchema } from './approval-formatters';
 
 export function canEditApprovalDraft(draft: ActionDraft | null): boolean {
   return (
@@ -10,7 +11,6 @@ export function canEditApprovalDraft(draft: ActionDraft | null): boolean {
     !isManualOnlyExternalActionType(draft.action_type)
   );
 }
-import { payloadItemSchema } from './approval-formatters';
 
 export interface ApprovalEditItem {
   readonly index: number;

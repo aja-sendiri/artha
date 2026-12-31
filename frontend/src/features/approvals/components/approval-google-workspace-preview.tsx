@@ -65,10 +65,10 @@ export function ApprovalGoogleWorkspacePreview({ draft }: { readonly draft: Acti
             href={webViewLink}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 text-xs font-medium text-primary underline-offset-4 hover:underline"
+            className="inline-flex min-h-11 min-w-0 max-w-full items-center gap-1 text-xs font-medium text-primary underline-offset-4 hover:underline sm:min-h-0"
           >
-            {fileName ?? 'Buka file di Google'}
-            <ExternalLinkIcon className="size-3" aria-hidden="true" />
+            <span className="truncate">{fileName ?? 'Buka file di Google'}</span>
+            <ExternalLinkIcon className="size-3 shrink-0" aria-hidden="true" />
           </a>
         ) : fileName !== null ? (
           <span className="text-xs text-muted-foreground">{fileName}</span>

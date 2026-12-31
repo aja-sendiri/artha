@@ -36,7 +36,7 @@ export function ListPagination<TLimit extends number = number>({
   total,
   page,
   limit,
-  limits = STANDARD_PAGE_LIMITS as unknown as readonly TLimit[],
+  limits,
   itemLabel = 'data',
   ariaLabel = 'Navigasi halaman',
   limitAriaLabel,
@@ -46,7 +46,8 @@ export function ListPagination<TLimit extends number = number>({
   onPageChange,
   onLimitChange,
 }: ListPaginationProps<TLimit>) {
-  const minLimit = limits[0] ?? limit;
+  const resolvedLimits: readonly number[] = limits ?? STANDARD_PAGE_LIMITS;
+  const minLimit = resolvedLimits[0] ?? limit;
   if (total <= 0 || (hideWhenSinglePage && total <= minLimit)) {
     return null;
   }
@@ -66,9 +67,16 @@ export function ListPagination<TLimit extends number = number>({
       return;
     }
     const parsed = Number.parseInt(rawValue, 10);
-    const matched = limits.find((item) => item === parsed);
-    if (matched !== undefined) {
-      onLimitChange(matched);
+    if (limits !== undefined) {
+      const matched = limits.find((item) => item === parsed);
+      if (matched !== undefined) {
+        onLimitChange(matched);
+      }
+      return;
+    }
+    const matchedDefault = STANDARD_PAGE_LIMITS.find((item) => item === parsed);
+    if (matchedDefault !== undefined) {
+      onLimitChange(matchedDefault as TLimit);
     }
   }
 
@@ -106,7 +114,7 @@ export function ListPagination<TLimit extends number = number>({
                 <SelectValue>{limit} per halaman</SelectValue>
               </SelectTrigger>
               <SelectContent position="popper" align="end">
-                {limits.map((option) => (
+                {resolvedLimits.map((option) => (
                   <SelectItem
                     key={option}
                     value={String(option)}

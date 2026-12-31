@@ -33,6 +33,15 @@ export function PrivacyContent() {
             Metadata dan isi berkas Google Sheets atau Google Docs yang Anda pilih melalui{' '}
             <em>Google Picker</em> atau yang dibuat melalui draf aksi yang Anda setujui.
           </li>
+          <li>
+            Daftar kalender dan rincian jadwal Google Calendar (judul, waktu, lokasi, deskripsi)
+            hanya jika Anda secara eksplisit menghubungkan integrasi Google Calendar.
+          </li>
+          <li>
+            Identitas obrolan Telegram (<em>chat_id</em>, <em>username</em>, dan nama tampilan
+            akun atau grup) hanya jika Anda menautkan bot Telegram resmi Artha melalui tautan
+            sekali pakai.
+          </li>
         </ul>
       </LegalSection>
 
@@ -67,7 +76,7 @@ export function PrivacyContent() {
         </p>
       </LegalSection>
 
-      <LegalSection number="4" title="Integrasi Google, Gmail, dan Layanan Email">
+      <LegalSection number="4" title="Integrasi Google, Telegram, dan Layanan Email">
         <p>
           Integrasi Gmail bersifat opsional dan hanya aktif setelah persetujuan eksplisit Anda
           melalui <em>Google OAuth</em>. Akses yang diminta dibatasi pada izin baca kotak masuk (
@@ -76,15 +85,24 @@ export function PrivacyContent() {
         <p>
           Integrasi Google Workspace juga bersifat opsional menggunakan ruang lingkup terbatas (
           <em>drive.file</em>) bersama <em>Google Picker</em>, sehingga Artha hanya mengakses
-          berkas yang secara eksplisit Anda pilih atau buat lewat draf persetujuan. Untuk mengirim
-          notifikasi sistem dan kode autentikasi, alamat <em>email</em> penerima dapat diteruskan ke
-          layanan <em>email</em> transaksional (seperti Resend atau SMTP yang dikonfigurasi
-          pengelola server).
+          berkas yang secara eksplisit Anda pilih atau buat lewat draf persetujuan. Integrasi
+          Google Calendar menggunakan otorisasi terpisah (<em>calendar.events.owned</em> dan{' '}
+          <em>calendar.calendarlist.readonly</em>) untuk membaca kalender Anda serta membuat atau
+          memperbarui jadwal hanya setelah Anda setujui secara manual (tanpa undangan otomatis).
         </p>
         <p>
-          Artha tidak menggunakan data Google untuk periklanan atau menjualnya kepada pihak ketiga.
-          Anda dapat memutus koneksi kapan saja melalui halaman Pengaturan maupun mencabut izin
-          aplikasi dari akun Google Anda.
+          Integrasi Telegram Bot bersifat opsional melalui tautan sekali pakai dengan token
+          ter-<em>hash</em> SHA-256 berlaku 10 menit. Artha hanya mengirim notifikasi satu arah
+          berisi ringkasan draf persetujuan baru beserta tautan menuju aplikasi Artha; seluruh
+          keputusan keuangan tetap dilakukan di dalam aplikasi Artha. Untuk mengirim notifikasi
+          sistem dan kode autentikasi, alamat <em>email</em> penerima dapat diteruskan ke layanan{' '}
+          <em>email</em> transaksional (seperti Resend atau SMTP yang dikonfigurasi pengelola
+          server).
+        </p>
+        <p>
+          Artha tidak menggunakan data Google maupun Telegram untuk periklanan atau menjualnya
+          kepada pihak ketiga. Anda dapat memutus koneksi kapan saja melalui halaman Pengaturan
+          maupun mencabut izin aplikasi dari akun Google atau memblokir bot Telegram.
         </p>
       </LegalSection>
 
@@ -118,7 +136,8 @@ export function PrivacyContent() {
           </li>
           <li>Menghapus draf persetujuan yang masih menunggu tinjauan atau sudah ditolak.</li>
           <li>
-            Memutus integrasi Gmail maupun Google Workspace kapan saja melalui halaman Pengaturan.
+            Memutus integrasi Gmail, Google Workspace, Google Calendar, maupun Telegram Bot kapan
+            saja melalui halaman Pengaturan.
           </li>
           <li>Menghapus <em>workspace</em> beserta data operasional di dalamnya.</li>
         </ul>

@@ -13,12 +13,24 @@ function formatDateTimeWib(raw: string, timeZone: string): string {
   if (Number.isNaN(date.getTime())) {
     return raw;
   }
-  const formatted = new Intl.DateTimeFormat('id-ID', {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-    timeZone,
-  }).format(date);
-  return timeZone === 'Asia/Jakarta' ? `${formatted} WIB` : `${formatted} (${timeZone})`;
+  let resolvedZone = timeZone;
+  let formatter: Intl.DateTimeFormat;
+  try {
+    formatter = new Intl.DateTimeFormat('id-ID', {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+      timeZone: resolvedZone,
+    });
+  } catch {
+    resolvedZone = 'Asia/Jakarta';
+    formatter = new Intl.DateTimeFormat('id-ID', {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+      timeZone: resolvedZone,
+    });
+  }
+  const formatted = formatter.format(date);
+  return resolvedZone === 'Asia/Jakarta' ? `${formatted} WIB` : `${formatted} (${resolvedZone})`;
 }
 
 function formatAllDayDate(raw: string): string {

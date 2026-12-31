@@ -97,8 +97,8 @@ export function IntegrationsSection({
       if (gmail === null) {
         return {
           state: status.gmailError !== null ? 'unavailable' : 'disconnected',
-          subtitle: null,
-          lastError: null,
+          subtitle: status.gmailError,
+          lastError: status.gmailError,
           configured: false,
           loadError: status.gmailError,
         };
@@ -126,8 +126,8 @@ export function IntegrationsSection({
       if (calendar === null) {
         return {
           state: status.calendarError !== null ? 'unavailable' : 'disconnected',
-          subtitle: null,
-          lastError: null,
+          subtitle: status.calendarError,
+          lastError: status.calendarError,
           configured: false,
           loadError: status.calendarError,
         };
@@ -155,8 +155,8 @@ export function IntegrationsSection({
       if (telegram === null) {
         return {
           state: status.telegramError !== null ? 'unavailable' : 'disconnected',
-          subtitle: null,
-          lastError: null,
+          subtitle: status.telegramError,
+          lastError: status.telegramError,
           configured: false,
           loadError: status.telegramError,
         };
@@ -187,8 +187,8 @@ export function IntegrationsSection({
     if (workspace === null) {
       return {
         state: status.workspaceError !== null ? 'unavailable' : 'disconnected',
-        subtitle: null,
-        lastError: null,
+        subtitle: status.workspaceError,
+        lastError: status.workspaceError,
         configured: false,
         loadError: status.workspaceError,
       };
@@ -355,6 +355,7 @@ export function IntegrationsSection({
                       key={item.id}
                       item={item}
                       state={meta.state}
+                      subtitle={meta.subtitle}
                       onSelect={handleSelect}
                     />
                   );
