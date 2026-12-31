@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { BugIcon, CheckCircle2Icon, ImageUpIcon, InfoIcon, XIcon } from 'lucide-react';
 import { FieldLabel } from '@/components/custom/field-label';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -36,18 +36,18 @@ export function BugReportForm(params: BugReportFormProps) {
   const [failedPreviewName, setFailedPreviewName] = useState<string | null>(null);
 
   const failedPreview = form.screenshot !== null && failedPreviewName === form.screenshot.name;
-  const previewUrl =
-    form.screenshot === null || failedPreview
-      ? null
-      : (() => {
-          try {
-            return typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function'
-              ? URL.createObjectURL(form.screenshot)
-              : null;
-          } catch {
-            return null;
-          }
-        })();
+  const previewUrl = useMemo(() => {
+    if (form.screenshot === null) {
+      return null;
+    }
+    try {
+      return typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function'
+        ? URL.createObjectURL(form.screenshot)
+        : null;
+    } catch {
+      return null;
+    }
+  }, [form.screenshot]);
 
   useEffect(() => {
     if (previewUrl === null) {
@@ -239,7 +239,7 @@ export function BugReportForm(params: BugReportFormProps) {
               </Button>
             ) : (
               <div className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-muted/40 p-2">
-                {previewUrl !== null ? (
+                {previewUrl !== null && !failedPreview ? (
                   <img
                     src={previewUrl}
                     alt={`Pratinjau lampiran ${form.screenshot.name}`}

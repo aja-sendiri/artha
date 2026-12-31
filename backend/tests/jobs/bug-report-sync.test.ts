@@ -370,14 +370,14 @@ describe('bug_report_sync job handler', () => {
       }),
     );
     state.screenshotBytes = null;
-    const sent: Array<{ to: string; attachments?: unknown }> = [];
+    const sent: Array<{ to: string; attachments?: unknown; text: string }> = [];
     const handler = createBugReportSyncJobHandler({
       repo,
       token: 'ghp_test',
       notifyEmail: 'dev@example.com',
       createIssue: async () => ({ number: 12, html_url: 'https://github.com/aja-sendiri/artha/issues/12' }),
       send: async (email) => {
-        sent.push({ to: email.to, attachments: email.attachments });
+        sent.push({ to: email.to, attachments: email.attachments, text: email.text });
         return 'msg';
       },
     });
@@ -386,6 +386,9 @@ describe('bug_report_sync job handler', () => {
 
     expect(sent).toHaveLength(1);
     expect(sent[0]?.attachments).toBeUndefined();
+    expect(sent[0]?.text).toContain('missing.png');
+    expect(sent[0]?.text).not.toContain('terlampir di email ini');
+    expect(sent[0]?.text).toContain('belum dapat dilampirkan');
   });
 
   test('escapes HTML, links, mentions, and fences in the issue body', async () => {

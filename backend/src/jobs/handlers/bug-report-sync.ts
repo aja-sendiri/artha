@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { env } from '../../config/env.js';
 import { renderEmailHtml } from '../../lib/email-layout.js';
+import type { OutgoingEmailAttachment } from '../../lib/mailer.js';
 import {
   createGithubIssue,
   GithubIssueError,
@@ -102,7 +103,11 @@ function buildIssueBody(report: BugReportSyncRow): string {
   return lines.join('\n');
 }
 
-function buildDeveloperEmail(report: BugReportSyncRow, issueUrl: string): {
+function buildDeveloperEmail(
+  report: BugReportSyncRow,
+  issueUrl: string,
+  attachedScreenshotFileName: string | null,
+): {
   readonly subject: string;
   readonly text: string;
 } {
@@ -119,9 +124,11 @@ function buildDeveloperEmail(report: BugReportSyncRow, issueUrl: string): {
       `Issue GitHub: ${issueUrl}`,
       `Dilaporkan: ${report.created_at}`,
       ...(report.page_url !== null ? [`Halaman: ${report.page_url}`] : []),
-      ...(report.screenshot_file_name !== null
-        ? [`Lampiran screenshot: ${report.screenshot_file_name} (terlampir di email ini)`]
-        : []),
+      ...(attachedScreenshotFileName !== null
+        ? [`Lampiran screenshot: ${attachedScreenshotFileName} (terlampir di email ini)`]
+        : report.screenshot_file_name !== null
+          ? [`Lampiran screenshot: ${report.screenshot_file_name} (belum dapat dilampirkan)`]
+          : []),
       '',
       'Deskripsi:',
       report.description,
@@ -234,7 +241,6 @@ export function createBugReportSyncJobHandler(
     if (recipients.length === 0) {
       return;
     }
-    const content = buildDeveloperEmail(report, issue.url);
     let screenshot: BugReportSyncScreenshot | null = null;
     if (
       report.screenshot_path !== null &&
@@ -263,6 +269,19 @@ export function createBugReportSyncJobHandler(
         );
       }
     }
+    const content = buildDeveloperEmail(
+      report,
+      issue.url,
+      screenshot !== null ? screenshot.fileName : null,
+    );
+    const attachment: OutgoingEmailAttachment | null =
+      screenshot === null
+        ? null
+        : {
+            filename: screenshot.fileName,
+            content: base64FromBytes(screenshot.bytes),
+            contentType: screenshot.mimeType,
+          };
     let failedCount = 0;
     for (const [index, to] of recipients.entries()) {
       try {
@@ -278,17 +297,7 @@ export function createBugReportSyncJobHandler(
             art: 'message',
           }),
           messageKey: `${job.id}:${index}`,
-          ...(screenshot === null
-            ? {}
-            : {
-                attachments: [
-                  {
-                    filename: screenshot.fileName,
-                    content: base64FromBytes(screenshot.bytes),
-                    contentType: screenshot.mimeType,
-                  },
-                ],
-              }),
+          ...(attachment === null ? {} : { attachments: [attachment] }),
         });
       } catch (error: unknown) {
         failedCount += 1;

@@ -90,7 +90,7 @@ export function BugReportListFilter({
             size="sm"
             onClick={onResetFilters}
             aria-label="Reset filter"
-            className="min-h-11 shrink-0 cursor-pointer px-2.5 text-muted-foreground hover:text-foreground sm:min-h-9"
+            className="min-h-11 min-w-11 shrink-0 cursor-pointer px-2.5 text-muted-foreground hover:text-foreground sm:min-h-9 sm:min-w-0"
           >
             <XIcon className="size-4" aria-hidden="true" />
             <span className="hidden sm:inline">Reset</span>

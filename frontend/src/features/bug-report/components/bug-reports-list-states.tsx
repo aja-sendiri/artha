@@ -174,7 +174,11 @@ function BugReportDescription({ description }: { readonly description: string })
 export interface BugReportListProps {
   readonly items: readonly BugReportResource[];
   readonly onRetry?: ((id: string) => Promise<{ readonly ok: boolean; readonly error: string | null }>) | undefined;
-  readonly onOpenScreenshot?: ((id: string) => Promise<{ readonly ok: boolean; readonly error: string | null }>) | undefined;
+  readonly onOpenScreenshot?: ((id: string) => Promise<{
+    readonly ok: boolean;
+    readonly error: string | null;
+    readonly url?: string | undefined;
+  }>) | undefined;
 }
 
 export function BugReportList({ items, onRetry, onOpenScreenshot }: BugReportListProps) {
@@ -191,6 +195,11 @@ export function BugReportList({ items, onRetry, onOpenScreenshot }: BugReportLis
     if (openingScreenshotRef.current !== null || onOpenScreenshot === undefined) {
       return;
     }
+    const placeholder =
+      typeof window === 'undefined' ? null : window.open('', '_blank', 'noopener,noreferrer');
+    if (placeholder !== null) {
+      placeholder.opener = null;
+    }
     openingScreenshotRef.current = id;
     setOpeningScreenshotId(id);
     setScreenshotErrorId(null);
@@ -198,10 +207,17 @@ export function BugReportList({ items, onRetry, onOpenScreenshot }: BugReportLis
     const result = await onOpenScreenshot(id);
     openingScreenshotRef.current = null;
     setOpeningScreenshotId(null);
-    if (!result.ok) {
-      setScreenshotErrorId(id);
-      setScreenshotError(result.error ?? 'Gagal membuka lampiran screenshot.');
+    if (result.ok && result.url !== undefined) {
+      if (placeholder !== null) {
+        placeholder.location.href = result.url;
+      } else if (typeof window !== 'undefined') {
+        window.open(result.url, '_blank', 'noopener,noreferrer');
+      }
+      return;
     }
+    placeholder?.close();
+    setScreenshotErrorId(id);
+    setScreenshotError(result.error ?? 'Gagal membuka lampiran screenshot.');
   }
   const activeRetryingId =
     retryingId !== null && items.some((item) => item.id === retryingId && item.status === 'failed')
@@ -275,14 +291,14 @@ export function BugReportList({ items, onRetry, onOpenScreenshot }: BugReportLis
                     type="button"
                     onClick={() => void handleOpenScreenshot(report.id)}
                     disabled={openingScreenshotId !== null}
-                    className="inline-flex min-h-11 cursor-pointer items-center gap-1 font-medium text-primary underline-offset-4 hover:text-primary/80 focus-visible:rounded-xs focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60 sm:min-h-0"
+                    className="inline-flex min-h-11 min-w-0 max-w-full cursor-pointer items-center gap-1 text-left font-medium text-primary underline-offset-4 hover:text-primary/80 focus-visible:rounded-xs focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60 sm:min-h-0"
                   >
                     {openingScreenshotId === report.id ? (
                       <Loader2Icon className="size-3.5 shrink-0 animate-spin motion-reduce:animate-none" aria-hidden="true" />
                     ) : (
                       <ImageIcon className="size-3.5 shrink-0" aria-hidden="true" />
                     )}
-                    <span>
+                    <span className="min-w-0 truncate">
                       {openingScreenshotId === report.id
                         ? 'Membuka lampiran...'
                         : `Lihat lampiran (${report.screenshot.file_name})`}

@@ -1,13 +1,9 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useRef } from 'react';
 import { RefreshCwIcon } from 'lucide-react';
 import { PageHeader } from '@/components/custom/page-header';
 import { Button } from '@/components/ui/button';
 import { BugReportForm } from '@/features/bug-report/components/bug-report-form';
 import { BugReportListFilter } from '@/features/bug-report/components/bug-report-list-filter';
-import {
-  filterBugReports,
-  type BugReportStatusFilter,
-} from '@/features/bug-report/utils/bug-report-filters';
 import {
   BugReportList,
   BugReportsEmptyState,
@@ -21,6 +17,13 @@ export function BugReportPage() {
   const { activeWorkspaceId } = useWorkspace();
   const {
     items,
+    filteredItems,
+    searchQuery,
+    setSearchQuery,
+    statusFilter,
+    setStatusFilter,
+    resetFilters,
+    hasActiveFilter,
     showSkeleton,
     isRefreshing,
     loadError,
@@ -30,19 +33,6 @@ export function BugReportPage() {
     openScreenshot,
   } = useBugReports(activeWorkspaceId);
   const formCardRef = useRef<HTMLDivElement | null>(null);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [statusFilter, setStatusFilter] = useState<BugReportStatusFilter>('all');
-
-  const filteredItems = useMemo(
-    () => filterBugReports(items, searchQuery, statusFilter),
-    [items, searchQuery, statusFilter],
-  );
-  const hasActiveFilter = statusFilter !== 'all' || searchQuery.trim() !== '';
-
-  const resetFilters = useCallback(() => {
-    setSearchQuery('');
-    setStatusFilter('all');
-  }, []);
 
   const focusForm = useCallback(() => {
     formCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
