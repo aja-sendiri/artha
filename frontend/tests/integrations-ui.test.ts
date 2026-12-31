@@ -11,14 +11,13 @@ import {
 } from '@/features/settings/components/integrations/integrations-catalog';
 
 describe('integrations catalog and card UI', () => {
-  test('keeps one Google Workspace card with three clickable product sub-items and splits Telegram/Webhook', () => {
+  test('keeps one Google Workspace card with three clickable product sub-items and lists active connectors', () => {
     const ids = INTEGRATIONS_CATALOG.map((item) => item.id);
     expect(ids).toEqual([
       'gmail',
       'google-workspace',
       'google-calendar',
       'telegram',
-      'webhook',
     ]);
     expect(GOOGLE_WORKSPACE_PRODUCTS.map((p) => p.id)).toEqual(['drive', 'sheets', 'docs']);
     expect(
@@ -26,9 +25,6 @@ describe('integrations catalog and card UI', () => {
     ).toBe('available');
     expect(INTEGRATIONS_CATALOG.find((item) => item.id === 'telegram')?.availability).toBe(
       'available',
-    );
-    expect(INTEGRATIONS_CATALOG.find((item) => item.id === 'webhook')?.availability).toBe(
-      'coming_soon',
     );
   });
 
@@ -52,7 +48,6 @@ describe('integrations catalog and card UI', () => {
     expect(integrationConnectorParser.parse('google-workspace')).toBe('google-workspace');
     expect(integrationConnectorParser.parse('google-calendar')).toBe('google-calendar');
     expect(integrationConnectorParser.parse('telegram')).toBe('telegram');
-    expect(integrationConnectorParser.parse('webhook')).toBe('webhook');
     expect(integrationConnectorParser.parse('unknown')).toBeNull();
     expect(resolveLegacyIntegrationConnector('webhook-telegram')).toBe('telegram');
     expect(resolveLegacyIntegrationConnector('google-calendar')).toBe('google-calendar');

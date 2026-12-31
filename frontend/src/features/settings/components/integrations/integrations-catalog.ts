@@ -5,7 +5,6 @@ export const INTEGRATION_IDS = [
   'gmail',
   'google-calendar',
   'telegram',
-  'webhook',
 ] as const;
 
 export type IntegrationId = (typeof INTEGRATION_IDS)[number];
@@ -303,24 +302,6 @@ export const INTEGRATIONS_CATALOG: readonly IntegrationCatalogItem[] = [
         permission: 'read',
       },
     ],
-  },
-  {
-    id: 'webhook',
-    name: 'Webhook',
-    provider: 'Pihak ketiga',
-    category: 'Otomasi',
-    shortDescription: 'Picu endpoint HTTPS eksternal setelah draf disetujui atau dijalankan.',
-    fullDescription:
-      'Integrasi ini sedang disiapkan untuk mengirim payload bertanda tangan ke endpoint HTTPS eksternal atau sistem ERP/akuntansi Anda setelah aksi disetujui di Artha.',
-    availability: 'coming_soon',
-    accessSummary: 'Segera hadir',
-    keywords: ['webhook', 'otomasi', 'api', 'http', 'erp', 'callback', 'integrasi'],
-    capabilities: [
-      'Mengirim event perubahan status draf ke endpoint HTTPS terdaftar.',
-      'Memvalidasi keaslian permintaan dengan signature rahasia.',
-    ],
-    examplePrompts: [],
-    tools: [],
   },
 ];
 
