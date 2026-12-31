@@ -60,24 +60,38 @@ export function escapeTelegramHtml(raw: string): string {
   return raw.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
+function isPrivateOrLoopbackHost(rawHost: string): boolean {
+  const host = rawHost.toLowerCase().replace(/^\[|\]$/g, '');
+  if (
+    host === 'localhost' ||
+    host.endsWith('.local') ||
+    host === '0.0.0.0' ||
+    host === '::1' ||
+    /^fc[0-9a-f]{2}:/.test(host) ||
+    /^fd[0-9a-f]{2}:/.test(host) ||
+    /^fe[89ab][0-9a-f]:/.test(host)
+  ) {
+    return true;
+  }
+  const ipv4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
+  if (ipv4 !== null) {
+    const a = Number(ipv4[1]);
+    const b = Number(ipv4[2]);
+    if (a === 127 || a === 10 || a === 0) return true;
+    if (a === 169 && b === 254) return true;
+    if (a === 192 && b === 168) return true;
+    if (a === 172 && b >= 16 && b <= 31) return true;
+  }
+  return false;
+}
+
 export function isPublicTelegramButtonUrl(rawUrl: string): boolean {
   try {
     const parsed = new URL(rawUrl);
     if (parsed.protocol !== 'https:') {
       return false;
     }
-    const host = parsed.hostname.toLowerCase();
-    if (
-      host === 'localhost' ||
-      host.endsWith('.local') ||
-      host === '127.0.0.1' ||
-      host === '0.0.0.0' ||
-      host === '::1' ||
-      host === '[::1]'
-    ) {
-      return false;
-    }
-    return true;
+    return !isPrivateOrLoopbackHost(parsed.hostname);
   } catch {
     return false;
   }
@@ -102,12 +116,30 @@ function resolveBotToken(explicit?: string): string {
   return token;
 }
 
+function safeTruncateTelegramHtml(raw: string, maxChars: number): string {
+  if (raw.length <= maxChars) {
+    return raw;
+  }
+  let sliced = raw.slice(0, maxChars);
+  const lastOpenTag = sliced.lastIndexOf('<');
+  const lastCloseTag = sliced.lastIndexOf('>');
+  if (lastOpenTag > lastCloseTag) {
+    sliced = sliced.slice(0, lastOpenTag);
+  }
+  const lastAmp = sliced.lastIndexOf('&');
+  const lastSemi = sliced.lastIndexOf(';');
+  if (lastAmp > lastSemi && sliced.length - lastAmp <= 10) {
+    sliced = sliced.slice(0, lastAmp);
+  }
+  return sliced;
+}
+
 export async function sendTelegramMessage(
   input: SendTelegramMessageInput,
   fetchImpl: typeof fetch = fetch,
 ): Promise<void> {
   const token = resolveBotToken(input.botToken);
-  const text = input.textHtml.slice(0, MAX_MESSAGE_CHARS);
+  const text = safeTruncateTelegramHtml(input.textHtml, MAX_MESSAGE_CHARS);
   const body: Record<string, unknown> = {
     chat_id: input.chatId,
     text,

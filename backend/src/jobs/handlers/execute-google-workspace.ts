@@ -12,6 +12,8 @@ import {
   GOOGLE_SHEET_MIME,
   GoogleDriveAccessError,
   GoogleDriveNotFoundError,
+  findDriveFileByDraftId,
+  tagDriveFileDraftId,
 } from '../../lib/google-drive-api.js';
 import {
   GoogleWorkspaceReconnectError,
@@ -82,6 +84,8 @@ export interface GoogleWorkspaceExecutionClient {
   updateSheetRange: typeof updateSheetRange;
   createDocument: typeof createDocument;
   batchUpdateDocument: typeof batchUpdateDocument;
+  findFileByDraftId?: typeof findDriveFileByDraftId | undefined;
+  tagFileDraftId?: typeof tagDriveFileDraftId | undefined;
 }
 
 const defaultClient: GoogleWorkspaceExecutionClient = {
@@ -91,6 +95,8 @@ const defaultClient: GoogleWorkspaceExecutionClient = {
   updateSheetRange,
   createDocument,
   batchUpdateDocument,
+  findFileByDraftId: findDriveFileByDraftId,
+  tagFileDraftId: tagDriveFileDraftId,
 };
 
 const defaultSyncQueue: GoogleFileSyncQueue = {
@@ -192,12 +198,37 @@ export async function executeGoogleWorkspaceDraftAction(
     switch (draft.action_type) {
       case 'google_sheet_create': {
         const input = sheetCreatePayloadSchema.parse(draft.payload);
-        const created = await client.createSpreadsheet(
-          accessToken,
-          input.title,
-          input.sheet_title,
-          input.initial_rows,
-        );
+        const existingDrive =
+          client.findFileByDraftId !== undefined
+            ? await client.findFileByDraftId(accessToken, draft.id, GOOGLE_SHEET_MIME)
+            : null;
+        const created =
+          existingDrive !== null
+            ? {
+                spreadsheetId: existingDrive.id,
+                title: existingDrive.name,
+                spreadsheetUrl:
+                  existingDrive.webViewLink ??
+                  `https://docs.google.com/spreadsheets/d/${existingDrive.id}/edit`,
+              }
+            : await client.createSpreadsheet(
+                accessToken,
+                input.title,
+                input.sheet_title,
+                input.initial_rows,
+              );
+        if (existingDrive === null && client.tagFileDraftId !== undefined) {
+          await client.tagFileDraftId(accessToken, created.spreadsheetId, draft.id).catch((err) => {
+            console.warn(
+              JSON.stringify({
+                scope: 'execute_google_workspace',
+                operation: 'tag_draft_id',
+                fileId: created.spreadsheetId,
+                reason: err instanceof Error ? err.name : 'unknown',
+              }),
+            );
+          });
+        }
         const linked = await filesRepo.upsert({
           user_id: userId,
           workspace_id: workspaceId,
@@ -246,14 +277,38 @@ export async function executeGoogleWorkspaceDraftAction(
 
       case 'google_doc_create': {
         const input = docCreatePayloadSchema.parse(draft.payload);
-        const created = await client.createDocument(accessToken, input.title, input.content);
+        const existingDrive =
+          client.findFileByDraftId !== undefined
+            ? await client.findFileByDraftId(accessToken, draft.id, GOOGLE_DOC_MIME)
+            : null;
+        const created =
+          existingDrive !== null
+            ? {
+                documentId: existingDrive.id,
+                title: existingDrive.name,
+              }
+            : await client.createDocument(accessToken, input.title, input.content);
+        if (existingDrive === null && client.tagFileDraftId !== undefined) {
+          await client.tagFileDraftId(accessToken, created.documentId, draft.id).catch((err) => {
+            console.warn(
+              JSON.stringify({
+                scope: 'execute_google_workspace',
+                operation: 'tag_draft_id',
+                fileId: created.documentId,
+                reason: err instanceof Error ? err.name : 'unknown',
+              }),
+            );
+          });
+        }
         const linked = await filesRepo.upsert({
           user_id: userId,
           workspace_id: workspaceId,
           external_file_id: created.documentId,
           file_name: created.title,
           mime_type: GOOGLE_DOC_MIME,
-          web_view_link: `https://docs.google.com/document/d/${created.documentId}/edit`,
+          web_view_link:
+            existingDrive?.webViewLink ??
+            `https://docs.google.com/document/d/${created.documentId}/edit`,
           remote_modified_at: null,
           sync_status: 'pending',
         });

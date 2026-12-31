@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+import { AppException } from '../../../src/exceptions/app-exception.js';
 import {
   CALENDAR_EVENTS_OWNED_SCOPE,
   CALENDAR_LIST_READONLY_SCOPE,
@@ -65,8 +66,12 @@ describe('google calendar chat tools', () => {
 
   test('draft tool creates manual-only pending_review drafts and refuses plan mode', async () => {
     const created: Array<{ action_type: string; payload: Record<string, unknown> }> = [];
+    const notified: string[] = [];
     const approvalsRepo = {
       findByIdempotencyKey: async () => null,
+      notifyPendingReview: async (row: { id: string }) => {
+        notified.push(row.id);
+      },
       create: async (input: { action_type: string; title: string; summary: string | null; payload: Record<string, unknown> }) => {
         created.push({ action_type: input.action_type, payload: input.payload });
         return {
@@ -150,6 +155,59 @@ describe('google calendar chat tools', () => {
     expect((draftResult as { auto_approved?: boolean }).auto_approved).toBe(false);
     expect(created[0]?.action_type).toBe('google_calendar_event_create');
     expect(created[0]?.payload.calendar_id).toBe('primary');
+    expect(notified).toEqual(['66666666-6666-4666-8666-666666666666']);
+
+    let lookupCalls = 0;
+    const raceRow = {
+      id: '77777777-7777-4777-8777-777777777777',
+      user_id: USER_ID,
+      workspace_id: WS_ID,
+      action_type: 'google_calendar_event_create',
+      title: 'Raced',
+      summary: null,
+      payload: {},
+      confidence_score: 90,
+      total_amount: null,
+      status: 'pending_review',
+      idempotency_key: 'r1:tc-race',
+      duplicate_warning: null,
+      reviewed_at: null,
+      executed_at: null,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    };
+    const raceTools = createGoogleCalendarDraftTools({
+      userId: USER_ID,
+      workspaceId: WS_ID,
+      sessionId: 's1',
+      messageId: 'm1',
+      runId: 'r1',
+      mode: 'manual',
+      connRepo,
+      approvalsRepo: {
+        findByIdempotencyKey: async () => {
+          lookupCalls += 1;
+          return lookupCalls === 1 ? null : raceRow;
+        },
+        create: async () => {
+          throw new AppException(409, 'Duplicate idempotency key');
+        },
+      } as unknown as ApprovalsRepository,
+    });
+    const racedResult = await raceTools.draft_google_calendar_event_create.execute!(
+      {
+        title: 'Race jadwal',
+        summary: 'Restock',
+        start_date: '2027-01-03',
+        end_date: '2027-01-04',
+      },
+      { toolCallId: 'tc-race', messages: [] },
+    );
+    expect((racedResult as { ok: boolean; idempotent_replay?: boolean; draft_id?: string })).toMatchObject({
+      ok: true,
+      idempotent_replay: true,
+      draft_id: raceRow.id,
+    });
 
     const mixedResult = await allowTools.draft_google_calendar_event_create.execute!(
       {

@@ -123,6 +123,14 @@ const enqueueMessageBodySchema = z.object({
       (parts) => parts.filter((part) => part.type === 'token').length <= MAX_TOKEN_PARTS,
       `Maksimal ${MAX_TOKEN_PARTS} pill per pesan.`,
     )
+    .refine(
+      (parts) =>
+        parts.reduce(
+          (sum, part) => sum + (part.type === 'text' ? part.text.length : 0),
+          0,
+        ) <= MAX_MESSAGE_CONTENT_LENGTH * 2,
+      `Total teks segmen pesan maksimal ${MAX_MESSAGE_CONTENT_LENGTH * 2} karakter.`,
+    )
     .optional(),
 });
 

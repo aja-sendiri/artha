@@ -1,5 +1,6 @@
 import { tool } from 'ai';
 import { z } from 'zod';
+import { AppException } from '../../../exceptions/app-exception.js';
 import {
   DEFAULT_CALENDAR_TIMEZONE,
   validateCalendarEventTimes,
@@ -69,33 +70,55 @@ async function persistManualCalendarDraft(
     );
   }
 
-  const created: ActionDraftRowDto = await ctx.approvalsRepo.create(
-    {
-      action_type: actionType,
-      title,
-      summary,
-      payload: {
-        ...payload,
-        calendar_id:
-          typeof payload.calendar_id === 'string' && payload.calendar_id.trim() !== ''
-            ? payload.calendar_id.trim()
-            : connection.default_calendar_id,
-        time_zone:
-          typeof payload.time_zone === 'string' && payload.time_zone.trim() !== ''
-            ? payload.time_zone.trim()
-            : DEFAULT_CALENDAR_TIMEZONE,
+  let created: ActionDraftRowDto;
+  try {
+    created = await ctx.approvalsRepo.create(
+      {
+        action_type: actionType,
+        title,
+        summary,
+        payload: {
+          ...payload,
+          calendar_id:
+            typeof payload.calendar_id === 'string' && payload.calendar_id.trim() !== ''
+              ? payload.calendar_id.trim()
+              : connection.default_calendar_id,
+          time_zone:
+            typeof payload.time_zone === 'string' && payload.time_zone.trim() !== ''
+              ? payload.time_zone.trim()
+              : DEFAULT_CALENDAR_TIMEZONE,
+        },
+        confidence_score: 90,
+        total_amount: null,
+        idempotency_key: idempotencyKey,
+        duplicate_warning: null,
+        session_id: ctx.sessionId,
+        message_id: ctx.messageId,
+        agent_run_id: ctx.runId,
       },
-      confidence_score: 90,
-      total_amount: null,
-      idempotency_key: idempotencyKey,
-      duplicate_warning: null,
-      session_id: ctx.sessionId,
-      message_id: ctx.messageId,
-      agent_run_id: ctx.runId,
-    },
-    ctx.userId,
-    ctx.workspaceId,
-  );
+      ctx.userId,
+      ctx.workspaceId,
+    );
+  } catch (error: unknown) {
+    if (error instanceof AppException && error.statusCode === 409) {
+      const raced = await ctx.approvalsRepo.findByIdempotencyKey(
+        idempotencyKey,
+        ctx.userId,
+        ctx.workspaceId,
+      );
+      if (raced !== null) {
+        return buildDraftToolResult(
+          raced,
+          true,
+          isApprovedLikeStatus(raced.status),
+          'Draf Google Calendar yang sama sudah dibuat sebelumnya.',
+        );
+      }
+    }
+    throw error;
+  }
+
+  await ctx.approvalsRepo.notifyPendingReview?.(created);
   return buildDraftToolResult(
     created,
     false,

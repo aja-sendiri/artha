@@ -23,13 +23,13 @@ import {
   listApprovalsWithMetaFromSupabase,
 } from './approvals.queries.js';
 import {
+  PENDING_REVIEW_TITLE,
   decideApprovalWithOutbox,
+  deleteDraftWithNotifications,
   retryFailedApprovalWithOutbox,
 } from './approvals.transactions.js';
 
 export { throwSanitizedApprovalsDbError } from './approvals.mapper.js';
-
-const PENDING_REVIEW_TITLE = 'Draf menunggu persetujuan';
 
 export const supabaseApprovalsRepository: ApprovalsRepository = {
   async list(
@@ -281,53 +281,7 @@ export const supabaseApprovalsRepository: ApprovalsRepository = {
   retryFailedWithOutbox: retryFailedApprovalWithOutbox,
 
   async deleteById(id, userId, workspaceId) {
-    const supabase = getSupabaseAdmin();
-    const { data: existing, error: findError } = await supabase
-      .from('action_drafts')
-      .select('status')
-      .eq('id', id)
-      .eq('user_id', userId)
-      .eq('workspace_id', workspaceId)
-      .maybeSingle();
-    if (findError !== null) {
-      throwSanitizedApprovalsDbError('deleteById', findError);
-    }
-    if (existing === null) {
-      return null;
-    }
-    if (existing.status !== 'pending_review' && existing.status !== 'rejected') {
-      throw new AppException(
-        409,
-        `Draf dengan status "${String(existing.status)}" tidak dapat dihapus.`,
-      );
-    }
-
-    const { error: notificationError } = await supabase
-      .from('notifications')
-      .delete()
-      .eq('action_draft_id', id)
-      .eq('title', PENDING_REVIEW_TITLE)
-      .eq('user_id', userId)
-      .eq('workspace_id', workspaceId);
-    if (notificationError !== null) {
-      throwSanitizedApprovalsDbError('deleteById', notificationError);
-    }
-
-    const { data, error } = await supabase
-      .from('action_drafts')
-      .delete()
-      .eq('id', id)
-      .eq('user_id', userId)
-      .eq('workspace_id', workspaceId)
-      .in('status', ['pending_review', 'rejected'])
-      .select('title')
-      .maybeSingle();
-
-    if (error !== null) {
-      throwSanitizedApprovalsDbError('deleteById', error);
-    }
-
-    return data === null ? null : { title: String(data.title) };
+    return deleteDraftWithNotifications(id, userId, workspaceId);
   },
 
   async recordAuditLog(entry: AuditLogInputDto): Promise<void> {

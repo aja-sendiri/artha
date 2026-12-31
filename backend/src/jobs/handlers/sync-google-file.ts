@@ -108,7 +108,11 @@ export function createSyncGoogleFileJobHandler(
     }
 
     const connection = await connRepo.find(userId);
-    if (connection === null || !hasOnlyDriveFileWorkspaceScope(connection.granted_scopes)) {
+    if (
+      connection === null ||
+      connection.needs_reconnect ||
+      !hasOnlyDriveFileWorkspaceScope(connection.granted_scopes)
+    ) {
       await filesRepo.updateSyncState(record.id, userId, {
         sync_status: 'access_revoked',
         last_sync_error: 'Koneksi Google Workspace terputus atau perlu dihubungkan ulang.',
@@ -171,6 +175,7 @@ export function createSyncGoogleFileJobHandler(
 
       let contextFileId = existingSnapshot?.id ?? null;
       let createdSnapshot: { readonly id: string; readonly storagePath: string } | null = null;
+      let obsoleteStoragePath: string | null = null;
 
       if (existingSnapshot !== null && contextsRepo.updateSnapshot !== undefined) {
         if (existingSnapshot.content_hash !== contentHash) {
@@ -192,7 +197,7 @@ export function createSyncGoogleFileJobHandler(
               existingSnapshot.storage_path !== null &&
               existingSnapshot.storage_path !== newStoragePath
             ) {
-              await contextsRepo.removeFromStorage(existingSnapshot.storage_path).catch(() => {});
+              obsoleteStoragePath = existingSnapshot.storage_path;
             }
           } catch (error: unknown) {
             await contextsRepo.removeFromStorage(newStoragePath).catch(() => {});
@@ -245,18 +250,29 @@ export function createSyncGoogleFileJobHandler(
         throw error;
       }
 
-      await audit.recordAuditLog({
-        user_id: userId,
-        workspace_id: workspaceId,
-        entity_type: 'google_drive_file',
-        entity_id: record.id,
-        event: 'google_file_synced',
-        metadata: {
+      if (obsoleteStoragePath !== null) {
+        await contextsRepo.removeFromStorage(obsoleteStoragePath).catch(() => {});
+      }
+
+      try {
+        await audit.recordAuditLog({
+          user_id: userId,
           workspace_id: workspaceId,
-          file_name: meta.name,
-          context_file_id: contextFileId,
-        },
-      });
+          entity_type: 'google_drive_file',
+          entity_id: record.id,
+          event: 'google_file_synced',
+          metadata: {
+            workspace_id: workspaceId,
+            file_name: meta.name,
+            context_file_id: contextFileId,
+          },
+        });
+      } catch (auditError: unknown) {
+        console.error(
+          'Failed to write google_file_synced audit log:',
+          auditError instanceof Error ? auditError.message : auditError,
+        );
+      }
     } catch (error: unknown) {
       if (error instanceof GoogleWorkspaceReconnectError) {
         await connRepo.markReconnectRequired(userId, error.message);

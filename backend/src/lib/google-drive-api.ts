@@ -201,3 +201,77 @@ export async function downloadDriveFile(
   assertDriveResponseOk(response, 'download');
   return readBoundedBytes(response, MAX_EXPORT_BYTES);
 }
+
+const driveFileListSchema = z.object({
+  files: z
+    .array(
+      z.object({
+        id: z.string().min(1),
+        name: z.string().min(1),
+        mimeType: z.string().min(1),
+        webViewLink: z.string().optional(),
+      }),
+    )
+    .default([]),
+});
+
+export async function findDriveFileByDraftId(
+  accessToken: string,
+  draftId: string,
+  mimeType: string,
+): Promise<{
+  readonly id: string;
+  readonly name: string;
+  readonly mimeType: string;
+  readonly webViewLink: string | null;
+} | null> {
+  const safeDraftId = draftId.replace(/[^a-zA-Z0-9_-]/g, '');
+  if (safeDraftId === '') {
+    return null;
+  }
+  const url = new URL(DRIVE_API_BASE);
+  url.searchParams.set(
+    'q',
+    `appProperties has { key='artha_draft_id' and value='${safeDraftId}' } and mimeType='${mimeType}' and trashed=false`,
+  );
+  url.searchParams.set('fields', 'files(id,name,mimeType,webViewLink)');
+  url.searchParams.set('pageSize', '1');
+  const response = await fetch(url, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  });
+  assertDriveResponseOk(response, 'list by draft id');
+  const parsed = driveFileListSchema.safeParse(await response.json());
+  if (!parsed.success || parsed.data.files[0] === undefined) {
+    return null;
+  }
+  const file = parsed.data.files[0];
+  return {
+    id: file.id,
+    name: file.name,
+    mimeType: file.mimeType,
+    webViewLink: file.webViewLink ?? null,
+  };
+}
+
+export async function tagDriveFileDraftId(
+  accessToken: string,
+  fileId: string,
+  draftId: string,
+): Promise<void> {
+  const safeDraftId = draftId.replace(/[^a-zA-Z0-9_-]/g, '');
+  if (safeDraftId === '') {
+    return;
+  }
+  const url = new URL(`${DRIVE_API_BASE}/${encodeURIComponent(fileId)}`);
+  const response = await fetch(url, {
+    method: 'PATCH',
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ appProperties: { artha_draft_id: safeDraftId } }),
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  });
+  assertDriveResponseOk(response, 'tag draft id');
+}

@@ -5,6 +5,7 @@ import type { JobHandler } from '../worker-runner.js';
 import {
   isGoogleCalendarActionType,
   isGoogleWorkspaceActionType,
+  isManualOnlyExternalActionType,
 } from '../../modules/approvals/approvals.dto.js';
 import {
   DomainExecutionError,
@@ -228,47 +229,8 @@ async function dispatchByActionType(
     case 'google_sheet_append_rows':
     case 'google_sheet_update_range':
     case 'google_doc_create':
-    case 'google_doc_edit_text': {
-      let result: Awaited<ReturnType<typeof executeGoogleWorkspaceDraftAction>>;
-      try {
-        result = await executeGoogleAction(draft, draft.user_id, draft.workspace_id);
-      } catch (error: unknown) {
-        const message =
-          error instanceof Error ? error.message : 'Gagal menjalankan aksi Google Workspace.';
-        throw new DomainExecutionError(message);
-      }
-      const updated = await tx.markDraftExecuted(
-        draft.id,
-        draft.user_id,
-        draft.workspace_id,
-        executedAt,
-      );
-      if (!updated) {
-        throw new DraftStateConflictError();
-      }
-      await tx.insertAuditLog({
-        user_id: draft.user_id,
-        workspace_id: draft.workspace_id,
-        entity_type: 'action_draft',
-        entity_id: draft.id,
-        event: 'approval_executed',
-        metadata: {
-          action_type: draft.action_type,
-          external_file_id: result.externalFileId,
-          google_drive_file_id: result.googleDriveFileId,
-          executed_at: executedAt,
-        },
-      });
-      await tx.insertNotification({
-        user_id: draft.user_id,
-        workspace_id: draft.workspace_id,
-        action_draft_id: draft.id,
-        channel: 'in_app',
-        title: 'Aksi Google Workspace dijalankan',
-        body: `Draf "${draft.title}" berhasil dijalankan.`,
-      });
-      return;
-    }
+    case 'google_doc_edit_text':
+      throw new DomainExecutionError('Aksi Google Workspace wajib dijalankan di luar transaksi basis data.');
     case 'google_calendar_event_create':
     case 'google_calendar_event_update':
       throw new DomainExecutionError('Aksi Google Calendar wajib dijalankan di luar transaksi basis data.');
@@ -277,6 +239,16 @@ async function dispatchByActionType(
       throw new DomainExecutionError(`Tipe aksi tidak dikenali: ${String(exhaustiveCheck)}.`);
     }
   }
+}
+
+const STALE_EXECUTING_MS = 5 * 60 * 1000;
+
+function isStaleExternalExecuting(draft: ExecutableDraftRow): boolean {
+  if (draft.status !== 'executing' || !isManualOnlyExternalActionType(draft.action_type)) {
+    return false;
+  }
+  const updatedMs = draft.updated_at !== undefined ? Date.parse(draft.updated_at) : Number.NaN;
+  return Number.isFinite(updatedMs) && Date.now() - updatedMs >= STALE_EXECUTING_MS;
 }
 
 export async function executeApprovalDraft(
@@ -296,7 +268,7 @@ export async function executeApprovalDraft(
   if (existing.status === 'executed') {
     return { status: 'noop_already_executed', draftId };
   }
-  if (existing.status !== 'approved') {
+  if (existing.status !== 'approved' && !isStaleExternalExecuting(existing)) {
     return { status: 'skipped', draftId, reason: `status_${existing.status}` };
   }
 
@@ -350,28 +322,37 @@ export async function executeApprovalDraft(
         );
       }
 
-      await repo.runInTransaction(async (tx) => {
-        const updated = await tx.markDraftExecuted(claimed.id, claimed.user_id, claimed.workspace_id, executedAt);
-        if (!updated) {
-          throw new DraftStateConflictError();
+      for (let attempt = 1; attempt <= 2; attempt += 1) {
+        try {
+          await repo.runInTransaction(async (tx) => {
+            const updated = await tx.markDraftExecuted(claimed.id, claimed.user_id, claimed.workspace_id, executedAt);
+            if (!updated) {
+              throw new DraftStateConflictError();
+            }
+            await tx.insertAuditLog({
+              user_id: claimed.user_id,
+              workspace_id: claimed.workspace_id,
+              entity_type: 'action_draft',
+              entity_id: claimed.id,
+              event: 'approval_executed',
+              metadata,
+            });
+            await tx.insertNotification({
+              user_id: claimed.user_id,
+              workspace_id: claimed.workspace_id,
+              action_draft_id: claimed.id,
+              channel: 'in_app',
+              title: isCalendar ? 'Aksi Google Calendar dijalankan' : 'Aksi Google Workspace dijalankan',
+              body: `Draf "${claimed.title}" berhasil dijalankan.`,
+            });
+          });
+          break;
+        } catch (finalizeError: unknown) {
+          if (finalizeError instanceof DraftStateConflictError || attempt === 2) {
+            throw finalizeError;
+          }
         }
-        await tx.insertAuditLog({
-          user_id: claimed.user_id,
-          workspace_id: claimed.workspace_id,
-          entity_type: 'action_draft',
-          entity_id: claimed.id,
-          event: 'approval_executed',
-          metadata,
-        });
-        await tx.insertNotification({
-          user_id: claimed.user_id,
-          workspace_id: claimed.workspace_id,
-          action_draft_id: claimed.id,
-          channel: 'in_app',
-          title: isCalendar ? 'Aksi Google Calendar dijalankan' : 'Aksi Google Workspace dijalankan',
-          body: `Draf "${claimed.title}" berhasil dijalankan.`,
-        });
-      });
+      }
 
       return { status: 'executed', draftId: claimed.id, actionType: claimed.action_type };
     }

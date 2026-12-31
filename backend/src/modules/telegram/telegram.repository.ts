@@ -1,5 +1,7 @@
 import { z } from 'zod';
 import { AppException } from '../../exceptions/app-exception.js';
+import { getJobSqlClient } from '../../jobs/job-queue.js';
+import { createBunSqlExecutor } from '../../jobs/postgres-job-queue.js';
 import { timestampSchema } from '../../lib/db-helpers.js';
 import { getSupabaseAdmin } from '../../lib/supabase.js';
 import type {
@@ -66,51 +68,80 @@ export const supabaseTelegramRepository: TelegramRepository = {
   },
 
   async saveConnection(connection) {
-    const { data: existingChat, error: existingError } = await getSupabaseAdmin()
-      .from('telegram_connections')
-      .select('user_id')
-      .eq('chat_id', connection.chat_id)
-      .neq('user_id', connection.user_id)
-      .maybeSingle();
-    if (existingError) {
-      throw new AppException(500, 'Gagal memeriksa tautan chat Telegram.');
-    }
-    if (existingChat !== null) {
-      const { error: deleteError } = await getSupabaseAdmin()
-        .from('telegram_connections')
-        .delete()
-        .eq('chat_id', connection.chat_id)
-        .neq('user_id', connection.user_id);
-      if (deleteError) {
-        console.error('Failed to detach previous telegram chat link:', deleteError.message);
-        throw new AppException(500, 'Gagal memindahkan tautan chat Telegram.');
+    const sql = getJobSqlClient();
+    return sql.begin(async (tx) => {
+      const exec = createBunSqlExecutor(tx);
+      const displacedRows = await exec.query(
+        `delete from public.telegram_connections
+         where chat_id = $1
+           and user_id <> $2
+         returning user_id, target_workspace_id, telegram_username, display_name`,
+        [connection.chat_id, connection.user_id],
+      );
+      for (const rawDisplaced of displacedRows) {
+        const displaced = rawDisplaced as {
+          readonly user_id?: unknown;
+          readonly target_workspace_id?: unknown;
+          readonly telegram_username?: unknown;
+          readonly display_name?: unknown;
+        };
+        if (typeof displaced.user_id !== 'string') {
+          continue;
+        }
+        const workspaceId =
+          typeof displaced.target_workspace_id === 'string'
+            ? displaced.target_workspace_id
+            : null;
+        if (workspaceId !== null) {
+          await exec.query(
+            `insert into public.audit_logs (user_id, workspace_id, entity_type, entity_id, event, metadata)
+             values ($1, $2, 'telegram', $1, 'telegram_disconnected', $3::jsonb)`,
+            [
+              displaced.user_id,
+              workspaceId,
+              JSON.stringify({
+                reason: 'chat_relinked_to_another_account',
+                username: displaced.telegram_username ?? displaced.display_name ?? null,
+              }),
+            ],
+          );
+        }
       }
-    }
 
-    const { data, error } = await getSupabaseAdmin()
-      .from('telegram_connections')
-      .upsert(
-        {
-          user_id: connection.user_id,
-          chat_id: connection.chat_id,
-          chat_type: connection.chat_type,
-          telegram_username: connection.telegram_username,
-          display_name: connection.display_name,
-          target_workspace_id: connection.target_workspace_id,
-          notify_approvals: connection.notify_approvals,
-          needs_reconnect: connection.needs_reconnect,
-          last_error: connection.last_error,
-          connected_at: new Date().toISOString(),
-        },
-        { onConflict: 'user_id' },
-      )
-      .select(CONNECTION_COLUMNS)
-      .single();
-    if (error || data === null) {
-      console.error('Failed to save telegram_connections:', error?.message ?? 'empty');
-      throw new AppException(500, 'Gagal menyimpan koneksi Telegram.');
-    }
-    return parseConnection(data);
+      const upsertedRows = await exec.query(
+        `insert into public.telegram_connections (
+           user_id, chat_id, chat_type, telegram_username, display_name,
+           target_workspace_id, notify_approvals, needs_reconnect, last_error, connected_at
+         )
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, now())
+         on conflict (user_id) do update
+           set chat_id = excluded.chat_id,
+               chat_type = excluded.chat_type,
+               telegram_username = excluded.telegram_username,
+               display_name = excluded.display_name,
+               target_workspace_id = excluded.target_workspace_id,
+               notify_approvals = excluded.notify_approvals,
+               needs_reconnect = excluded.needs_reconnect,
+               last_error = excluded.last_error,
+               connected_at = now()
+         returning ${CONNECTION_COLUMNS}`,
+        [
+          connection.user_id,
+          connection.chat_id,
+          connection.chat_type,
+          connection.telegram_username,
+          connection.display_name,
+          connection.target_workspace_id,
+          connection.notify_approvals,
+          connection.needs_reconnect,
+          connection.last_error,
+        ],
+      );
+      if (upsertedRows[0] === undefined) {
+        throw new AppException(500, 'Gagal menyimpan koneksi Telegram.');
+      }
+      return parseConnection(upsertedRows[0]);
+    });
   },
 
   async updateSettings(userId, settings: UpdateTelegramSettingsDto) {

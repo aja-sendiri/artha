@@ -157,22 +157,21 @@ export function createActionDraftTool(context: DraftToolContext) {
       }
 
       if (stockValidation.items.length > 0 && context.productsRepo !== undefined) {
+        const productsRepo = context.productsRepo;
         const uniqueProductIds = Array.from(
           new Set(stockValidation.items.map((item) => item.product_id)),
         );
-        for (const productId of uniqueProductIds) {
-          const exists = await context.productsRepo.existsForUser(
-            productId,
-            context.userId,
-            context.workspaceId,
-          );
-          if (!exists) {
-            return {
-              ok: false,
-              error:
-                'Produk yang dirujuk tidak ditemukan pada workspace aktif. Periksa master produk lewat read_products atau minta pengguna mendaftarkan produk terlebih dahulu.',
-            };
-          }
+        const results = await Promise.all(
+          uniqueProductIds.map((productId) =>
+            productsRepo.existsForUser(productId, context.userId, context.workspaceId),
+          ),
+        );
+        if (results.some((exists) => !exists)) {
+          return {
+            ok: false,
+            error:
+              'Produk yang dirujuk tidak ditemukan pada workspace aktif. Periksa master produk lewat read_products atau minta pengguna mendaftarkan produk terlebih dahulu.',
+          };
         }
       }
 

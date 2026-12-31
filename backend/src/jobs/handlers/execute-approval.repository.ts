@@ -1,4 +1,8 @@
 import { z } from 'zod';
+import {
+  GOOGLE_CALENDAR_ACTION_TYPES,
+  GOOGLE_WORKSPACE_ACTION_TYPES,
+} from '../../modules/approvals/approvals.dto.js';
 import { approvalActionTypeSchema, approvalStatusSchema } from '../../modules/approvals/approvals.request.js';
 import { getJobSqlClient } from '../job-queue.js';
 import { createBunSqlExecutor, createPostgresJobQueue } from '../postgres-job-queue.js';
@@ -8,7 +12,12 @@ import type {
 } from './execute-approval.dto.js';
 
 const DRAFT_SELECT_COLUMNS =
-  'id, user_id, workspace_id, action_type, title, summary, payload, total_amount, contact_id, status';
+  'id, user_id, workspace_id, action_type, title, summary, payload, total_amount, contact_id, status, updated_at';
+
+const MANUAL_ONLY_EXTERNAL_TYPES = [
+  ...GOOGLE_WORKSPACE_ACTION_TYPES,
+  ...GOOGLE_CALENDAR_ACTION_TYPES,
+];
 
 const executableDraftRowSchema = z.object({
   id: z.string(),
@@ -21,6 +30,9 @@ const executableDraftRowSchema = z.object({
   total_amount: z.union([z.number(), z.string()]).nullable(),
   contact_id: z.string().nullable(),
   status: approvalStatusSchema,
+  updated_at: z.union([z.string(), z.date()]).transform((v) =>
+    v instanceof Date ? v.toISOString() : v,
+  ).optional(),
 });
 
 const productRowSchema = z.object({
@@ -42,13 +54,21 @@ export function buildExecutorTx(
     async claimApprovedDraft(draftId, userId, workspaceId) {
       const rows = await txExecutor.query(
         `update public.action_drafts
-         set status = 'executing'
+         set status = 'executing',
+             updated_at = now()
          where id = $1
            and user_id = $2
            and workspace_id = $3
-           and status = 'approved'
+           and (
+             status = 'approved'
+             or (
+               status = 'executing'
+               and action_type = any($4::text[])
+               and updated_at < now() - interval '5 minutes'
+             )
+           )
          returning ${DRAFT_SELECT_COLUMNS}`,
-        [draftId, userId, workspaceId],
+        [draftId, userId, workspaceId, MANUAL_ONLY_EXTERNAL_TYPES],
       );
       if (rows[0] === undefined) {
         return null;

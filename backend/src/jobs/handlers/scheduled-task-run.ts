@@ -209,7 +209,6 @@ export function startScheduledTasksScheduler(options: {
       return;
     }
     running = true;
-    let finalizingSuccess = false;
     try {
       await options.claimDueTasks();
     } catch (error: unknown) {

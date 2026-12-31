@@ -60,7 +60,28 @@ describe('telegram-api client', () => {
     expect(isPublicTelegramButtonUrl('https://tryartha.biz.id/approvals?draft=1')).toBe(true);
     expect(isPublicTelegramButtonUrl('http://localhost:5173/approvals?draft=1')).toBe(false);
     expect(isPublicTelegramButtonUrl('https://127.0.0.1/approvals')).toBe(false);
+    expect(isPublicTelegramButtonUrl('https://127.0.0.2/approvals')).toBe(false);
+    expect(isPublicTelegramButtonUrl('https://10.0.0.5/approvals')).toBe(false);
+    expect(isPublicTelegramButtonUrl('https://192.168.1.1/approvals')).toBe(false);
+    expect(isPublicTelegramButtonUrl('https://172.16.0.1/approvals')).toBe(false);
+    expect(isPublicTelegramButtonUrl('https://[fc00::1]/approvals')).toBe(false);
     expect(isPublicTelegramButtonUrl('javascript:alert(1)')).toBe(false);
+
+    let truncatedBody = '';
+    await sendTelegramMessage(
+      {
+        chatId: 123,
+        textHtml: `${'a'.repeat(4094)}<b>cut</b>`,
+        botToken: '123:TESTTOKEN',
+      },
+      async (_input, init) => {
+        truncatedBody = typeof init?.body === 'string' ? init.body : '';
+        return new Response(JSON.stringify({ ok: true, result: {} }), { status: 200 });
+      },
+    );
+    const truncatedText = (JSON.parse(truncatedBody) as { text: string }).text;
+    expect(truncatedText.endsWith('<b')).toBe(false);
+    expect(truncatedText.length).toBeLessThanOrEqual(4096);
 
     let seenBody = '';
     await sendTelegramMessage(

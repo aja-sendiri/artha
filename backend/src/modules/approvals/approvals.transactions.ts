@@ -3,12 +3,20 @@ import type { JobQueue, SqlQueryExecutor } from '../../jobs/job-queue.dto.js';
 import { getJobQueue, getJobSqlClient } from '../../jobs/job-queue.js';
 import { createBunSqlExecutor } from '../../jobs/postgres-job-queue.js';
 import {
+  GOOGLE_CALENDAR_ACTION_TYPES,
+  GOOGLE_WORKSPACE_ACTION_TYPES,
   isManualOnlyExternalActionType,
   type ActionDraftRowDto,
   type ApprovalPermissionScope,
   type AuditLogInputDto,
 } from './approvals.dto.js';
 import { ACTION_DRAFT_COLUMNS, parseActionDraftRow } from './approvals.mapper.js';
+
+export const PENDING_REVIEW_TITLE = 'Draf menunggu persetujuan';
+const MANUAL_ONLY_EXTERNAL_TYPES = [
+  ...GOOGLE_WORKSPACE_ACTION_TYPES,
+  ...GOOGLE_CALENDAR_ACTION_TYPES,
+];
 
 export function buildRetryJobIdempotencyKey(draftId: string, retryCount: number): string {
   return `exec:${draftId}:retry:${retryCount}`;
@@ -170,9 +178,16 @@ export async function retryFailedApprovalWithOutbox(
        where id = $1
          and user_id = $3
          and workspace_id = $4
-         and status = 'failed'
+         and (
+           status = 'failed'
+           or (
+             status = 'executing'
+             and action_type = any($5::text[])
+             and updated_at < now() - interval '5 minutes'
+           )
+         )
        returning ${ACTION_DRAFT_COLUMNS}`,
-      [id, reviewedAt, userId, workspaceId],
+      [id, reviewedAt, userId, workspaceId, MANUAL_ONLY_EXTERNAL_TYPES],
     );
 
     if (updatedRows[0] === undefined) {
@@ -214,4 +229,62 @@ export async function retryFailedApprovalWithOutbox(
 
     return updated;
   });
+}
+
+export async function deleteDraftWithNotificationsInTransaction(
+  txExecutor: SqlQueryExecutor,
+  id: string,
+  userId: string,
+  workspaceId: string,
+): Promise<{ readonly title: string } | null> {
+  const deletedRows = await txExecutor.query(
+    `delete from public.action_drafts
+     where id = $1
+       and user_id = $2
+       and workspace_id = $3
+       and status in ('pending_review', 'rejected')
+     returning title`,
+    [id, userId, workspaceId],
+  );
+  const deleted = deletedRows[0] as { readonly title?: unknown } | undefined;
+  if (deleted !== undefined) {
+    await txExecutor.query(
+      `delete from public.notifications
+       where action_draft_id = $1
+         and title = $2
+         and user_id = $3
+         and workspace_id = $4`,
+      [id, PENDING_REVIEW_TITLE, userId, workspaceId],
+    );
+    return { title: String(deleted.title ?? '') };
+  }
+
+  const existingRows = await txExecutor.query(
+    `select status
+     from public.action_drafts
+     where id = $1
+       and user_id = $2
+       and workspace_id = $3
+     limit 1`,
+    [id, userId, workspaceId],
+  );
+  const existing = existingRows[0] as { readonly status?: unknown } | undefined;
+  if (existing === undefined) {
+    return null;
+  }
+  throw new AppException(
+    409,
+    `Draf dengan status "${String(existing.status)}" tidak dapat dihapus.`,
+  );
+}
+
+export async function deleteDraftWithNotifications(
+  id: string,
+  userId: string,
+  workspaceId: string,
+): Promise<{ readonly title: string } | null> {
+  const sql = getJobSqlClient();
+  return sql.begin(async (tx) =>
+    deleteDraftWithNotificationsInTransaction(createBunSqlExecutor(tx), id, userId, workspaceId),
+  );
 }
