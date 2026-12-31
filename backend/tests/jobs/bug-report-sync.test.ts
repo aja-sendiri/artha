@@ -29,6 +29,10 @@ function makeReport(overrides: Partial<BugReportSyncRow> = {}): BugReportSyncRow
     request_id: 'req-123',
     github_issue_number: null,
     github_issue_url: null,
+    screenshot_path: null,
+    screenshot_file_name: null,
+    screenshot_mime_type: null,
+    screenshot_file_size: null,
     already_synced: false,
     created_at: '2026-12-30T10:00:00.000Z',
     synced_at: null,
@@ -65,6 +69,7 @@ function setup(report: BugReportSyncRow | null = makeReport()) {
     emailWarnings: [] as string[],
     queued: 0,
     syncing: 0,
+    screenshotBytes: null as Uint8Array | null,
   };
   const repo: BugReportSyncRepository = {
     async findReport() {
@@ -93,6 +98,9 @@ function setup(report: BugReportSyncRow | null = makeReport()) {
     },
     async markQueued() {
       state.queued += 1;
+    },
+    async downloadScreenshot() {
+      return state.screenshotBytes;
     },
     async updateProgress() {},
   };
@@ -308,6 +316,76 @@ describe('bug_report_sync job handler', () => {
     await handler({ ...CONTEXT, job: makeJob({ attempts: 1 }) });
     expect(state.queued).toBe(0);
     expect(state.failed).toHaveLength(1);
+  });
+
+  test('attaches the screenshot to every developer email and mentions it in the issue body', async () => {
+    const { repo } = setup(
+      makeReport({
+        screenshot_path: `${USER}/${WS}/shot.png`,
+        screenshot_file_name: 'tangkapan layar.png',
+        screenshot_mime_type: 'image/png',
+        screenshot_file_size: 4,
+      }),
+    );
+    const downloaded: string[] = [];
+    const sent: Array<{ to: string; attachments?: readonly { filename: string; content: string; contentType: string }[] | undefined }> = [];
+    const handler = createBugReportSyncJobHandler({
+      repo: {
+        ...repo,
+        async downloadScreenshot(path) {
+          downloaded.push(path);
+          return new Uint8Array([1, 2, 3, 4]);
+        },
+      },
+      token: 'ghp_test',
+      notifyEmail: 'dev@example.com, ops@example.com',
+      createIssue: async (input) => {
+        expect(input.body).toContain('Lampiran screenshot');
+        expect(input.body).toContain('tangkapan layar.png');
+        return { number: 12, html_url: 'https://github.com/aja-sendiri/artha/issues/12' };
+      },
+      send: async (email) => {
+        sent.push({ to: email.to, attachments: email.attachments });
+        return 'msg';
+      },
+    });
+
+    await handler({ ...CONTEXT, job: makeJob() });
+
+    expect(downloaded).toEqual([`${USER}/${WS}/shot.png`]);
+    expect(sent).toHaveLength(2);
+    expect(sent[0]?.attachments).toEqual([
+      { filename: 'tangkapan layar.png', content: 'AQIDBA==', contentType: 'image/png' },
+    ]);
+    expect(sent[1]?.attachments).toEqual(sent[0]?.attachments);
+  });
+
+  test('still emails developers without an attachment when the screenshot download fails', async () => {
+    const { repo, state } = setup(
+      makeReport({
+        screenshot_path: `${USER}/${WS}/missing.png`,
+        screenshot_file_name: 'missing.png',
+        screenshot_mime_type: 'image/png',
+        screenshot_file_size: 4,
+      }),
+    );
+    state.screenshotBytes = null;
+    const sent: Array<{ to: string; attachments?: unknown }> = [];
+    const handler = createBugReportSyncJobHandler({
+      repo,
+      token: 'ghp_test',
+      notifyEmail: 'dev@example.com',
+      createIssue: async () => ({ number: 12, html_url: 'https://github.com/aja-sendiri/artha/issues/12' }),
+      send: async (email) => {
+        sent.push({ to: email.to, attachments: email.attachments });
+        return 'msg';
+      },
+    });
+
+    await handler({ ...CONTEXT, job: makeJob() });
+
+    expect(sent).toHaveLength(1);
+    expect(sent[0]?.attachments).toBeUndefined();
   });
 
   test('escapes HTML, links, mentions, and fences in the issue body', async () => {

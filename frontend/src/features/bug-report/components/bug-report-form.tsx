@@ -1,5 +1,5 @@
-import { useEffect, useRef } from 'react';
-import { BugIcon, CheckCircle2Icon, InfoIcon } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { BugIcon, CheckCircle2Icon, ImageUpIcon, InfoIcon, XIcon } from 'lucide-react';
 import { FieldLabel } from '@/components/custom/field-label';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -21,13 +21,42 @@ import {
 import { Textarea } from '@/components/ui/textarea';
 import type { UseBugReportFormParams } from '@/features/bug-report/hooks/useBugReportForm';
 import { useBugReportForm } from '@/features/bug-report/hooks/useBugReportForm';
-import { BUG_CATEGORY_OPTIONS } from '@/features/bug-report/types/schema';
+import {
+  BUG_CATEGORY_OPTIONS,
+  BUG_SCREENSHOT_ACCEPT,
+  BUG_SCREENSHOT_MAX_BYTES,
+} from '@/features/bug-report/types/schema';
 
 export type BugReportFormProps = UseBugReportFormParams;
 
 export function BugReportForm(params: BugReportFormProps) {
   const form = useBugReportForm(params);
   const successAlertRef = useRef<HTMLDivElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [failedPreviewName, setFailedPreviewName] = useState<string | null>(null);
+
+  const failedPreview = form.screenshot !== null && failedPreviewName === form.screenshot.name;
+  const previewUrl =
+    form.screenshot === null || failedPreview
+      ? null
+      : (() => {
+          try {
+            return typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function'
+              ? URL.createObjectURL(form.screenshot)
+              : null;
+          } catch {
+            return null;
+          }
+        })();
+
+  useEffect(() => {
+    if (previewUrl === null) {
+      return;
+    }
+    return () => {
+      URL.revokeObjectURL(previewUrl);
+    };
+  }, [previewUrl]);
 
   useEffect(() => {
     if (form.lastCreated === null) {
@@ -178,6 +207,81 @@ export function BugReportForm(params: BugReportFormProps) {
             <p className="text-xs text-muted-foreground">
               Pilih area yang paling dekat dengan kendala yang Anda alami.
             </p>
+          </div>
+
+          <div className="grid gap-1.5">
+            <FieldLabel htmlFor="bug-report-screenshot">Lampiran screenshot (opsional)</FieldLabel>
+            <input
+              id="bug-report-screenshot"
+              ref={fileInputRef}
+              type="file"
+              accept={BUG_SCREENSHOT_ACCEPT}
+              onChange={(event) => {
+                const file = event.target.files?.[0] ?? null;
+                form.handleScreenshotChange(file);
+                event.target.value = '';
+              }}
+              aria-invalid={form.screenshotError !== null}
+              aria-describedby={
+                form.screenshotError !== null ? 'bug-report-screenshot-error' : 'bug-report-screenshot-hint'
+              }
+              className="sr-only"
+            />
+            {form.screenshot === null ? (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => fileInputRef.current?.click()}
+                className="min-h-11 w-full cursor-pointer sm:w-auto sm:min-h-9"
+              >
+                <ImageUpIcon className="size-4" aria-hidden="true" />
+                Pilih gambar screenshot
+              </Button>
+            ) : (
+              <div className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-muted/40 p-2">
+                {previewUrl !== null ? (
+                  <img
+                    src={previewUrl}
+                    alt={`Pratinjau lampiran ${form.screenshot.name}`}
+                    onError={() => setFailedPreviewName(form.screenshot?.name ?? null)}
+                    className="size-16 rounded-md border border-border object-cover"
+                  />
+                ) : null}
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium text-foreground">
+                    {form.screenshot.name}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {(form.screenshot.size / 1024).toFixed(0)} KB
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={form.handleScreenshotRemove}
+                  aria-label={`Hapus lampiran ${form.screenshot.name}`}
+                  className="min-h-11 cursor-pointer sm:min-h-9"
+                >
+                  <XIcon className="size-4" aria-hidden="true" />
+                  Hapus
+                </Button>
+              </div>
+            )}
+            {form.screenshotError !== null ? (
+              <p
+                id="bug-report-screenshot-error"
+                role="alert"
+                className="text-xs font-medium text-red-800 dark:text-red-200"
+              >
+                {form.screenshotError}
+              </p>
+            ) : (
+              <p id="bug-report-screenshot-hint" className="text-xs text-muted-foreground">
+                Format PNG, JPG, atau WebP, maksimal {Math.round(BUG_SCREENSHOT_MAX_BYTES / (1024 * 1024))} MB.
+                Lampiran ikut dilampirkan di email notifikasi ke tim developer.
+              </p>
+            )}
           </div>
 
           <p className="flex items-start gap-2 rounded-lg border border-border bg-muted/50 px-3 py-2 text-xs text-muted-foreground">

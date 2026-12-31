@@ -1,8 +1,10 @@
 import { apiRequest } from '@/lib/api-client';
 import {
   isBugReportResource,
+  isBugReportScreenshotDownloadResource,
   isBugReportsListResource,
   type BugReportResource,
+  type BugReportScreenshotDownloadResource,
   type BugReportsListResource,
   type CreateBugReportPayload,
 } from '@/features/bug-report/types/schema';
@@ -36,12 +38,44 @@ export async function createBugReport(
   payload: CreateBugReportPayload,
   request: typeof apiRequest = apiRequest,
 ): Promise<BugReportResource> {
+  const { screenshot, ...fields } = payload;
+  if (screenshot !== undefined && screenshot !== null) {
+    const form = new FormData();
+    form.append('title', fields.title);
+    form.append('description', fields.description);
+    form.append('category', fields.category);
+    if (fields.page_url !== undefined && fields.page_url !== null) {
+      form.append('page_url', fields.page_url);
+    }
+    if (fields.user_agent !== undefined && fields.user_agent !== null) {
+      form.append('user_agent', fields.user_agent);
+    }
+    form.append('request_id', fields.request_id);
+    form.append('screenshot', screenshot);
+    return request('/api/bug-reports', isBugReportResource, {
+      method: 'POST',
+      body: form,
+      workspaceId,
+    });
+  }
   return request('/api/bug-reports', isBugReportResource, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
+    body: JSON.stringify(fields),
     workspaceId,
   });
+}
+
+export async function getBugReportScreenshotDownloadUrl(
+  workspaceId: string,
+  id: string,
+  request: typeof apiRequest = apiRequest,
+): Promise<BugReportScreenshotDownloadResource> {
+  return request(
+    `/api/bug-reports/${encodeURIComponent(id)}/screenshot`,
+    isBugReportScreenshotDownloadResource,
+    { method: 'GET', workspaceId },
+  );
 }
 
 export async function retryBugReport(

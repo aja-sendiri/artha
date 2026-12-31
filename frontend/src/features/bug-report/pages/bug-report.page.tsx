@@ -19,8 +19,16 @@ import { useWorkspace } from '@/features/workspaces';
 
 export function BugReportPage() {
   const { activeWorkspaceId } = useWorkspace();
-  const { items, showSkeleton, isRefreshing, loadError, retryLoad, submitReport, retryReport } =
-    useBugReports(activeWorkspaceId);
+  const {
+    items,
+    showSkeleton,
+    isRefreshing,
+    loadError,
+    retryLoad,
+    submitReport,
+    retryReport,
+    openScreenshot,
+  } = useBugReports(activeWorkspaceId);
   const formCardRef = useRef<HTMLDivElement | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<BugReportStatusFilter>('all');
@@ -110,7 +118,11 @@ export function BugReportPage() {
         ) : loadError === null && filteredItems.length === 0 && hasActiveFilter ? (
           <BugReportsEmptyState filtered onResetFilters={resetFilters} />
         ) : filteredItems.length > 0 ? (
-          <BugReportList items={filteredItems} onRetry={retryReport} />
+          <BugReportList
+            items={filteredItems}
+            onRetry={retryReport}
+            onOpenScreenshot={openScreenshot}
+          />
         ) : null}
       </section>
     </div>

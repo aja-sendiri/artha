@@ -20,13 +20,28 @@ const WS_B = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 
 function createInMemoryRepo(
   seed: BugReportRecord[] = [],
-): BugReportsRepository & { replaceRow(updated: BugReportRecord): void } {
+): BugReportsRepository & {
+  replaceRow(updated: BugReportRecord): void;
+  uploadedScreenshots: Array<{ path: string; mimeType: string; bytes: Uint8Array }>;
+  removedScreenshots: string[];
+  signedUrlPaths: string[];
+} {
   const rows = [...seed];
+  const uploadedScreenshots: Array<{ path: string; mimeType: string; bytes: Uint8Array }> = [];
+  const removedScreenshots: string[] = [];
+  const signedUrlPaths: string[] = [];
   let seq = 1;
 
   return {
+    uploadedScreenshots,
+    removedScreenshots,
+    signedUrlPaths,
     async countByUserSince(userId, sinceIso) {
-      return rows.filter((row) => row.user_id === userId && row.created_at >= sinceIso).length;
+      const since = Date.parse(sinceIso);
+      return rows.filter(
+        (row) =>
+          row.user_id === userId && Date.parse(row.created_at) >= since,
+      ).length;
     },
     async listByUser(userId, workspaceId, query) {
       return rows
@@ -61,7 +76,7 @@ function createInMemoryRepo(
       ) {
         throw Object.assign(new Error('duplicate key value violates unique constraint'), { code: '23505' });
       }
-      const now = `2026-12-30T10:00:0${seq}.000Z`;
+      const now = new Date(Date.now() - 60_000 + seq).toISOString();
       const row: BugReportRecord = {
         id: `70000000-0000-4000-8000-00000000000${seq}`,
         user_id: userId,
@@ -79,6 +94,10 @@ function createInMemoryRepo(
         error_message: null,
         synced_at: null,
         retry_count: 0,
+        screenshot_path: input.screenshot_path ?? null,
+        screenshot_file_name: input.screenshot?.file_name ?? null,
+        screenshot_mime_type: input.screenshot?.mime_type ?? null,
+        screenshot_file_size: input.screenshot?.file_size ?? null,
         created_at: now,
         updated_at: now,
       };
@@ -136,8 +155,24 @@ function createInMemoryRepo(
         rows[index] = updated;
       }
     },
+    async uploadScreenshot(path, bytes, mimeType) {
+      uploadedScreenshots.push({ path, mimeType, bytes });
+    },
+    async removeScreenshot(path) {
+      removedScreenshots.push(path);
+    },
+    async createScreenshotSignedUrl(path) {
+      signedUrlPaths.push(path);
+      return `https://storage.example.test/${path}?token=signed`;
+    },
   };
 }
+
+const PNG_BYTES = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x01]);
+const JPEG_BYTES = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x01]);
+const WEBP_BYTES = new Uint8Array([
+  0x52, 0x49, 0x46, 0x46, 0x00, 0x00, 0x00, 0x00, 0x57, 0x45, 0x42, 0x50, 0x01,
+]);
 
 function buildApp(
   repo: BugReportsRepository,
@@ -458,6 +493,204 @@ describe('bug-reports route', () => {
       }),
     });
     expect(res.status).toBe(429);
+  });
+
+  test('accepts a multipart screenshot upload, stores it, and exposes its metadata', async () => {
+    const repo = createInMemoryRepo();
+    const app = buildApp(repo);
+    const form = new FormData();
+    form.append('title', 'Tombol simpan tidak merespons');
+    form.append('description', 'Saat menekan simpan, halaman tidak berubah.');
+    form.append('category', 'ui');
+    form.append('request_id', 'req-shot-1');
+    form.append('screenshot', new File([PNG_BYTES], 'tangkapan layar.png', { type: 'image/png' }));
+
+    const res = await app.request('/api/bug-reports', { method: 'POST', body: form });
+    const body = await res.json();
+
+    expect(res.status).toBe(201);
+    expect(body.data.screenshot).toEqual({
+      file_name: 'tangkapan layar.png',
+      mime_type: 'image/png',
+      file_size: PNG_BYTES.byteLength,
+    });
+    expect(repo.uploadedScreenshots).toHaveLength(1);
+    expect(repo.uploadedScreenshots[0]?.path.startsWith(`${USER_A}/${WS_A}/`)).toBe(true);
+    expect(repo.uploadedScreenshots[0]?.path.endsWith('.png')).toBe(true);
+    expect(repo.uploadedScreenshots[0]?.mimeType).toBe('image/png');
+    expect(repo.uploadedScreenshots[0]?.bytes).toEqual(PNG_BYTES);
+    expect(repo.removedScreenshots).toEqual([]);
+  });
+
+  test('accepts jpg and webp screenshots and rejects unsupported files and spoofed bytes', async () => {
+    const repo = createInMemoryRepo();
+    const app = buildApp(repo);
+    const buildForm = (file: File | string) => {
+      const form = new FormData();
+      form.append('title', 'Tombol simpan tidak merespons');
+      form.append('description', 'Saat menekan simpan, halaman tidak berubah.');
+      form.append('screenshot', file);
+      return form;
+    };
+
+    const jpegRes = await app.request('/api/bug-reports', {
+      method: 'POST',
+      body: buildForm(new File([JPEG_BYTES], 'foto.jpg', { type: 'image/jpeg' })),
+    });
+    expect(jpegRes.status).toBe(201);
+    expect((await jpegRes.json()).data.screenshot.mime_type).toBe('image/jpeg');
+
+    const webpRes = await app.request('/api/bug-reports', {
+      method: 'POST',
+      body: buildForm(new File([WEBP_BYTES], 'layer.webp', { type: 'image/webp' })),
+    });
+    expect(webpRes.status).toBe(201);
+    expect((await webpRes.json()).data.screenshot.mime_type).toBe('image/webp');
+
+    const gifRes = await app.request('/api/bug-reports', {
+      method: 'POST',
+      body: buildForm(new File([PNG_BYTES], 'animasi.gif', { type: 'image/gif' })),
+    });
+    expect(gifRes.status).toBe(400);
+    expect((await gifRes.json()).message).toContain('Format lampiran tidak didukung');
+
+    const spoofedRes = await app.request('/api/bug-reports', {
+      method: 'POST',
+      body: buildForm(new File([new TextEncoder().encode('<script>alert(1)</script>')], 'xss.png', { type: 'image/png' })),
+    });
+    expect(spoofedRes.status).toBe(400);
+    expect((await spoofedRes.json()).message).toContain('tidak sesuai dengan formatnya');
+
+    const emptyRes = await app.request('/api/bug-reports', {
+      method: 'POST',
+      body: buildForm(new File([], 'kosong.png', { type: 'image/png' })),
+    });
+    expect(emptyRes.status).toBe(400);
+
+    const stringFieldRes = await app.request('/api/bug-reports', {
+      method: 'POST',
+      body: buildForm('bukan-berkas'),
+    });
+    expect(stringFieldRes.status).toBe(400);
+
+    const oversizedRes = await app.request('/api/bug-reports', {
+      method: 'POST',
+      body: buildForm(new File([new Uint8Array(5 * 1024 * 1024 + 1)], 'besar.png', { type: 'image/png' })),
+    });
+    expect(oversizedRes.status).toBe(413);
+
+    expect(repo.uploadedScreenshots).toHaveLength(2);
+  });
+
+  test('removes the uploaded screenshot when saving the report fails and on duplicate request races', async () => {
+    const repo = createInMemoryRepo();
+    let failNext = true;
+    const failingRepo: BugReportsRepository = {
+      ...repo,
+      async createForUser(userId, workspaceId, input) {
+        if (failNext) {
+          failNext = false;
+          throw new Error('db down');
+        }
+        return repo.createForUser(userId, workspaceId, input);
+      },
+    };
+    const app = buildApp(failingRepo);
+    const form = new FormData();
+    form.append('title', 'Tombol simpan tidak merespons');
+    form.append('description', 'Saat menekan simpan, halaman tidak berubah.');
+    form.append('screenshot', new File([PNG_BYTES], 'gagal.png', { type: 'image/png' }));
+
+    const failedRes = await app.request('/api/bug-reports', { method: 'POST', body: form });
+    expect(failedRes.status).toBe(500);
+    expect(repo.uploadedScreenshots).toHaveLength(1);
+    expect(repo.removedScreenshots).toEqual([repo.uploadedScreenshots[0]?.path]);
+
+    let lookups = 0;
+    let firstRaceUploads = 0;
+    const racingRepo: BugReportsRepository = {
+      ...repo,
+      async createForUser() {
+        throw Object.assign(new Error('duplicate key value violates unique constraint'), {
+          code: '23505',
+        });
+      },
+      async findByRequestId(userId, workspaceId, requestId) {
+        lookups += 1;
+        if (lookups === 1) {
+          return null;
+        }
+        firstRaceUploads = repo.uploadedScreenshots.length;
+        return repo.findByRequestId(userId, workspaceId, requestId);
+      },
+    };
+    const existing = await createBugReport(
+      USER_A,
+      WS_A,
+      {
+        title: 'Laporan lama',
+        description: 'Deskripsi laporan lama yang cukup panjang.',
+        category: 'other',
+        page_url: null,
+        user_agent: null,
+        request_id: 'req-dupe',
+      },
+      { repo, enqueueSync: async (payload) => payload },
+    );
+    const duplicateForm = new FormData();
+    duplicateForm.append('title', 'Laporan lama');
+    duplicateForm.append('description', 'Deskripsi laporan lama yang cukup panjang.');
+    duplicateForm.append('request_id', 'req-dupe');
+    duplicateForm.append('screenshot', new File([PNG_BYTES], 'dupe.png', { type: 'image/png' }));
+    const duplicateRes = await buildApp(racingRepo).request('/api/bug-reports', {
+      method: 'POST',
+      body: duplicateForm,
+    });
+    expect(duplicateRes.status).toBe(201);
+    expect((await duplicateRes.json()).data.id).toBe(existing.id);
+    expect(firstRaceUploads).toBe(2);
+    expect(repo.removedScreenshots).toHaveLength(2);
+  });
+
+  test('issues signed screenshot download URLs only for the caller reports with screenshots', async () => {
+    const repo = createInMemoryRepo();
+    const app = buildApp(repo);
+    const form = new FormData();
+    form.append('title', 'Tombol simpan tidak merespons');
+    form.append('description', 'Saat menekan simpan, halaman tidak berubah.');
+    form.append('screenshot', new File([PNG_BYTES], 'unduh.png', { type: 'image/png' }));
+    const createdRes = await app.request('/api/bug-reports', { method: 'POST', body: form });
+    const created = (await createdRes.json()).data as { id: string };
+
+    const downloadRes = await app.request(`/api/bug-reports/${created.id}/screenshot`);
+    const downloadBody = await downloadRes.json();
+    expect(downloadRes.status).toBe(200);
+    expect(downloadBody.data).toEqual({
+      url: `https://storage.example.test/${repo.uploadedScreenshots[0]?.path}?token=signed`,
+      expires_in: 300,
+      file_name: 'unduh.png',
+    });
+    expect(repo.signedUrlPaths).toHaveLength(1);
+
+    const otherUserApp = buildApp(repo, [], { authUserId: USER_B });
+    const forbiddenRes = await otherUserApp.request(`/api/bug-reports/${created.id}/screenshot`);
+    expect(forbiddenRes.status).toBe(404);
+
+    const plainRes = await app.request('/api/bug-reports', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        title: 'Tanpa lampiran',
+        description: 'Deskripsi laporan tanpa lampiran yang cukup panjang.',
+      }),
+    });
+    const plain = (await plainRes.json()).data as { id: string; screenshot: unknown };
+    expect(plain.screenshot).toBeNull();
+    const plainDownloadRes = await app.request(`/api/bug-reports/${plain.id}/screenshot`);
+    expect(plainDownloadRes.status).toBe(404);
+
+    const badIdRes = await app.request('/api/bug-reports/not-a-uuid/screenshot');
+    expect(badIdRes.status).toBe(400);
   });
 
   test('stores category and diagnostic context and rejects invalid context', async () => {

@@ -2,9 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import {
   createBugReport,
+  getBugReportScreenshotDownloadUrl,
   listBugReports,
   retryBugReport,
 } from '@/features/bug-report/api/bug-reports-api';
+import { isSafeDownloadUrl } from '@/features/files/api/getContextDownloadUrl';
 import type { BugReportCategory, BugReportResource } from '@/features/bug-report/types/schema';
 import { isBugReportInProgress } from '@/features/bug-report/utils/bug-report-formatters';
 
@@ -30,8 +32,10 @@ export interface UseBugReportsResult {
     readonly page_url: string | null;
     readonly user_agent: string | null;
     readonly request_id: string;
+    readonly screenshot: File | null;
   }) => Promise<{ readonly ok: boolean; readonly error: string | null; readonly created?: BugReportResource | undefined }>;
   readonly retryReport: (id: string) => Promise<{ readonly ok: boolean; readonly error: string | null }>;
+  readonly openScreenshot: (id: string) => Promise<{ readonly ok: boolean; readonly error: string | null }>;
 }
 
 export function useBugReports(activeWorkspaceId: string | null): UseBugReportsResult {
@@ -133,6 +137,7 @@ export function useBugReports(activeWorkspaceId: string | null): UseBugReportsRe
       readonly page_url: string | null;
       readonly user_agent: string | null;
       readonly request_id: string;
+      readonly screenshot: File | null;
     }) => {
       if (activeWorkspaceId === null) {
         return { ok: false, error: 'Workspace aktif belum tersedia.' };
@@ -200,6 +205,38 @@ export function useBugReports(activeWorkspaceId: string | null): UseBugReportsRe
     [activeWorkspaceId],
   );
 
+  const openScreenshot = useCallback(
+    async (id: string) => {
+      if (activeWorkspaceId === null) {
+        return { ok: false, error: 'Workspace aktif belum tersedia.' };
+      }
+      const originWorkspaceId = activeWorkspaceId;
+      const originGen = workspaceGenRef.current;
+      try {
+        const download = await getBugReportScreenshotDownloadUrl(originWorkspaceId, id);
+        if (workspaceGenRef.current !== originGen) {
+          return { ok: false, error: null };
+        }
+        if (!isSafeDownloadUrl(download.url, Boolean(import.meta.env?.DEV))) {
+          return { ok: false, error: 'Tautan lampiran tidak valid.' };
+        }
+        if (typeof window !== 'undefined') {
+          window.open(download.url, '_blank', 'noopener,noreferrer');
+        }
+        return { ok: true, error: null };
+      } catch (err: unknown) {
+        if (workspaceGenRef.current !== originGen) {
+          return { ok: false, error: null };
+        }
+        return {
+          ok: false,
+          error: err instanceof Error ? err.message : 'Gagal membuka lampiran screenshot.',
+        };
+      }
+    },
+    [activeWorkspaceId],
+  );
+
   return {
     items,
     showSkeleton,
@@ -208,5 +245,6 @@ export function useBugReports(activeWorkspaceId: string | null): UseBugReportsRe
     retryLoad,
     submitReport,
     retryReport,
+    openScreenshot,
   };
 }

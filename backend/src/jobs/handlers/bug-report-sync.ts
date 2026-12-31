@@ -9,7 +9,11 @@ import {
 import { sendEmail, type SendEmail } from '../../lib/mailer.js';
 import { sanitizeJobError } from '../postgres-job-queue.js';
 import type { JobHandler } from '../worker-runner.js';
-import type { BugReportSyncRepository, BugReportSyncRow } from './bug-report-sync.dto.js';
+import type {
+  BugReportSyncRepository,
+  BugReportSyncRow,
+  BugReportSyncScreenshot,
+} from './bug-report-sync.dto.js';
 import { createPostgresBugReportSyncRepository } from './bug-report-sync.repository.js';
 import { parseEmail } from './send-email.content.js';
 
@@ -62,6 +66,15 @@ const CATEGORY_GITHUB_LABELS: Record<BugReportSyncRow['category'], string> = {
   other: 'bug',
 };
 
+function base64FromBytes(bytes: Uint8Array): string {
+  let binary = '';
+  const chunkSize = 0x8000;
+  for (let index = 0; index < bytes.length; index += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(index, index + chunkSize));
+  }
+  return btoa(binary);
+}
+
 function buildIssueBody(report: BugReportSyncRow): string {
   const lines = [
     `**${report.code}**`,
@@ -81,6 +94,9 @@ function buildIssueBody(report: BugReportSyncRow): string {
   }
   if (report.user_agent !== null) {
     lines.push(`- User agent: \`${report.user_agent.replace(/`/g, '')}\``);
+  }
+  if (report.screenshot_file_name !== null) {
+    lines.push(`- Lampiran screenshot: \`${report.screenshot_file_name.replace(/`/g, '')}\` (lihat email notifikasi developer)`);
   }
   lines.push('- Dilaporkan melalui halaman Laporkan Bug di aplikasi Artha.');
   return lines.join('\n');
@@ -103,6 +119,9 @@ function buildDeveloperEmail(report: BugReportSyncRow, issueUrl: string): {
       `Issue GitHub: ${issueUrl}`,
       `Dilaporkan: ${report.created_at}`,
       ...(report.page_url !== null ? [`Halaman: ${report.page_url}`] : []),
+      ...(report.screenshot_file_name !== null
+        ? [`Lampiran screenshot: ${report.screenshot_file_name} (terlampir di email ini)`]
+        : []),
       '',
       'Deskripsi:',
       report.description,
@@ -216,6 +235,34 @@ export function createBugReportSyncJobHandler(
       return;
     }
     const content = buildDeveloperEmail(report, issue.url);
+    let screenshot: BugReportSyncScreenshot | null = null;
+    if (
+      report.screenshot_path !== null &&
+      report.screenshot_file_name !== null &&
+      report.screenshot_mime_type !== null &&
+      report.screenshot_file_size !== null
+    ) {
+      const bytes = await repo.downloadScreenshot(report.screenshot_path);
+      if (bytes !== null) {
+        screenshot = {
+          bytes,
+          mimeType: report.screenshot_mime_type,
+          fileName: report.screenshot_file_name,
+          fileSize: report.screenshot_file_size,
+        };
+      } else {
+        console.error(
+          JSON.stringify({
+            timestamp: new Date().toISOString(),
+            level: 'error',
+            scope: 'bug_report_sync',
+            event: 'screenshot_download_failed',
+            bug_report_id: reportId,
+            request_id: report.request_id,
+          }),
+        );
+      }
+    }
     let failedCount = 0;
     for (const [index, to] of recipients.entries()) {
       try {
@@ -231,6 +278,17 @@ export function createBugReportSyncJobHandler(
             art: 'message',
           }),
           messageKey: `${job.id}:${index}`,
+          ...(screenshot === null
+            ? {}
+            : {
+                attachments: [
+                  {
+                    filename: screenshot.fileName,
+                    content: base64FromBytes(screenshot.bytes),
+                    contentType: screenshot.mimeType,
+                  },
+                ],
+              }),
         });
       } catch (error: unknown) {
         failedCount += 1;

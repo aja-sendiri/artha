@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { apiRequest, type ApiRequestOptions } from '@/lib/api-client';
 import {
   createBugReport as createBugReportApi,
+  getBugReportScreenshotDownloadUrl,
   listBugReports,
   retryBugReport as retryBugReportApi,
 } from '@/features/bug-report/api/bug-reports-api';
@@ -30,6 +31,7 @@ import {
   isBugReportResource,
   isBugReportsListResource,
   validateBugReportFields,
+  validateBugReportScreenshot,
   type BugReportResource,
 } from '@/features/bug-report/types/schema';
 import {
@@ -55,6 +57,7 @@ const REPORT: BugReportResource = {
   error_message: null,
   synced_at: '2026-12-30T10:00:00.000Z',
   retry_count: 0,
+  screenshot: null,
   created_at: '2026-12-30T10:00:00.000Z',
   updated_at: '2026-12-30T10:00:00.000Z',
 };
@@ -97,6 +100,18 @@ describe('bug-report API and schemas', () => {
     expect(bugReportResourceSchema.safeParse(REPORT).success).toBe(true);
     expect(isBugReportResource(REPORT)).toBe(true);
     expect(isBugReportResource({ ...REPORT, status: 'unknown' })).toBe(false);
+    expect(
+      isBugReportResource({
+        ...REPORT,
+        screenshot: { file_name: 'bukti.png', mime_type: 'image/png', file_size: 1024 },
+      }),
+    ).toBe(true);
+    expect(
+      isBugReportResource({
+        ...REPORT,
+        screenshot: { file_name: 'skrip.svg', mime_type: 'image/svg+xml', file_size: 1024 },
+      }),
+    ).toBe(false);
     expect(isBugReportsListResource({ items: [REPORT] })).toBe(true);
     expect(isBugReportsListResource({ items: [{ ...REPORT, id: 'not-a-uuid' }] })).toBe(false);
   });
@@ -149,12 +164,87 @@ describe('bug-report API and schemas', () => {
       request_id: 'req-9',
     });
 
+    const screenshot = new File(['png'], 'bukti.png', { type: 'image/png' });
+    await createBugReportApi(
+      'ws-1',
+      {
+        title: 'Judul valid',
+        description: 'Deskripsi bug yang lengkap.',
+        category: 'ui',
+        page_url: 'http://localhost:5173/chat',
+        user_agent: 'Mozilla/5.0 Test',
+        request_id: 'req-10',
+        screenshot,
+      },
+      fakeRequest,
+    );
+    const uploadOptions = calls[2]?.options as {
+      method: string;
+      body: FormData;
+      headers?: unknown;
+      workspaceId: string;
+    };
+    expect(uploadOptions.method).toBe('POST');
+    expect(uploadOptions.workspaceId).toBe('ws-1');
+    expect(uploadOptions.headers).toBeUndefined();
+    expect(uploadOptions.body).toBeInstanceOf(FormData);
+    expect(uploadOptions.body.get('title')).toBe('Judul valid');
+    expect(uploadOptions.body.get('category')).toBe('ui');
+    expect(uploadOptions.body.get('request_id')).toBe('req-10');
+    expect(uploadOptions.body.get('page_url')).toBe('http://localhost:5173/chat');
+    expect(uploadOptions.body.get('screenshot')).toBeInstanceOf(File);
+
     const retried = await retryBugReportApi('ws-1', REPORT.id, fakeRequest);
     expect(retried.id).toBe(REPORT.id);
-    expect(calls[2]?.path).toBe(`/api/bug-reports/${REPORT.id}/retry`);
-    const retryOptions = calls[2]?.options as { method: string; workspaceId: string };
+    expect(calls[3]?.path).toBe(`/api/bug-reports/${REPORT.id}/retry`);
+    const retryOptions = calls[3]?.options as { method: string; workspaceId: string };
     expect(retryOptions.method).toBe('POST');
     expect(retryOptions.workspaceId).toBe('ws-1');
+
+    const download = await getBugReportScreenshotDownloadUrl('ws-1', REPORT.id, async (path, validator, requestOptions) => {
+      expect(path).toBe(`/api/bug-reports/${REPORT.id}/screenshot`);
+      expect(requestOptions?.method).toBe('GET');
+      expect(requestOptions?.workspaceId).toBe('ws-1');
+      const candidate = {
+        url: 'https://storage.example.test/shot.png?token=signed',
+        expires_in: 300,
+        file_name: 'bukti.png',
+      };
+      if (!validator(candidate)) {
+        throw new Error('Unexpected fake response shape');
+      }
+      return candidate;
+    });
+    expect(download.file_name).toBe('bukti.png');
+  });
+});
+
+describe('bug-report screenshot validation', () => {
+  test('accepts PNG, JPG, and WebP under 5 MB and rejects other types, empty, and oversized files', () => {
+    expect(validateBugReportScreenshot(null)).toBeNull();
+    expect(
+      validateBugReportScreenshot(new File(['png'], 'a.png', { type: 'image/png' })),
+    ).toBeNull();
+    expect(
+      validateBugReportScreenshot(new File(['jpg'], 'a.jpg', { type: 'image/jpeg' })),
+    ).toBeNull();
+    expect(
+      validateBugReportScreenshot(new File(['webp'], 'a.webp', { type: 'image/webp' })),
+    ).toBeNull();
+    expect(
+      validateBugReportScreenshot(new File(['gif'], 'a.gif', { type: 'image/gif' })),
+    ).toContain('Format lampiran tidak didukung');
+    expect(
+      validateBugReportScreenshot(new File(['svg'], 'a.svg', { type: 'image/svg+xml' })),
+    ).toContain('Format lampiran tidak didukung');
+    expect(
+      validateBugReportScreenshot(new File([], 'kosong.png', { type: 'image/png' })),
+    ).toContain('kosong');
+    expect(
+      validateBugReportScreenshot(
+        new File([new Uint8Array(5 * 1024 * 1024 + 1)], 'besar.png', { type: 'image/png' }),
+      ),
+    ).toContain('maksimal 5 MB');
   });
 });
 
@@ -185,6 +275,9 @@ describe('bug-report components', () => {
     );
     expect(html).toContain('for="bug-report-title"');
     expect(html).toContain('for="bug-report-description"');
+    expect(html).toContain('for="bug-report-screenshot"');
+    expect(html).toContain('accept="image/png,image/jpeg,image/webp"');
+    expect(html).toContain('Pilih gambar screenshot');
     expect(html).toContain('bug-report-category');
     expect(html).toContain('issue publik');
     expect(html).toContain('Kirim laporan bug');
@@ -330,6 +423,24 @@ describe('bug-report list filters', () => {
     expect(activeHtml).toContain('aria-label="Reset filter"');
     expect(activeHtml).toContain('min-h-11');
     expect(activeHtml).not.toContain('—');
+  });
+
+  test('renders a screenshot viewer action only for reports with attachments', () => {
+    const withScreenshot = renderToStaticMarkup(
+      createElement(BugReportList, {
+        items: [
+          {
+            ...REPORT,
+            screenshot: { file_name: 'bukti layar.png', mime_type: 'image/png', file_size: 2048 },
+          },
+        ],
+        onOpenScreenshot: async () => ({ ok: true, error: null }),
+      }),
+    );
+    expect(withScreenshot).toContain('Lihat lampiran (bukti layar.png)');
+
+    const withoutHandler = renderToStaticMarkup(createElement(BugReportList, { items: [REPORT] }));
+    expect(withoutHandler).not.toContain('Lihat lampiran');
   });
 
   test('renders a filtered zero-result empty state with a reset action', () => {

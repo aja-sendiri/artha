@@ -4,6 +4,8 @@ import {
   BugIcon,
   ChevronDownIcon,
   ExternalLinkIcon,
+  ImageIcon,
+  Loader2Icon,
   RefreshCwIcon,
   RotateCcwIcon,
 } from 'lucide-react';
@@ -172,13 +174,35 @@ function BugReportDescription({ description }: { readonly description: string })
 export interface BugReportListProps {
   readonly items: readonly BugReportResource[];
   readonly onRetry?: ((id: string) => Promise<{ readonly ok: boolean; readonly error: string | null }>) | undefined;
+  readonly onOpenScreenshot?: ((id: string) => Promise<{ readonly ok: boolean; readonly error: string | null }>) | undefined;
 }
 
-export function BugReportList({ items, onRetry }: BugReportListProps) {
+export function BugReportList({ items, onRetry, onOpenScreenshot }: BugReportListProps) {
   const [retryingId, setRetryingId] = useState<string | null>(null);
   const [retryErrorId, setRetryErrorId] = useState<string | null>(null);
   const [retryError, setRetryError] = useState<string | null>(null);
+  const [openingScreenshotId, setOpeningScreenshotId] = useState<string | null>(null);
+  const [screenshotErrorId, setScreenshotErrorId] = useState<string | null>(null);
+  const [screenshotError, setScreenshotError] = useState<string | null>(null);
   const retryingRef = useRef<string | null>(null);
+  const openingScreenshotRef = useRef<string | null>(null);
+
+  async function handleOpenScreenshot(id: string): Promise<void> {
+    if (openingScreenshotRef.current !== null || onOpenScreenshot === undefined) {
+      return;
+    }
+    openingScreenshotRef.current = id;
+    setOpeningScreenshotId(id);
+    setScreenshotErrorId(null);
+    setScreenshotError(null);
+    const result = await onOpenScreenshot(id);
+    openingScreenshotRef.current = null;
+    setOpeningScreenshotId(null);
+    if (!result.ok) {
+      setScreenshotErrorId(id);
+      setScreenshotError(result.error ?? 'Gagal membuka lampiran screenshot.');
+    }
+  }
   const activeRetryingId =
     retryingId !== null && items.some((item) => item.id === retryingId && item.status === 'failed')
       ? retryingId
@@ -236,10 +260,34 @@ export function BugReportList({ items, onRetry }: BugReportListProps) {
                   {retryError}
                 </p>
               ) : null}
+              {screenshotErrorId === report.id && screenshotError !== null ? (
+                <p role="alert" className="text-xs text-red-800 dark:text-red-200">
+                  {screenshotError}
+                </p>
+              ) : null}
               <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                 <span className="min-w-0 break-all">ID permintaan: {report.request_id}</span>
                 {report.page_url !== null ? (
                   <span className="min-w-0 break-all">Halaman: {report.page_url}</span>
+                ) : null}
+                {report.screenshot !== null && onOpenScreenshot !== undefined ? (
+                  <button
+                    type="button"
+                    onClick={() => void handleOpenScreenshot(report.id)}
+                    disabled={openingScreenshotId !== null}
+                    className="inline-flex min-h-11 cursor-pointer items-center gap-1 font-medium text-primary underline-offset-4 hover:text-primary/80 focus-visible:rounded-xs focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60 sm:min-h-0"
+                  >
+                    {openingScreenshotId === report.id ? (
+                      <Loader2Icon className="size-3.5 shrink-0 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+                    ) : (
+                      <ImageIcon className="size-3.5 shrink-0" aria-hidden="true" />
+                    )}
+                    <span>
+                      {openingScreenshotId === report.id
+                        ? 'Membuka lampiran...'
+                        : `Lihat lampiran (${report.screenshot.file_name})`}
+                    </span>
+                  </button>
                 ) : null}
                 {issueUrl !== null ? (
                   <a
