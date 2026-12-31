@@ -13,7 +13,7 @@ import {
   formatTimestampId,
   resolveCanonicalActionLabel,
 } from '@/features/approvals/utils/approval-formatters';
-import { renderApprovalStatusBadge, type ApprovalCardProps } from './approval-card-shared';
+import { renderApprovalStatusBadge, type ApprovalCardProps } from '@/features/approvals/components/approval-card-shared';
 
 export interface ApprovalCardMobileProps extends ApprovalCardProps {
   readonly riskLevel: ApprovalRiskLevel;

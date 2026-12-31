@@ -1,25 +1,25 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { uploadContextFile } from '../api/uploadContextFile';
+import { uploadContextFile } from '@/features/chat/api/uploadContextFile';
 import {
   type AgentMode,
   type ConversationResource,
-} from '../types/schema';
-import { extractDraftSummaries } from '../utils/chat-part-mapper';
-import { buildComposerTextStorageKey } from '../utils/chat-preferences-storage';
+} from '@/features/chat/types/schema';
+import { extractDraftSummaries } from '@/features/chat/utils/chat-part-mapper';
+import { buildComposerTextStorageKey } from '@/features/chat/utils/chat-preferences-storage';
 import {
   readRailOpenPreference,
   writeRailOpenPreference,
-} from './chat-state';
-import { useChatAskUser } from './useChatAskUser';
-import { useChatComposer } from './useChatComposer';
-import { useChatConversationDetail } from './useChatConversationDetail';
-import { useChatConversations } from './useChatConversations';
-import { useChatLastConversationSync } from './useChatLastConversationSync';
-import { useChatRewind } from './useChatRewind';
-import { useChatSend } from './useChatSend';
-import { useChatStream } from './useChatStream';
-import { useChatUrlState } from './useChatUrlState';
-import type { UseChatOptions, UseChatResult } from './useChat.types';
+} from '@/features/chat/hooks/chat-state';
+import { useChatAskUser } from '@/features/chat/hooks/useChatAskUser';
+import { useChatComposer } from '@/features/chat/hooks/useChatComposer';
+import { useChatConversationDetail } from '@/features/chat/hooks/useChatConversationDetail';
+import { useChatConversations } from '@/features/chat/hooks/useChatConversations';
+import { useChatLastConversationSync } from '@/features/chat/hooks/useChatLastConversationSync';
+import { useChatRewind } from '@/features/chat/hooks/useChatRewind';
+import { useChatSend } from '@/features/chat/hooks/useChatSend';
+import { useChatStream } from '@/features/chat/hooks/useChatStream';
+import { useChatUrlState } from '@/features/chat/hooks/useChatUrlState';
+import type { UseChatOptions, UseChatResult } from '@/features/chat/hooks/useChat.types';
 
 export type { UseChatOptions, UseChatResult };
 

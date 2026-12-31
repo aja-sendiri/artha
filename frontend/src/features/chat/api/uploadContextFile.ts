@@ -3,7 +3,7 @@ import {
   isContextCreateResource,
   type ContextCreateResource,
   type ContextFileScope,
-} from '../types/schema';
+} from '@/features/chat/types/schema';
 
 export interface UploadContextFileParams {
   readonly file: File;

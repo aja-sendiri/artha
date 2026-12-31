@@ -4,7 +4,7 @@ import {
   isEmptyRichHtml,
   sanitizeEmailHtml,
 } from '../../lib/email-rich-html.js';
-import { validateStockActionPayload } from './approvals-payload.js';
+import { validateStockActionPayload } from './approvals.payload.js';
 import type {
   ActionDraftRowDto,
   ApprovalDraftContentDto,

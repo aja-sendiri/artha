@@ -3,7 +3,7 @@ import { CornerDownLeftIcon, PencilIcon, XIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
-import type { AskUserOption } from '../types/schema';
+import type { AskUserOption } from '@/features/chat/types/schema';
 
 const ASK_USER_ROW_BASE_CLASS =
   'group flex h-auto min-h-11 w-full cursor-pointer justify-start gap-2.5 rounded-lg border-0 px-2 py-2 text-left font-normal whitespace-normal transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:cursor-not-allowed disabled:opacity-60 sm:min-h-8 sm:py-1.5';

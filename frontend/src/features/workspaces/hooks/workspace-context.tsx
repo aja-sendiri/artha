@@ -8,20 +8,20 @@ import {
 } from 'react';
 import { useAuth } from '@/context/auth-context';
 import { ApiError, setActiveWorkspaceIdProvider } from '@/lib/api-client';
-import { WorkspaceContext, type WorkspaceContextValue } from './workspace-context-value';
+import { WorkspaceContext, type WorkspaceContextValue } from '@/features/workspaces/hooks/workspace-context-value';
 import {
   computeAfterDeleteWorkspaces,
   shouldApplyWorkspaceLoadResult,
   shouldApplyWorkspaceMutation,
   sortWorkspaces,
-} from './workspace-guards';
+} from '@/features/workspaces/utils/workspace-guards';
 import {
   createWorkspaceRequest,
   deleteWorkspaceRequest,
   fetchAccountBusinessName,
   fetchWorkspaces,
   updateWorkspaceRequest,
-} from './workspaces.api';
+} from '@/features/workspaces/api/workspaces.api';
 import {
   DEFAULT_WORKSPACE_ICON,
   clearStoredWorkspaceId,
@@ -31,7 +31,7 @@ import {
   type UpdateWorkspacePayload,
   type Workspace,
   type WorkspaceIcon,
-} from './workspaces.types';
+} from '@/features/workspaces/types/workspaces.types';
 
 export interface WorkspaceProviderProps {
   readonly children: ReactNode;

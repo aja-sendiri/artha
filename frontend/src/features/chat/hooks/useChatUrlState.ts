@@ -6,7 +6,7 @@ import {
   chatConversationParser,
   resolveConversationParamState,
   type ChatConversationParamState,
-} from './chat-url-state';
+} from '@/features/chat/hooks/chat-url-state';
 
 export interface UseChatUrlStateResult {
   readonly conversationId: string | null;

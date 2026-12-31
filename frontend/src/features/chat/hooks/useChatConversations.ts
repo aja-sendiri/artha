@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { createConversation } from '../api/createConversation';
-import { getConversations } from '../api/getConversations';
-import { renameConversation as renameConversationRequest } from '../api/renameConversation';
-import type { ConversationResource } from '../types/schema';
-import { filterConversationsByQuery, upsertConversation } from './chat-state';
+import { createConversation } from '@/features/chat/api/createConversation';
+import { getConversations } from '@/features/chat/api/getConversations';
+import { renameConversation as renameConversationRequest } from '@/features/chat/api/renameConversation';
+import type { ConversationResource } from '@/features/chat/types/schema';
+import { filterConversationsByQuery, upsertConversation } from '@/features/chat/hooks/chat-state';
 
 export interface UseChatConversationsResult {
   readonly conversations: readonly ConversationResource[];

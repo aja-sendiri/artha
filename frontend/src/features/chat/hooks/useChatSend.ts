@@ -1,25 +1,25 @@
 import { useCallback, useEffect, useRef } from 'react';
-import { enqueueMessage } from '../api/enqueueMessage';
+import { enqueueMessage } from '@/features/chat/api/enqueueMessage';
 import type {
   AgentMode,
   AgentRunStatus,
   AttachedContextFile,
   ChatMessageResource,
   ConversationResource,
-} from '../types/schema';
-import { truncateAutoTitle } from '../utils/chat-formatters';
-import type { EntityMentionIds } from '../utils/chat-inventory-trigger';
-import type { MessageDisplayPart } from '../utils/chat-message-parts';
+} from '@/features/chat/types/schema';
+import { truncateAutoTitle } from '@/features/chat/utils/chat-formatters';
+import type { EntityMentionIds } from '@/features/chat/utils/chat-inventory-trigger';
+import type { MessageDisplayPart } from '@/features/chat/utils/chat-message-parts';
 import {
   PENDING_NEW_CONVERSATION_ID,
   appendOptimisticUserMessage,
   buildOptimisticMessageId,
   rebindMessageConversationId,
   removeMessageById,
-} from './chat-state';
-import type { UseChatConversationDetailResult } from './useChatConversationDetail';
-import type { UseChatConversationsResult } from './useChatConversations';
-import type { UseChatUrlStateResult } from './useChatUrlState';
+} from '@/features/chat/hooks/chat-state';
+import type { UseChatConversationDetailResult } from '@/features/chat/hooks/useChatConversationDetail';
+import type { UseChatConversationsResult } from '@/features/chat/hooks/useChatConversations';
+import type { UseChatUrlStateResult } from '@/features/chat/hooks/useChatUrlState';
 
 export interface WorkspaceEpochGuard {
   readonly isStale: () => boolean;

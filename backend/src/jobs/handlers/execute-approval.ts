@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { validateStockActionPayload } from '../../modules/approvals/approvals-payload.js';
+import { validateStockActionPayload } from '../../modules/approvals/approvals.payload.js';
 import { sanitizeJobError } from '../postgres-job-queue.js';
 import type { JobHandler } from '../worker-runner.js';
 import {

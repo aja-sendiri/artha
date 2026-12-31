@@ -7,7 +7,7 @@ import {
   sseReconnectPayloadSchema,
   type AgentRunStatus,
   type RunEventSsePayload,
-} from '../types/schema';
+} from '@/features/chat/types/schema';
 
 export interface ParsedSseBlock {
   readonly id: string | null;

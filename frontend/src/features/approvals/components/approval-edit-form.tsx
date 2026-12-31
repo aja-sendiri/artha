@@ -20,7 +20,7 @@ import {
 } from '@/features/approvals/utils/approval-edit';
 import { formatRupiahId } from '@/features/approvals/utils/approval-formatters';
 import { ApiError } from '@/lib/api-client';
-import { ApprovalEditItemFields } from './approval-edit-item-fields';
+import { ApprovalEditItemFields } from '@/features/approvals/components/approval-edit-item-fields';
 
 export interface ApprovalEditFormProps {
   readonly draft: ActionDraft;

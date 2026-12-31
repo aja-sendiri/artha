@@ -22,19 +22,19 @@ import {
 } from '@/components/ui/tooltip';
 import { DEFAULT_SKILL_ICON, SkillIcon } from '@/features/skills';
 import { cn } from '@/lib/utils';
-import { isOptimisticMessage } from '../hooks/chat-state';
-import { useChatMessageActions } from '../hooks/useChatMessageActions';
-import type { ChatMessageResource } from '../types/schema';
-import { formatFileSize } from '../utils/chat-commands';
+import { isOptimisticMessage } from '@/features/chat/hooks/chat-state';
+import { useChatMessageActions } from '@/features/chat/hooks/useChatMessageActions';
+import type { ChatMessageResource } from '@/features/chat/types/schema';
+import { formatFileSize } from '@/features/chat/utils/chat-commands';
 import {
   formatFullMessageDateTime,
   formatRelativeMessageTime,
-} from '../utils/chat-formatters';
+} from '@/features/chat/utils/chat-formatters';
 import {
   parseMessageDisplayParts,
   type MessageTokenPart,
-} from '../utils/chat-message-parts';
-import { FileTypeIcon } from './file-type-icon';
+} from '@/features/chat/utils/chat-message-parts';
+import { FileTypeIcon } from '@/features/chat/components/file-type-icon';
 
 const TOKEN_PILL_CLASS =
   'inline-flex max-w-full items-center gap-1 rounded-full border border-primary/25 bg-accent px-2 py-0.5 align-[-1px] text-[0.875em] font-medium leading-tight text-accent-foreground dark:border-primary/35';

@@ -1,8 +1,8 @@
 import type { ComposerValue, TokenSegment } from '@mirayavandiepen/bricka';
 import { z } from 'zod';
 import { skillIconSchema } from '@/features/skills';
-import { attachedContextFileSchema, contextSourceTypeSchema } from '../types/schema';
-import { entityTokenDataSchema } from './chat-inventory-trigger';
+import { attachedContextFileSchema, contextSourceTypeSchema } from '@/features/chat/types/schema';
+import { entityTokenDataSchema } from '@/features/chat/utils/chat-inventory-trigger';
 
 const skillTokenDataSchema = z.object({
   id: z.uuid(),

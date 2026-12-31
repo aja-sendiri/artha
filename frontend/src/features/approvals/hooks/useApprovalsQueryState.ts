@@ -7,7 +7,7 @@ import {
   areApprovalsListQueriesEqual,
   type ApprovalsListQueryInput,
   type ApprovalsUrlLimit,
-} from './approvals-url-state';
+} from '@/features/approvals/hooks/approvals-url-state';
 
 export interface UseApprovalsQueryStateResult {
   readonly activeTab: ApprovalTab;

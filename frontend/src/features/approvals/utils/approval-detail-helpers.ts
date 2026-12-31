@@ -1,5 +1,5 @@
 import type { ActionDraftDetail } from '@/features/approvals/types/schema';
-import { resolveCanonicalActionLabel } from './approval-formatters';
+import { resolveCanonicalActionLabel } from '@/features/approvals/utils/approval-formatters';
 
 const AUDIT_EVENT_LABELS: Record<string, string> = {
   approval_edited: 'Draf diedit',

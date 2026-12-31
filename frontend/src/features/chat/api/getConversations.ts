@@ -2,7 +2,7 @@ import { apiRequest } from '@/lib/api-client';
 import {
   isConversationsListResource,
   type ConversationsListResource,
-} from '../types/schema';
+} from '@/features/chat/types/schema';
 
 export interface GetConversationsParams {
   readonly limit?: number;

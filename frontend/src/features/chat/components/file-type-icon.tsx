@@ -8,7 +8,7 @@ import {
 import {
   resolveFileTypeIconKind,
   type FileTypeIconInput,
-} from '../utils/file-type-icon';
+} from '@/features/chat/utils/file-type-icon';
 
 export interface FileTypeIconProps extends FileTypeIconInput {
   readonly className?: string | undefined;

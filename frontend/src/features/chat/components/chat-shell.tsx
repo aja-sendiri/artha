@@ -10,20 +10,20 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet';
 import { cn } from '@/lib/utils';
-import type { UseChatResult } from '../hooks/useChat';
-import { useChatComposerFeatures } from '../hooks/useChatComposerFeatures';
-import { useChatFileDrop } from '../hooks/useChatFileDrop';
-import { useChatShellLayout } from '../hooks/useChatShellLayout';
-import { resolveFullChatTitle } from '../utils/chat-formatters';
-import { ChatAskUserCard } from './chat-ask-user-card';
-import { ChatComposer } from './chat-composer';
-import { ChatFileDropOverlay } from './chat-file-drop-overlay';
-import { ChatHistoryPanel } from './chat-history-panel';
-import { ChatHistoryPanelMobile } from './chat-history-panel-mobile';
-import { ChatSessionTitle } from './chat-session-title';
-import { ChatErrorAlert } from './chat-states';
-import { ChatThread } from './chat-thread';
-import { ChatWelcome } from './chat-welcome';
+import type { UseChatResult } from '@/features/chat/hooks/useChat';
+import { useChatComposerFeatures } from '@/features/chat/hooks/useChatComposerFeatures';
+import { useChatFileDrop } from '@/features/chat/hooks/useChatFileDrop';
+import { useChatShellLayout } from '@/features/chat/hooks/useChatShellLayout';
+import { resolveFullChatTitle } from '@/features/chat/utils/chat-formatters';
+import { ChatAskUserCard } from '@/features/chat/components/chat-ask-user-card';
+import { ChatComposer } from '@/features/chat/components/chat-composer';
+import { ChatFileDropOverlay } from '@/features/chat/components/chat-file-drop-overlay';
+import { ChatHistoryPanel } from '@/features/chat/components/chat-history-panel';
+import { ChatHistoryPanelMobile } from '@/features/chat/components/chat-history-panel-mobile';
+import { ChatSessionTitle } from '@/features/chat/components/chat-session-title';
+import { ChatErrorAlert } from '@/features/chat/components/chat-states';
+import { ChatThread } from '@/features/chat/components/chat-thread';
+import { ChatWelcome } from '@/features/chat/components/chat-welcome';
 
 export interface ChatShellProps {
   readonly chat: UseChatResult;

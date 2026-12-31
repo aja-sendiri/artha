@@ -3,14 +3,14 @@ import { AppModal } from '@/components/custom/app-modal';
 import { FieldLabel } from '@/components/custom/field-label';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Input } from '@/components/ui/input';
-import { WorkspaceIconPicker } from '../workspace-icons';
+import { WorkspaceIconPicker } from '@/features/workspaces/components/workspace-icons';
 import {
   WORKSPACE_NAME_MAX_LENGTH,
   hasWorkspaceEditChanges,
   validateWorkspaceName,
   type Workspace,
   type WorkspaceIcon,
-} from '../workspaces.types';
+} from '@/features/workspaces/types/workspaces.types';
 
 export interface EditWorkspaceDialogProps {
   readonly workspace: Workspace | null;

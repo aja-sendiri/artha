@@ -1,10 +1,10 @@
 import { apiRequest } from '@/lib/api-client';
-import type { MessageDisplayPart } from '../utils/chat-message-parts';
+import type { MessageDisplayPart } from '@/features/chat/utils/chat-message-parts';
 import {
   isEnqueueMessageResource,
   type AgentMode,
   type EnqueueMessageResource,
-} from '../types/schema';
+} from '@/features/chat/types/schema';
 
 export interface EnqueueMessageParams {
   readonly conversationId: string;

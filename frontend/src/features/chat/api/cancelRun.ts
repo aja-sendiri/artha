@@ -2,7 +2,7 @@ import { apiRequest } from '@/lib/api-client';
 import {
   isAgentRunResource,
   type AgentRunResource,
-} from '../types/schema';
+} from '@/features/chat/types/schema';
 
 export interface CancelRunParams {
   readonly runId: string;

@@ -5,15 +5,15 @@ import { FieldLabel } from '@/components/custom/field-label';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Input } from '@/components/ui/input';
 import { ApiError } from '@/lib/api-client';
-import { useWorkspace } from '../workspace-context-value';
-import { WorkspaceIconPicker } from '../workspace-icons';
+import { useWorkspace } from '@/features/workspaces/hooks/workspace-context-value';
+import { WorkspaceIconPicker } from '@/features/workspaces/components/workspace-icons';
 import {
   DEFAULT_WORKSPACE_ICON,
   WORKSPACE_NAME_MAX_LENGTH,
   validateWorkspaceName,
   type Workspace,
   type WorkspaceIcon,
-} from '../workspaces.types';
+} from '@/features/workspaces/types/workspaces.types';
 
 export interface CreateWorkspaceDialogProps {
   readonly open: boolean;

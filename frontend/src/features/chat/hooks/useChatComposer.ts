@@ -4,26 +4,26 @@ import {
   contextCreateResourceSchema,
   type AttachedContextFile,
   type ContextCreateResource,
-} from '../types/schema';
+} from '@/features/chat/types/schema';
 import {
   CHAT_MAX_ATTACHMENTS,
   CHAT_MAX_MESSAGE_LENGTH,
   validateChatUploadFile,
-} from '../utils/chat-commands';
-import { readComposerText, writeComposerText } from '../utils/chat-preferences-storage';
+} from '@/features/chat/utils/chat-commands';
+import { readComposerText, writeComposerText } from '@/features/chat/utils/chat-preferences-storage';
 import {
   extractMentionedContextFiles,
   extractSkillIdsFromValue,
   mergeUniqueContextFiles,
-} from '../utils/chat-composer-triggers';
+} from '@/features/chat/utils/chat-composer-triggers';
 import {
   extractEntityMentionIdsFromValue,
   type EntityMentionIds,
-} from '../utils/chat-inventory-trigger';
+} from '@/features/chat/utils/chat-inventory-trigger';
 import {
   buildMessagePartsFromComposerValue,
   type MessageDisplayPart,
-} from '../utils/chat-message-parts';
+} from '@/features/chat/utils/chat-message-parts';
 
 export interface UseChatComposerOptions {
   readonly storageKey: string | null;

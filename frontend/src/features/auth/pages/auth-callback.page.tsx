@@ -5,7 +5,7 @@ import { SupabaseConfigNotice } from '@/components/auth/SupabaseConfigNotice';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { useAuthCallback } from '../hooks/useAuthCallback';
+import { useAuthCallback } from '@/features/auth/hooks/useAuthCallback';
 
 export function AuthCallbackPage() {
   const {

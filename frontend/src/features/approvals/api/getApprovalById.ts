@@ -1,7 +1,7 @@
 import { apiRequest } from '@/lib/api-client';
 import { isActionDraftDetail } from '@/features/approvals/types/schema';
 import type { ActionDraftDetail } from '@/features/approvals/types/schema';
-import type { GetApprovalsOptions } from './getApprovals';
+import type { GetApprovalsOptions } from '@/features/approvals/api/getApprovals';
 
 export async function getApprovalById(
   id: string,

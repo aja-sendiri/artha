@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
-import { cancelRun } from '../api/cancelRun';
+import { cancelRun } from '@/features/chat/api/cancelRun';
 import {
   extractAskUserFromMetadata,
   isActiveRunStatus,
@@ -7,8 +7,8 @@ import {
   type AgentRunStatus,
   type AskUserPayload,
   type ChatMessageResource,
-} from '../types/schema';
-import { findLastConfirmedMessage } from './chat-state';
+} from '@/features/chat/types/schema';
+import { findLastConfirmedMessage } from '@/features/chat/hooks/chat-state';
 
 export const SKIP_ASK_USER_MESSAGE =
   'Lewati pertanyaan ini dan lanjutkan sesuai penilaian terbaik.';

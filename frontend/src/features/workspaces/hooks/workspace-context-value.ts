@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react';
-import type { UpdateWorkspacePayload, Workspace, WorkspaceIcon } from './workspaces.types';
+import type { UpdateWorkspacePayload, Workspace, WorkspaceIcon } from '@/features/workspaces/types/workspaces.types';
 
 export interface WorkspaceContextValue {
   readonly workspaces: readonly Workspace[];

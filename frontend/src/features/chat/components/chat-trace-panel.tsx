@@ -15,16 +15,16 @@ import {
   TraceLine,
   TraceTitle,
 } from '@/components/ui/trace';
-import { useChatTraceExpansion } from '../hooks/useChatTraceExpansion';
+import { useChatTraceExpansion } from '@/features/chat/hooks/useChatTraceExpansion';
 import {
   isActiveRunStatus,
   isWaitingInputStatus,
   type AgentRunStatus,
   type ChatTraceStep,
   type RunReasoningStep,
-} from '../types/schema';
-import { formatLatencyMs } from '../utils/chat-formatters';
-import { getToolStepLabel } from '../utils/chat-part-mapper';
+} from '@/features/chat/types/schema';
+import { formatLatencyMs } from '@/features/chat/utils/chat-formatters';
+import { getToolStepLabel } from '@/features/chat/utils/chat-part-mapper';
 
 export interface ChatTracePanelProps {
   readonly runStatus: AgentRunStatus | null;

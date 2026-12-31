@@ -3,7 +3,7 @@ import { AlertCircleIcon } from 'lucide-react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { InputOTP } from '@/components/ui/input-otp';
-import { OTP_LENGTH, useAuthOtpStep } from '../hooks/useAuthOtpStep';
+import { OTP_LENGTH, useAuthOtpStep } from '@/features/auth/hooks/useAuthOtpStep';
 
 export interface AuthOtpStepProps {
   readonly email: string;

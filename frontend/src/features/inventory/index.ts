@@ -1,1 +1,1 @@
-export { InventoryPage } from './pages/inventory.page';
+export { InventoryPage } from '@/features/inventory/pages/inventory.page';

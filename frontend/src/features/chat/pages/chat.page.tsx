@@ -4,10 +4,10 @@ import { useAuth } from '@/context/auth-context';
 import { useWorkspace } from '@/features/workspaces';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useSetHeaderBreadcrumb } from '@/layouts/header-breadcrumb-context';
-import { ChatShell } from '../components/chat-shell';
-import { ChatShellMobile } from '../components/chat-shell-mobile';
-import { useChat } from '../hooks/useChat';
-import { resolveFullChatTitle } from '../utils/chat-formatters';
+import { ChatShell } from '@/features/chat/components/chat-shell';
+import { ChatShellMobile } from '@/features/chat/components/chat-shell-mobile';
+import { useChat } from '@/features/chat/hooks/useChat';
+import { resolveFullChatTitle } from '@/features/chat/utils/chat-formatters';
 
 export interface ChatPageProps {
   readonly onDraftCreated?: () => void;

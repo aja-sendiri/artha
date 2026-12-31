@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { deleteChatPolicy } from '../api/deleteChatPolicy';
-import { getChatPolicies } from '../api/getChatPolicies';
-import type { WorkspaceActionPolicy } from '../types/schema';
+import { deleteChatPolicy } from '@/features/chat/api/deleteChatPolicy';
+import { getChatPolicies } from '@/features/chat/api/getChatPolicies';
+import type { WorkspaceActionPolicy } from '@/features/chat/types/schema';
 
 export interface UseChatPoliciesResult {
   readonly policies: readonly WorkspaceActionPolicy[];

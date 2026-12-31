@@ -114,9 +114,26 @@ export default defineConfig({
     },
     overrides: [
       {
+        files: ['src/**/*.{ts,tsx}'],
+        rules: {
+          'no-restricted-imports': [
+            'error',
+            {
+              patterns: [
+                {
+                  regex: '^\\.\\.?/',
+                  message: 'Use `@/` imports instead of relative paths.',
+                },
+              ],
+            },
+          ],
+        },
+      },
+      {
         files: ['src/components/ui/**/*.{ts,tsx}'],
         rules: {
           'react/only-export-components': 'off',
+          'no-restricted-imports': 'off',
         },
       },
     ],

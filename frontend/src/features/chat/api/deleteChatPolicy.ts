@@ -1,5 +1,5 @@
 import { apiRequest } from '@/lib/api-client';
-import { isNullData } from '../types/schema';
+import { isNullData } from '@/features/chat/types/schema';
 
 export interface DeleteChatPolicyParams {
   readonly actionType: string;

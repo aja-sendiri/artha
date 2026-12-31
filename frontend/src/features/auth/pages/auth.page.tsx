@@ -5,10 +5,10 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Separator } from '@/components/ui/separator';
-import { AuthOtpStep } from '../components/auth-otp-step';
-import { AuthVisualPanel } from '../components/auth-visual-panel';
-import { GoogleMark } from '../components/google-mark';
-import { useAuthPage } from '../hooks/useAuthPage';
+import { AuthOtpStep } from '@/features/auth/components/auth-otp-step';
+import { AuthVisualPanel } from '@/features/auth/components/auth-visual-panel';
+import { GoogleMark } from '@/features/auth/components/google-mark';
+import { useAuthPage } from '@/features/auth/hooks/useAuthPage';
 
 const AUTH_HERO_IMAGE_URL =
   'https://images.unsplash.com/photo-1499750310107-5fef28a66643?q=80&w=1170&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=NHwxMjA3fDA%3D';

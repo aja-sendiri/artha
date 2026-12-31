@@ -14,11 +14,11 @@ import {
   type ChatMessageResource,
   type ChatTraceStep,
   type RunReasoningStep,
-} from '../types/schema';
-import { ChatDraftCard } from './chat-draft-card';
-import { ChatMessageItem } from './chat-message-item';
-import { ChatErrorAlert, ChatLoadingSpinner } from './chat-states';
-import { ChatCancelledDivider, ChatTracePanel } from './chat-trace-panel';
+} from '@/features/chat/types/schema';
+import { ChatDraftCard } from '@/features/chat/components/chat-draft-card';
+import { ChatMessageItem } from '@/features/chat/components/chat-message-item';
+import { ChatErrorAlert, ChatLoadingSpinner } from '@/features/chat/components/chat-states';
+import { ChatCancelledDivider, ChatTracePanel } from '@/features/chat/components/chat-trace-panel';
 
 export interface ChatThreadMobileProps {
   readonly workspaceId: string | null;

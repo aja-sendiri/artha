@@ -2,7 +2,7 @@ import {
   isManualOnlyExternalActionType,
   type ActionDraft,
 } from '@/features/approvals/types/schema';
-import { payloadItemSchema } from './approval-formatters';
+import { payloadItemSchema } from '@/features/approvals/utils/approval-formatters';
 
 export function canEditApprovalDraft(draft: ActionDraft | null): boolean {
   return (

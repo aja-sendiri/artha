@@ -14,7 +14,7 @@ import {
   type ApprovalsListQueryInput,
   type ApprovalsUrlLimit,
   type DraftParamState,
-} from './approvals-url-state';
+} from '@/features/approvals/hooks/approvals-url-state';
 
 export interface UseApprovalsUrlStateResult {
   readonly status: ApprovalTab;

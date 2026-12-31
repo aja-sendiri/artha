@@ -5,7 +5,7 @@ import {
   LEGAL_REPOSITORY_URL,
   LegalPageLayout,
   LegalSection,
-} from '../components/legal-page-layout';
+} from '@/features/legal/components/legal-page-layout';
 
 export function PrivacyContent() {
   return (

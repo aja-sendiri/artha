@@ -2,7 +2,7 @@ import { apiRequest } from '@/lib/api-client';
 import {
   isConversationResource,
   type ConversationResource,
-} from '../types/schema';
+} from '@/features/chat/types/schema';
 
 export interface RenameConversationParams {
   readonly conversationId: string;

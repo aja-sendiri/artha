@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { cancelRun } from '../api/cancelRun';
-import { getRunById } from '../api/getRunById';
-import { streamRunEvents } from '../api/streamRunEvents';
+import { cancelRun } from '@/features/chat/api/cancelRun';
+import { getRunById } from '@/features/chat/api/getRunById';
+import { streamRunEvents } from '@/features/chat/api/streamRunEvents';
 import {
   isActiveRunStatus,
   type AgentRunResource,
@@ -10,9 +10,9 @@ import {
   type ChatTraceStep,
   type RunReasoningStep,
   type ToolCallResource,
-} from '../types/schema';
-import { mapToolCallToTraceStep } from '../utils/chat-part-mapper';
-import { applyRunEventToTraceSteps, upsertReasoningStep } from './chat-state';
+} from '@/features/chat/types/schema';
+import { mapToolCallToTraceStep } from '@/features/chat/utils/chat-part-mapper';
+import { applyRunEventToTraceSteps, upsertReasoningStep } from '@/features/chat/hooks/chat-state';
 
 export interface UseChatStreamOptions {
   readonly activeWorkspaceId: string | null;

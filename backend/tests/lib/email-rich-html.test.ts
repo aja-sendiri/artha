@@ -9,7 +9,7 @@ import {
   styleEmailRichHtml,
   stylePersonalEmailRichHtml,
 } from '../../src/lib/email-rich-html.js';
-import { applyDraftEdit } from '../../src/modules/approvals/approvals-edit.js';
+import { applyDraftEdit } from '../../src/modules/approvals/approvals.edit.js';
 import type { ActionDraftRowDto } from '../../src/modules/approvals/approvals.dto.js';
 
 const BASE_DRAFT: ActionDraftRowDto = {

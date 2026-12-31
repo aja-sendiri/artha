@@ -7,10 +7,10 @@ import type {
   ChatTraceStep,
   ConversationResource,
   RunReasoningStep,
-} from '../types/schema';
-import type { UseChatComposerResult } from './useChatComposer';
-import type { UseChatConversationsResult } from './useChatConversations';
-import type { UseChatRewindResult } from './useChatRewind';
+} from '@/features/chat/types/schema';
+import type { UseChatComposerResult } from '@/features/chat/hooks/useChatComposer';
+import type { UseChatConversationsResult } from '@/features/chat/hooks/useChatConversations';
+import type { UseChatRewindResult } from '@/features/chat/hooks/useChatRewind';
 
 export interface UseChatOptions {
   readonly userId?: string | null;

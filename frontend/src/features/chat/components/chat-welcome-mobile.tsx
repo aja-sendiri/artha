@@ -3,7 +3,7 @@ import { useAuth } from '@/context/auth-context';
 import {
   extractUserFirstName,
   pickWelcomeGreeting,
-} from '../utils/chat-welcome-greeting';
+} from '@/features/chat/utils/chat-welcome-greeting';
 
 export function ChatWelcomeMobile() {
   const { user } = useAuth();

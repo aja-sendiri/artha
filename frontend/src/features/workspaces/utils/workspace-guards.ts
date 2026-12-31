@@ -1,4 +1,4 @@
-import { resolveActiveWorkspaceId, type Workspace } from './workspaces.types';
+import { resolveActiveWorkspaceId, type Workspace } from '@/features/workspaces/types/workspaces.types';
 
 export function shouldApplyWorkspaceLoadResult(
   requestSeq: number,

@@ -22,10 +22,10 @@ import {
   useSidebar,
 } from '@/components/ui/sidebar';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useWorkspace } from '../workspace-context-value';
-import { WorkspaceIconBadge } from '../workspace-icons';
-import { resolveWorkspaceDisplayName } from '../workspaces.types';
-import { CreateWorkspaceDialog } from './create-workspace-dialog';
+import { useWorkspace } from '@/features/workspaces/hooks/workspace-context-value';
+import { WorkspaceIconBadge } from '@/features/workspaces/components/workspace-icons';
+import { resolveWorkspaceDisplayName } from '@/features/workspaces/types/workspaces.types';
+import { CreateWorkspaceDialog } from '@/features/workspaces/components/create-workspace-dialog';
 
 export function WorkspaceSwitcher() {
   const { isMobile, state } = useSidebar();

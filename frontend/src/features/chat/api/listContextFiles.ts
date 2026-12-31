@@ -4,7 +4,7 @@ import {
   type ContextAiStatus,
   type ContextSourceType,
   type ContextsListResource,
-} from '../types/schema';
+} from '@/features/chat/types/schema';
 
 export interface ListContextFilesParams {
   readonly workspaceId: string;

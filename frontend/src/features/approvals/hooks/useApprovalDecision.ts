@@ -3,7 +3,7 @@ import { toast } from 'sonner';
 import { ApiError } from '@/lib/api-client';
 import { decideApproval } from '@/features/approvals/api/decideApproval';
 import type { ActionDraft } from '@/features/approvals/types/schema';
-import { resolveDecisionSubmitBehavior } from './approval-actions';
+import { resolveDecisionSubmitBehavior } from '@/features/approvals/hooks/approval-actions';
 
 export type ApprovalDecision = 'approve' | 'reject';
 

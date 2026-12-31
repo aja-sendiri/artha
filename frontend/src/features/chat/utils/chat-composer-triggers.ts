@@ -16,14 +16,14 @@ import {
   type SkillIconName,
   type SkillResource,
 } from '@/features/skills';
-import { listContextFiles } from '../api/listContextFiles';
-import { FileTypeIcon } from '../components/file-type-icon';
+import { listContextFiles } from '@/features/chat/api/listContextFiles';
+import { FileTypeIcon } from '@/features/chat/components/file-type-icon';
 import {
   attachedContextFileSchema,
   type AttachedContextFile,
   type ContextFileResource,
-} from '../types/schema';
-import { formatFileSize } from './chat-commands';
+} from '@/features/chat/types/schema';
+import { formatFileSize } from '@/features/chat/utils/chat-commands';
 
 const skillTokenDataSchema = z.object({
   id: z.uuid(),

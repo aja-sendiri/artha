@@ -7,8 +7,8 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
-import { WorkspaceIconBadge } from '../workspace-icons';
-import type { Workspace, WorkspaceDeleteRule } from '../workspaces.types';
+import { WorkspaceIconBadge } from '@/features/workspaces/components/workspace-icons';
+import type { Workspace, WorkspaceDeleteRule } from '@/features/workspaces/types/workspaces.types';
 
 export interface WorkspaceSettingsRowProps {
   readonly workspace: Workspace;

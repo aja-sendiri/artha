@@ -10,7 +10,7 @@ import {
 } from '@/components/ui/code-block';
 import { useHighlightedCode } from '@/hooks/use-highlighted-code';
 import { cn } from '@/lib/utils';
-import { isSafeHref, parseMarkdownBlocks } from './chat-markdown-parser';
+import { isSafeHref, parseMarkdownBlocks } from '@/components/custom/chat-markdown-parser';
 
 function renderInlineTokens(text: string, keyPrefix: string): ReactNode[] {
   const nodes: ReactNode[] = [];
