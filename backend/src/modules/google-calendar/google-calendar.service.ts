@@ -22,8 +22,9 @@ import {
   type GoogleRevokeGuard,
 } from '../../lib/google-revoke-guard.js';
 import {
-  consumeOAuthStateNonce,
+  consumeOAuthStateNonceDurable,
   generateOAuthStateNonce,
+  type OAuthStateNonceConsumer,
 } from '../../lib/oauth-state-nonce.js';
 import type { ApprovalsRepository, AuditLogInputDto } from '../approvals/approvals.dto.js';
 import { supabaseApprovalsRepository } from '../approvals/approvals.repository.js';
@@ -101,15 +102,21 @@ export function createGoogleCalendarState(
   );
 }
 
-function isValidState(state: string, userId: string): boolean {
+async function isValidState(
+  state: string,
+  userId: string,
+  consumeNonce: OAuthStateNonceConsumer,
+): Promise<boolean> {
   try {
     const parsed = stateSchema.parse(JSON.parse(decryptSecret(state)));
-    return (
-      parsed.user_id === userId &&
-      parsed.scope === 'google_calendar' &&
-      parsed.expires_at > Date.now() &&
-      consumeOAuthStateNonce(parsed.nonce, parsed.expires_at)
-    );
+    if (
+      parsed.user_id !== userId ||
+      parsed.scope !== 'google_calendar' ||
+      parsed.expires_at <= Date.now()
+    ) {
+      return false;
+    }
+    return await consumeNonce(parsed.nonce, parsed.expires_at, 'google_calendar', userId);
   } catch {
     return false;
   }
@@ -134,9 +141,10 @@ export async function connectGoogleCalendar(
   oauth: GoogleCalendarOAuthClient = defaultOAuthClient,
   audit: AuditRecorder = supabaseApprovalsRepository,
   resolveDefaultWorkspaceId: DefaultWorkspaceResolver = defaultWorkspaceResolver,
+  consumeNonce: OAuthStateNonceConsumer = consumeOAuthStateNonceDurable,
 ): Promise<GoogleCalendarConnectionDto> {
   assertConfigured();
-  if (!isValidState(input.state, userId)) {
+  if (!(await isValidState(input.state, userId, consumeNonce))) {
     throw new AppException(
       400,
       'Sesi koneksi Google Calendar tidak valid atau kedaluwarsa. Silakan ulangi.',

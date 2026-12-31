@@ -3,8 +3,9 @@ import { AppException } from '../../exceptions/app-exception.js';
 import { getJobQueue } from '../../jobs/job-queue.js';
 import { decryptSecret, encryptSecret } from '../../lib/crypto.js';
 import {
-  consumeOAuthStateNonce,
+  consumeOAuthStateNonceDurable,
   generateOAuthStateNonce,
+  type OAuthStateNonceConsumer,
 } from '../../lib/oauth-state-nonce.js';
 import {
   GOOGLE_DOC_MIME,
@@ -107,15 +108,21 @@ function assertConfigured(): void {
   }
 }
 
-function isValidState(state: string, userId: string): boolean {
+async function isValidState(
+  state: string,
+  userId: string,
+  consumeNonce: OAuthStateNonceConsumer,
+): Promise<boolean> {
   try {
     const parsed = stateSchema.parse(JSON.parse(decryptSecret(state)));
-    return (
-      parsed.user_id === userId &&
-      parsed.purpose === 'google_workspace' &&
-      parsed.expires_at > Date.now() &&
-      consumeOAuthStateNonce(parsed.nonce, parsed.expires_at)
-    );
+    if (
+      parsed.user_id !== userId ||
+      parsed.purpose !== 'google_workspace' ||
+      parsed.expires_at <= Date.now()
+    ) {
+      return false;
+    }
+    return await consumeNonce(parsed.nonce, parsed.expires_at, 'google_workspace', userId);
   } catch {
     return false;
   }
@@ -154,9 +161,10 @@ export async function connectGoogleWorkspace(
   oauth: GoogleWorkspaceOAuthClient = defaultOAuthClient,
   audit: AuditRecorder = supabaseApprovalsRepository,
   resolveDefaultWorkspaceId: DefaultWorkspaceResolver = defaultWorkspaceResolver,
+  consumeNonce: OAuthStateNonceConsumer = consumeOAuthStateNonceDurable,
 ): Promise<GoogleWorkspaceConnectionDto> {
   assertConfigured();
-  if (!isValidState(input.state, userId)) {
+  if (!(await isValidState(input.state, userId, consumeNonce))) {
     throw new AppException(
       400,
       'Sesi koneksi Google Workspace tidak valid atau kedaluwarsa. Silakan ulangi.',

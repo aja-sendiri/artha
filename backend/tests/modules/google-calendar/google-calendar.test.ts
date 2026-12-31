@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { AppException } from '../../../src/exceptions/app-exception.js';
 import { encryptSecret } from '../../../src/lib/crypto.js';
+import { consumeOAuthStateNonce } from '../../../src/lib/oauth-state-nonce.js';
 import {
   CALENDAR_EVENTS_OWNED_SCOPE,
   CALENDAR_LIST_READONLY_SCOPE,
@@ -77,6 +78,8 @@ describe('google-calendar service', () => {
     };
 
     const state = createGoogleCalendarState(USER_ID);
+    const consumeMemNonce = async (nonce: string, expiresAt: number) =>
+      consumeOAuthStateNonce(nonce, expiresAt);
     const connected = await connectGoogleCalendar(
       USER_ID,
       { code: 'auth-code', state },
@@ -84,6 +87,7 @@ describe('google-calendar service', () => {
       oauth,
       audit,
       async () => WS_ID,
+      consumeMemNonce,
     );
     const resource = toGoogleCalendarStatusResource(connected);
     expect(resource.connected).toBe(true);
@@ -99,6 +103,7 @@ describe('google-calendar service', () => {
         oauth,
         audit,
         async () => WS_ID,
+        consumeMemNonce,
       ),
     ).rejects.toBeInstanceOf(AppException);
 
@@ -143,6 +148,7 @@ describe('google-calendar service', () => {
         },
         audit,
         async () => WS_ID,
+        consumeMemNonce,
       ),
     ).rejects.toBeInstanceOf(AppException);
   });

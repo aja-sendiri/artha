@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
 import { env } from '../../src/config/env.js';
 import { encryptSecret } from '../../src/lib/crypto.js';
+import { consumeOAuthStateNonce } from '../../src/lib/oauth-state-nonce.js';
 import { DRIVE_FILE_SCOPE, GMAIL_READONLY_SCOPE } from '../../src/lib/google-oauth.js';
 
 const originalEnv = {
@@ -97,6 +98,8 @@ describe('google-workspace service', () => {
         store.repo,
         createOAuth(['openid', 'email', DRIVE_FILE_SCOPE, GMAIL_READONLY_SCOPE]),
         { async recordAuditLog() {} },
+        async () => 'ws-default',
+        async (nonce, expiresAt) => consumeOAuthStateNonce(nonce, expiresAt),
       ),
     ).rejects.toThrow();
     expect(store.get()).toBeNull();
@@ -117,6 +120,7 @@ describe('google-workspace service', () => {
         },
       },
       async () => 'ws-default',
+      async (nonce, expiresAt) => consumeOAuthStateNonce(nonce, expiresAt),
     );
 
     expect(audits).toHaveLength(1);

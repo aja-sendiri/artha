@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { app } from '../../src/app.js';
 import { env } from '../../src/config/env.js';
 import { decryptSecret, encryptSecret } from '../../src/lib/crypto.js';
+import { consumeOAuthStateNonce } from '../../src/lib/oauth-state-nonce.js';
 import {
   exchangeGoogleCode,
   GMAIL_READONLY_SCOPE,
@@ -132,6 +133,7 @@ describe('gmail connection', () => {
       repo,
       google,
       audit,
+      async (nonce, expiresAt) => consumeOAuthStateNonce(nonce, expiresAt),
     );
     expect(events).toEqual(['gmail_connected']);
     const stored = rows.get(USER_ID)?.refresh_token_encrypted ?? '';
@@ -158,6 +160,7 @@ describe('gmail connection', () => {
       repo,
       google,
       audit,
+      async (nonce, expiresAt) => consumeOAuthStateNonce(nonce, expiresAt),
     );
     expect(toGmailStatusResource(connection, true)).toMatchObject({
       email: 'toko@example.com',
@@ -185,6 +188,7 @@ describe('gmail connection', () => {
       repo,
       google,
       audit,
+      async (nonce, expiresAt) => consumeOAuthStateNonce(nonce, expiresAt),
     );
     expect(reconnected.email).toBe('toko@example.com');
     expect(reconnected.last_synced_at).toBeNull();
@@ -194,16 +198,32 @@ describe('gmail connection', () => {
     expect(reconnected.attachment_workspace_id).toBe(USER_ID);
   });
 
-  test('rejects forged, expired, and other users state', async () => {
+  test('rejects forged, expired, other users, and wrong-purpose states', async () => {
     const { rows, repo, google, audit } = setup();
+    const wrongPurposeState = encryptSecret(
+      JSON.stringify({
+        user_id: USER_ID,
+        purpose: 'google_workspace',
+        expires_at: Date.now() + 60_000,
+        nonce: 'wrong-purpose-nonce',
+      }),
+    );
     for (const state of [
       'forged',
       createGmailState(OTHER_USER_ID),
       createGmailState(USER_ID, Date.now() - 1),
+      wrongPurposeState,
     ]) {
-      await expect(connectGmail(USER_ID, { code: 'code', state }, repo, google, audit)).rejects.toThrow(
-        'tidak valid atau kedaluwarsa',
-      );
+      await expect(
+        connectGmail(
+          USER_ID,
+          { code: 'code', state },
+          repo,
+          google,
+          audit,
+          async (nonce, expiresAt) => consumeOAuthStateNonce(nonce, expiresAt),
+        ),
+      ).rejects.toThrow('tidak valid atau kedaluwarsa');
     }
     expect(rows.size).toBe(0);
   });
@@ -211,7 +231,14 @@ describe('gmail connection', () => {
   test('saves nothing when the send permission was not granted', async () => {
     const { rows, repo, google, audit } = setup({ grant: null });
     await expect(
-      connectGmail(USER_ID, { code: 'code', state: createGmailState(USER_ID) }, repo, google, audit),
+      connectGmail(
+        USER_ID,
+        { code: 'code', state: createGmailState(USER_ID) },
+        repo,
+        google,
+        audit,
+        async (nonce, expiresAt) => consumeOAuthStateNonce(nonce, expiresAt),
+      ),
     ).rejects.toThrow('izin mengirim serta membaca kotak masuk');
     expect(rows.size).toBe(0);
   });
