@@ -853,6 +853,21 @@ html .bricka-option[data-active] .bricka-option-icon {
   box-shadow: 0 0 0 1px var(--border);
 }
 
+html .bricka-option:not([aria-disabled]) {
+  cursor: pointer;
+}
+
+html .bricka-option[aria-disabled] {
+  cursor: not-allowed;
+}
+
+html .bricka-option-icon img {
+  width: 15px;
+  height: 15px;
+  border-radius: 0;
+  object-fit: contain;
+}
+
 html .bricka-menu-notice {
   background: var(--popover);
   color: var(--muted-foreground);
@@ -867,48 +882,159 @@ html .bricka-menu-progress {
 }
 
 html .bricka-token {
-  background: var(--accent);
-  color: var(--accent-foreground);
+  background: #f1f5f9;
+  color: #334155;
+  border-color: #cbd5e1;
+}
+
+html.dark .bricka-token {
+  background: #1e293b;
+  color: #e2e8f0;
+  border-color: #475569;
+}
+
+html .bricka-token[data-type='contact'] {
+  background: #f3e8ff;
+  color: #6b21a8;
+  border-color: #d8b4fe;
+}
+
+html.dark .bricka-token[data-type='contact'] {
+  background: #2e1065;
+  color: #e9d5ff;
+  border-color: #6b21a8;
+}
+
+html .bricka-token[data-type='product'] {
+  background: #eff6ff;
+  color: #1d4ed8;
+  border-color: #bfdbfe;
+}
+
+html.dark .bricka-token[data-type='product'] {
+  background: #172554;
+  color: #bfdbfe;
+  border-color: #1d4ed8;
+}
+
+html .bricka-token[data-type='google-doc'] {
+  background: #e8f0fe;
+  color: #1967d2;
+  border-color: #aecbfa;
+}
+
+html.dark .bricka-token[data-type='google-doc'] {
+  background: #142747;
+  color: #aecbfa;
+  border-color: #1a73e8;
+}
+
+html .bricka-token[data-type='google-sheet'],
+html .bricka-token[data-type='file-xlsx'] {
+  background: #ecfdf5;
+  color: #047857;
+  border-color: #a7f3d0;
+}
+
+html.dark .bricka-token[data-type='google-sheet'],
+html.dark .bricka-token[data-type='file-xlsx'] {
+  background: #062c22;
+  color: #a7f3d0;
+  border-color: #059669;
+}
+
+html .bricka-token[data-type='file-pdf'] {
+  background: #fef2f2;
+  color: #b91c1c;
+  border-color: #fecaca;
+}
+
+html.dark .bricka-token[data-type='file-pdf'] {
+  background: #3b0d12;
+  color: #fecaca;
+  border-color: #b91c1c;
+}
+
+html .bricka-token[data-type='file-image'] {
+  background: #fff7ed;
+  color: #c2410c;
+  border-color: #fed7aa;
+}
+
+html.dark .bricka-token[data-type='file-image'] {
+  background: #3a1608;
+  color: #fed7aa;
+  border-color: #c2410c;
+}
+
+html .bricka-token[data-type='file-zip'] {
+  background: #fefce8;
+  color: #a16207;
+  border-color: #fde68a;
+}
+
+html.dark .bricka-token[data-type='file-zip'] {
+  background: #362407;
+  color: #fde68a;
+  border-color: #a16207;
+}
+
+html .bricka-token[data-type='file-text'],
+html .bricka-token[data-type='file'] {
+  background: #f1f5f9;
+  color: #334155;
+  border-color: #cbd5e1;
+}
+
+html.dark .bricka-token[data-type='file-text'],
+html.dark .bricka-token[data-type='file'] {
+  background: #1e293b;
+  color: #e2e8f0;
+  border-color: #475569;
 }
 
 html:not(.dark) .bricka-token[data-trigger='/'] {
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
-  border: 1px solid #b1cde9;
+  border: 1px solid #d4d4d8;
   border-radius: 9999px;
-  background: var(--accent);
-  color: var(--accent-foreground);
+  background: #f4f4f5;
+  color: #3f3f46;
   font-family: var(--font-sans);
   font-size: 0.875em;
   font-weight: 600;
   line-height: 1.25;
-  padding: 0.125rem 0.5rem 0.125rem 0.375rem;
+  padding: 0.0625rem 0.5rem 0.0625rem 0.375rem;
   vertical-align: -1px;
 }
 
 html:not(.dark) .bricka-token[data-trigger='/'][data-selected] {
-  box-shadow: 0 0 0 1px var(--primary);
+  box-shadow: 0 0 0 1px #52525b;
 }
 
 html.dark .bricka-token[data-trigger='/'] {
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
-  border: 1px solid #3c597b;
+  border: 1px solid #52525b;
   border-radius: 9999px;
-  background: var(--accent);
-  color: var(--accent-foreground);
+  background: #27272a;
+  color: #e4e4e7;
   font-family: var(--font-sans);
   font-size: 0.875em;
   font-weight: 600;
   line-height: 1.25;
-  padding: 0.125rem 0.5rem 0.125rem 0.375rem;
+  padding: 0.0625rem 0.5rem 0.0625rem 0.375rem;
   vertical-align: -1px;
 }
 
 html.dark .bricka-token[data-trigger='/'][data-selected] {
-  box-shadow: 0 0 0 1px var(--primary);
+  box-shadow: 0 0 0 1px #a1a1aa;
+}
+
+html .bricka-token[data-selected] {
+  box-shadow: 0 0 0 1px currentColor;
 }
 
 html .bricka-tooltip {

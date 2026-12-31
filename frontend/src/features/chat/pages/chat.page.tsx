@@ -1,4 +1,5 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useLocation, useNavigate } from 'react-router';
 import { ConfirmActionDialog } from '@/components/custom/confirm-action-dialog';
 import { useAuth } from '@/context/auth-context';
 import { useWorkspace } from '@/features/workspaces';
@@ -13,8 +14,23 @@ export interface ChatPageProps {
   readonly onDraftCreated?: () => void;
 }
 
+function readPrefillPrompt(state: unknown): string | null {
+  if (typeof state !== 'object' || state === null || !('prefillPrompt' in state)) {
+    return null;
+  }
+  const value = state.prefillPrompt;
+  if (typeof value !== 'string') {
+    return null;
+  }
+  const trimmed = value.trim();
+  return trimmed === '' ? null : trimmed.slice(0, 1000);
+}
+
 export function ChatPage({ onDraftCreated }: ChatPageProps) {
   const isMobile = useIsMobile();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const appliedPrefillRef = useRef<string | null>(null);
   const { user } = useAuth();
   const { activeWorkspaceId } = useWorkspace();
   const chat = useChat({
@@ -22,6 +38,17 @@ export function ChatPage({ onDraftCreated }: ChatPageProps) {
     activeWorkspaceId,
     onDraftCreated,
   });
+  const setComposerValue = chat.composer.setValue;
+
+  useEffect(() => {
+    const prefill = readPrefillPrompt(location.state);
+    if (prefill === null || appliedPrefillRef.current === prefill) {
+      return;
+    }
+    appliedPrefillRef.current = prefill;
+    setComposerValue([{ type: 'text', text: prefill }]);
+    navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
+  }, [location.pathname, location.search, location.state, navigate, setComposerValue]);
 
   const activeConversationId = chat.activeConversation?.id ?? null;
   const handleRename = useCallback(

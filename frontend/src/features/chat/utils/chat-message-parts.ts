@@ -39,48 +39,64 @@ export type MessageTokenPart = z.infer<typeof messageTokenPartSchema>;
 
 function toTokenPart(segment: TokenSegment): MessageTokenPart | null {
   const { trigger, item } = segment;
-  if (trigger === '/') {
-    const parsed = skillTokenDataSchema.safeParse(item.data);
-    const label = parsed.success ? parsed.data.slug : item.label;
+  const parsedSkill = skillTokenDataSchema.safeParse(item.data);
+  if (trigger === '/' || parsedSkill.success) {
+    const label = parsedSkill.success ? parsedSkill.data.slug : item.label;
     return {
       type: 'token',
       trigger: '/',
-      id: (parsed.success ? parsed.data.id : item.id).slice(0, 120),
+      id: (parsedSkill.success ? parsedSkill.data.id : item.id).slice(0, 120),
       label: label.slice(0, 255),
-      ...(parsed.success ? { icon: parsed.data.icon } : {}),
+      ...(parsedSkill.success ? { icon: parsedSkill.data.icon } : {}),
     };
   }
-  if (trigger === '@') {
-    const parsed = attachedContextFileSchema.safeParse(item.data);
-    const label = parsed.success ? parsed.data.file_name : item.label;
+  const parsedEntity = entityTokenDataSchema.safeParse(item.data);
+  const isEntityItem =
+    parsedEntity.success ||
+    item.type === 'contact' ||
+    item.type === 'product' ||
+    item.id.startsWith('contact:') ||
+    item.id.startsWith('product:');
+  if (isEntityItem) {
+    const kind = parsedEntity.success
+      ? parsedEntity.data.kind
+      : item.type === 'contact' || item.id.startsWith('contact:')
+        ? 'contact'
+        : 'product';
+    const label = parsedEntity.success ? parsedEntity.data.name : item.label;
     return {
       type: 'token',
       trigger: '@',
-      id: (parsed.success ? parsed.data.id : item.id).slice(0, 120),
+      id: (parsedEntity.success ? parsedEntity.data.id : item.id).slice(0, 120),
       label: label.slice(0, 255),
-      ...(parsed.success
+      kind,
+    };
+  }
+  const parsedFile = attachedContextFileSchema.safeParse(item.data);
+  if (trigger === '#' || parsedFile.success) {
+    const label = parsedFile.success ? parsedFile.data.file_name : item.label;
+    return {
+      type: 'token',
+      trigger: '#',
+      id: (parsedFile.success ? parsedFile.data.id : item.id).slice(0, 120),
+      label: label.slice(0, 255),
+      ...(parsedFile.success
         ? {
-            file_name: parsed.data.file_name.slice(0, 255),
+            file_name: parsedFile.data.file_name.slice(0, 255),
             mime_type:
-              parsed.data.mime_type !== null ? parsed.data.mime_type.slice(0, 120) : null,
-            source_type: parsed.data.source_type,
+              parsedFile.data.mime_type !== null ? parsedFile.data.mime_type.slice(0, 120) : null,
+            source_type: parsedFile.data.source_type,
           }
         : {}),
     };
   }
-  if (trigger === '#') {
-    const parsed = entityTokenDataSchema.safeParse(item.data);
-    const kind = parsed.success
-      ? parsed.data.kind
-      : item.type === 'contact'
-        ? 'contact'
-        : 'product';
-    const label = parsed.success ? parsed.data.name : item.label;
+  if (trigger === '@') {
+    const kind = item.type === 'contact' ? 'contact' : 'product';
     return {
       type: 'token',
-      trigger: '#',
-      id: (parsed.success ? parsed.data.id : item.id).slice(0, 120),
-      label: label.slice(0, 255),
+      trigger: '@',
+      id: item.id.slice(0, 120),
+      label: item.label.slice(0, 255),
       kind,
     };
   }

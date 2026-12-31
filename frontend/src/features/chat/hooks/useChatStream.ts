@@ -69,6 +69,7 @@ export function useChatStream({
   const abortRef = useRef<AbortController | null>(null);
   const activeRunIdRef = useRef<string | null>(null);
   const activeConversationIdRef = useRef<string | null>(null);
+  const pendingCancelRef = useRef(false);
   const lastSeqRef = useRef<number>(0);
   const traceStepsRef = useRef<readonly ChatTraceStep[]>([]);
   const reasoningStepsRef = useRef<readonly RunReasoningStep[]>([]);
@@ -98,6 +99,7 @@ export function useChatStream({
     abortActiveStream();
     activeRunIdRef.current = null;
     activeConversationIdRef.current = null;
+    pendingCancelRef.current = false;
     lastSeqRef.current = 0;
     draftNotifiedIdsRef.current.clear();
     setActiveRun(null);
@@ -123,10 +125,39 @@ export function useChatStream({
       afterSeq = 0,
     ) => {
       abortActiveStream();
-      const controller = new AbortController();
-      abortRef.current = controller;
       activeRunIdRef.current = runId;
       activeConversationIdRef.current = conversationId;
+      if (pendingCancelRef.current) {
+        pendingCancelRef.current = false;
+        setActiveRunId(runId);
+        setActiveStreamConversationId(conversationId);
+        setRunStatus('cancelled');
+        setStreamingText('');
+        setLiveAskUser(null);
+        setIsCancelling(true);
+        void cancelRun({ runId, workspaceId: activeWorkspaceId })
+          .then((updated) => {
+            if (activeRunIdRef.current !== runId) return;
+            setActiveRun(updated);
+            setRunStatus(updated.status);
+            setHasRunStarted(updated.started_at !== null);
+            onRunFinishedRef.current?.(updated.conversation_id, updated.status);
+          })
+          .catch((err: unknown) => {
+            if (activeRunIdRef.current !== runId) return;
+            setStreamError(
+              err instanceof Error ? err.message : 'Gagal membatalkan respons agen.',
+            );
+          })
+          .finally(() => {
+            if (activeRunIdRef.current === runId) {
+              setIsCancelling(false);
+            }
+          });
+        return;
+      }
+      const controller = new AbortController();
+      abortRef.current = controller;
       setActiveRunId(runId);
       setActiveStreamConversationId(conversationId);
       lastSeqRef.current = afterSeq;
@@ -185,6 +216,13 @@ export function useChatStream({
             }
             if (reduced.statusOverride !== null) {
               setRunStatus(reduced.statusOverride);
+            }
+            if (
+              event.event_type === 'run_failed' &&
+              typeof event.payload.error === 'string' &&
+              event.payload.error.trim() !== ''
+            ) {
+              setStreamError(event.payload.error);
             }
             if (reduced.askUserRequested !== null) {
               setLiveAskUser(reduced.askUserRequested);
@@ -250,7 +288,11 @@ export function useChatStream({
       setActiveStreamConversationId(run.conversation_id);
       setRunStatus(run.status);
       setHasRunStarted(run.started_at !== null);
-      setStreamError(null);
+      setStreamError(
+        run.status === 'failed' && run.error_message !== null && run.error_message.trim() !== ''
+          ? run.error_message
+          : null,
+      );
       lastSeqRef.current = 0;
       draftNotifiedIdsRef.current.clear();
       setLiveAskUser(null);
@@ -296,7 +338,11 @@ export function useChatStream({
       setActiveStreamConversationId(run.conversation_id);
       setRunStatus(run.status);
       setHasRunStarted(run.started_at !== null);
-      setStreamError(null);
+      setStreamError(
+        run.status === 'failed' && run.error_message !== null && run.error_message.trim() !== ''
+          ? run.error_message
+          : null,
+      );
       lastSeqRef.current = 0;
       draftNotifiedIdsRef.current.clear();
       setLiveAskUser(null);
@@ -338,11 +384,22 @@ export function useChatStream({
 
   const stopRun = useCallback(async () => {
     const runId = activeRunIdRef.current;
-    if (runId === null || isCancelling) {
+    if (runId === null) {
+      pendingCancelRef.current = true;
+      abortActiveStream();
+      setStreamError(null);
       return;
     }
+    if (isCancelling) {
+      return;
+    }
+    pendingCancelRef.current = false;
+    abortActiveStream();
     setIsCancelling(true);
     setStreamError(null);
+    setRunStatus('cancelled');
+    setStreamingText('');
+    setLiveAskUser(null);
     try {
       const updated = await cancelRun({
         runId,
@@ -351,12 +408,9 @@ export function useChatStream({
       if (activeRunIdRef.current !== runId) {
         return;
       }
-      abortActiveStream();
       setActiveRun(updated);
       setRunStatus(updated.status);
-      setStreamingText('');
       setHasRunStarted(updated.started_at !== null);
-      setLiveAskUser(null);
       onRunFinishedRef.current?.(updated.conversation_id, updated.status);
     } catch (err: unknown) {
       if (activeRunIdRef.current !== runId) {

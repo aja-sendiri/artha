@@ -194,7 +194,7 @@ describe('chat composer Bricka features (@, /, Tab autocomplete)', () => {
     const mixedValue: ComposerValue = [
       { type: 'token', trigger: '/', item: first[0]! },
       { type: 'text', text: ' ' },
-      { type: 'token', trigger: '@', item: { id: SAMPLE_FILE.id, label: SAMPLE_FILE.file_name } },
+      { type: 'token', trigger: '#', item: { id: SAMPLE_FILE.id, label: SAMPLE_FILE.file_name } },
     ];
     expect(extractSkillIdsFromValue(mixedValue)).toEqual([SAMPLE_SKILL.id]);
   });
@@ -204,6 +204,7 @@ describe('chat composer Bricka features (@, /, Tab autocomplete)', () => {
     let loadCount = 0;
     const trigger = createFileMentionTrigger({
       getWorkspaceId: () => activeWs,
+      loadDriveFiles: async () => [],
       loadFiles: async ({ workspaceId }) => {
         loadCount += 1;
         return {
@@ -229,7 +230,7 @@ describe('chat composer Bricka features (@, /, Tab autocomplete)', () => {
     expect(loadCount).toBe(2);
   });
 
-  test('extracts @file tokens and deduplicates with uploaded files', () => {
+  test('extracts #file tokens and deduplicates with uploaded files', () => {
     const fileA: AttachedContextFile = {
       id: SAMPLE_FILE.id,
       file_name: SAMPLE_FILE.file_name,
@@ -245,9 +246,9 @@ describe('chat composer Bricka features (@, /, Tab autocomplete)', () => {
     };
     const value: ComposerValue = [
       { type: 'text', text: 'Baca ' },
-      { type: 'token', trigger: '@', item: { id: fileA.id, label: fileA.file_name, data: fileA } },
+      { type: 'token', trigger: '#', item: { id: fileA.id, label: fileA.file_name, data: fileA } },
       { type: 'text', text: ' dan ' },
-      { type: 'token', trigger: '@', item: { id: fileB.id, label: fileB.file_name, data: fileB } },
+      { type: 'token', trigger: '#', item: { id: fileB.id, label: fileB.file_name, data: fileB } },
     ];
 
     const mentioned = extractMentionedContextFiles(value);

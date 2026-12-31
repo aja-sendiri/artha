@@ -584,7 +584,7 @@ describe('chat integration contracts, modes, and cards', () => {
       { type: 'text', text: ' baca ' },
       {
         type: 'token',
-        trigger: '@',
+        trigger: '#',
         item: {
           id: fileId,
           label: 'nota.xlsx',
@@ -600,7 +600,7 @@ describe('chat integration contracts, modes, and cards', () => {
       { type: 'text', text: ' kirim ke ' },
       {
         type: 'token',
-        trigger: '#',
+        trigger: '@',
         item: {
           id: `contact:${contactId}`,
           label: 'Marpell',
@@ -618,9 +618,34 @@ describe('chat integration contracts, modes, and cards', () => {
     expect(parts.map((part) => (part.type === 'token' ? `${part.trigger}${part.label}` : part.text))).toEqual([
       '/rekap-harian',
       ' baca ',
-      '@nota.xlsx',
+      '#nota.xlsx',
       ' kirim ke ',
-      '#Marpell',
+      '@Marpell',
+    ]);
+    const legacyContactParts = buildMessagePartsFromComposerValue([
+      {
+        type: 'token',
+        trigger: '#',
+        item: {
+          id: `contact:${contactId}`,
+          label: 'Marpell',
+          data: {
+            kind: 'contact',
+            id: contactId,
+            name: 'Marpell',
+            subtitle: 'Pelanggan',
+          },
+        },
+      },
+    ]);
+    expect(legacyContactParts).toEqual([
+      {
+        type: 'token',
+        trigger: '@',
+        id: contactId,
+        label: 'Marpell',
+        kind: 'contact',
+      },
     ]);
     expect(parseMessageDisplayParts([{ type: 'text', text: 'plain only' }])).toBeNull();
 

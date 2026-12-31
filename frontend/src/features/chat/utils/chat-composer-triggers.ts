@@ -7,6 +7,8 @@ import {
   type Trigger,
 } from '@mirayavandiepen/bricka';
 import { z } from 'zod';
+import googleDocsIcon from '@/assets/integrations/google-docs.svg';
+import googleSheetsIcon from '@/assets/integrations/google-sheets.svg';
 import {
   DEFAULT_SKILL_ICON,
   MAX_SKILLS_PER_MESSAGE,
@@ -24,6 +26,14 @@ import {
   type ContextFileResource,
 } from '@/features/chat/types/schema';
 import { formatFileSize } from '@/features/chat/utils/chat-commands';
+import {
+  resolveFileTokenType,
+  resolveGoogleDriveMentionMeta,
+} from '@/features/chat/utils/file-token-meta';
+import {
+  listGoogleDriveFiles,
+  type GoogleDriveFileResource,
+} from '@/features/files/api/googleWorkspaceFiles';
 
 const skillTokenDataSchema = z.object({
   id: z.uuid(),
@@ -171,8 +181,66 @@ function readFileIconMeta(item: ContextItem) {
   };
 }
 
-function toContextItem(file: ContextFileResource): ContextItem<AttachedContextFile> {
+function renderFileTokenIcon(item: ContextItem, sizeClassName: string) {
+  if (item.type === 'google-doc') {
+    return createElement('img', {
+      src: googleDocsIcon,
+      alt: '',
+      'aria-hidden': true,
+      className: `${sizeClassName} shrink-0 object-contain`,
+    });
+  }
+  if (item.type === 'google-sheet') {
+    return createElement('img', {
+      src: googleSheetsIcon,
+      alt: '',
+      'aria-hidden': true,
+      className: `${sizeClassName} shrink-0 object-contain`,
+    });
+  }
+  return createElement(FileTypeIcon, {
+    ...readFileIconMeta(item),
+    className: sizeClassName,
+  });
+}
+
+function toContextItem(
+  file: ContextFileResource,
+  linkedDriveFile?: GoogleDriveFileResource,
+): ContextItem<AttachedContextFile> {
   const sizeLabel = formatFileSize(file.file_size);
+  if (linkedDriveFile !== undefined) {
+    const driveMeta = resolveGoogleDriveMentionMeta(linkedDriveFile);
+    const payload: AttachedContextFile = {
+      id: file.id,
+      file_name: driveMeta.displayName,
+      mime_type: driveMeta.mimeType,
+      source_type: file.source_type,
+      size_bytes: file.file_size,
+    };
+    return {
+      id: file.id,
+      label: driveMeta.displayName,
+      type: driveMeta.tokenType,
+      description:
+        sizeLabel !== ''
+          ? `${driveMeta.serviceLabel} (${sizeLabel})`
+          : driveMeta.serviceLabel,
+      keywords: [
+        driveMeta.displayName,
+        linkedDriveFile.file_name,
+        file.file_name,
+        driveMeta.serviceLabel,
+      ],
+      icon: createElement('img', {
+        src: driveMeta.tokenType === 'google-sheet' ? googleSheetsIcon : googleDocsIcon,
+        alt: '',
+        'aria-hidden': true,
+        className: 'size-3.5 object-contain',
+      }),
+      data: payload,
+    };
+  }
   const typeLabel = file.source_type.toUpperCase();
   const payload: AttachedContextFile = {
     id: file.id,
@@ -184,7 +252,11 @@ function toContextItem(file: ContextFileResource): ContextItem<AttachedContextFi
   return {
     id: file.id,
     label: file.file_name,
-    type: 'file',
+    type: resolveFileTokenType({
+      fileName: file.file_name,
+      mimeType: file.mime_type,
+      sourceType: file.source_type,
+    }),
     description: sizeLabel !== '' ? `${typeLabel} (${sizeLabel})` : typeLabel,
     icon: createElement(FileTypeIcon, {
       fileName: file.file_name,
@@ -199,13 +271,15 @@ function toContextItem(file: ContextFileResource): ContextItem<AttachedContextFi
 export function createFileMentionTrigger(params: {
   readonly getWorkspaceId: () => string | null;
   readonly loadFiles?: typeof listContextFiles;
+  readonly loadDriveFiles?: typeof listGoogleDriveFiles;
 }): Trigger {
   let cachedWorkspaceId: string | null = null;
   let cachedItems: ContextItem<AttachedContextFile>[] | null = null;
   const loader = params.loadFiles ?? listContextFiles;
+  const driveLoader = params.loadDriveFiles ?? listGoogleDriveFiles;
 
   return {
-    char: '@',
+    char: '#',
     label: 'File Workspace',
     debounce: 150,
     emptyMessage: 'Belum ada file di workspace ini.',
@@ -215,12 +289,28 @@ export function createFileMentionTrigger(params: {
         return [];
       }
       if (cachedWorkspaceId !== workspaceId || cachedItems === null) {
-        const res = await loader({ workspaceId, signal });
+        const [filesRes, driveRes] = await Promise.allSettled([
+          loader({ workspaceId, signal }),
+          driveLoader(workspaceId, { signal }),
+        ]);
         if (signal.aborted || params.getWorkspaceId() !== workspaceId) {
           return [];
         }
+        if (filesRes.status !== 'fulfilled') {
+          return [];
+        }
+        const driveByContextId = new Map<string, GoogleDriveFileResource>();
+        if (driveRes.status === 'fulfilled') {
+          for (const driveFile of driveRes.value) {
+            if (driveFile.context_file_id !== null) {
+              driveByContextId.set(driveFile.context_file_id, driveFile);
+            }
+          }
+        }
         cachedWorkspaceId = workspaceId;
-        cachedItems = res.items.map(toContextItem);
+        cachedItems = filesRes.value.items.map((file) =>
+          toContextItem(file, driveByContextId.get(file.id)),
+        );
       }
       return fuzzyFilter(cachedItems, query);
     },
@@ -231,10 +321,7 @@ export function createFileMentionTrigger(params: {
         createElement(
           'span',
           { className: 'bricka-option-icon' },
-          createElement(FileTypeIcon, {
-            ...readFileIconMeta(item),
-            className: 'size-3.5',
-          }),
+          renderFileTokenIcon(item, 'size-3.5'),
         ),
         createElement(
           'div',
@@ -257,10 +344,7 @@ export function createFileMentionTrigger(params: {
       createElement(
         'span',
         { className: 'inline-flex items-center gap-1' },
-        createElement(FileTypeIcon, {
-          ...readFileIconMeta(item),
-          className: 'size-3 shrink-0',
-        }),
+        renderFileTokenIcon(item, 'size-3 shrink-0'),
         createElement('span', null, item.label),
       ),
   };
@@ -269,7 +353,7 @@ export function createFileMentionTrigger(params: {
 export function extractMentionedContextFiles(
   value: ComposerValue,
 ): AttachedContextFile[] {
-  const tokens = getTokens(value, '@');
+  const tokens = getTokens(value, '#');
   const files: AttachedContextFile[] = [];
   for (const token of tokens) {
     const parsed = attachedContextFileSchema.safeParse(token.data);
