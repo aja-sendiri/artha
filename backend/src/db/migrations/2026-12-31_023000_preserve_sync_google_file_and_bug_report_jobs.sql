@@ -16,6 +16,7 @@ alter table public.job_queue
   );
 
 -- @down
+delete from public.job_queue where job_type = 'sync_google_file';
 alter table public.job_queue drop constraint if exists job_queue_job_type_check;
 alter table public.job_queue
   add constraint job_queue_job_type_check
