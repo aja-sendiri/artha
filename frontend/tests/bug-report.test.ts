@@ -10,6 +10,11 @@ import {
 import {
   BugReportForm,
 } from '@/features/bug-report/components/bug-report-form';
+import { BugReportListFilter } from '@/features/bug-report/components/bug-report-list-filter';
+import {
+  BUG_REPORT_STATUS_FILTER_OPTIONS,
+  filterBugReports,
+} from '@/features/bug-report/utils/bug-report-filters';
 import {
   BugReportList,
   BugReportsEmptyState,
@@ -240,5 +245,102 @@ describe('bug-report components', () => {
     );
     expect(errorHtml).toContain('Gagal memuat.');
     expect(errorHtml).toContain('Coba lagi');
+  });
+});
+
+describe('bug-report list filters', () => {
+  const REPORTS: readonly BugReportResource[] = [
+    REPORT,
+    {
+      ...REPORT,
+      id: '70000000-0000-4000-8000-000000000002',
+      code: 'BUG-00002',
+      title: 'Email notifikasi terlambat',
+      description: 'Notifikasi masuk beberapa menit setelah aksi disetujui.',
+      category: 'email',
+      status: 'failed',
+      github_issue_number: null,
+      github_issue_url: null,
+      error_message: 'Gagal mengirim ke GitHub.',
+    },
+    {
+      ...REPORT,
+      id: '70000000-0000-4000-8000-000000000003',
+      code: 'BUG-00003',
+      title: 'Halaman laporan bug kosong',
+      description: 'Daftar laporan tidak tampil setelah memuat ulang halaman.',
+      status: 'queued',
+      github_issue_number: null,
+      github_issue_url: null,
+    },
+  ];
+
+  test('filters reports by status and keyword across code, title, and description', () => {
+    expect(filterBugReports(REPORTS, '', 'all')).toHaveLength(3);
+    expect(filterBugReports(REPORTS, '  ', 'all')).toHaveLength(3);
+    expect(filterBugReports(REPORTS, '', 'failed').map((item) => item.code)).toEqual(['BUG-00002']);
+    expect(filterBugReports(REPORTS, 'bug-00003', 'all').map((item) => item.id)).toEqual([
+      REPORTS[2]?.id,
+    ]);
+    expect(filterBugReports(REPORTS, 'NOTIFIKASI', 'failed').map((item) => item.code)).toEqual([
+      'BUG-00002',
+    ]);
+    expect(filterBugReports(REPORTS, 'memuat ulang', 'all').map((item) => item.code)).toEqual([
+      'BUG-00003',
+    ]);
+    expect(filterBugReports(REPORTS, 'tombol simpan', 'queued')).toEqual([]);
+    expect(filterBugReports(REPORTS, '', 'syncing')).toEqual([]);
+  });
+
+  test('offers all statuses plus an all-status option', () => {
+    expect(BUG_REPORT_STATUS_FILTER_OPTIONS.map((option) => option.value)).toEqual([
+      'all',
+      'queued',
+      'syncing',
+      'synced',
+      'failed',
+    ]);
+  });
+
+  test('renders search and status controls with accessible labels and active clear/reset actions', () => {
+    const idleHtml = renderToStaticMarkup(
+      createElement(BugReportListFilter, {
+        searchQuery: '',
+        onSearchQueryChange: () => undefined,
+        statusFilter: 'all',
+        onStatusFilterChange: () => undefined,
+        onResetFilters: () => undefined,
+      }),
+    );
+    expect(idleHtml).toContain('aria-label="Cari laporan bug"');
+    expect(idleHtml).toContain('aria-label="Filter status laporan bug"');
+    expect(idleHtml).not.toContain('aria-label="Hapus pencarian laporan bug"');
+    expect(idleHtml).not.toContain('aria-label="Reset filter"');
+
+    const activeHtml = renderToStaticMarkup(
+      createElement(BugReportListFilter, {
+        searchQuery: 'email',
+        onSearchQueryChange: () => undefined,
+        statusFilter: 'failed',
+        onStatusFilterChange: () => undefined,
+        onResetFilters: () => undefined,
+      }),
+    );
+    expect(activeHtml).toContain('aria-label="Hapus pencarian laporan bug"');
+    expect(activeHtml).toContain('aria-label="Reset filter"');
+    expect(activeHtml).toContain('min-h-11');
+    expect(activeHtml).not.toContain('—');
+  });
+
+  test('renders a filtered zero-result empty state with a reset action', () => {
+    const filteredHtml = renderToStaticMarkup(
+      createElement(BugReportsEmptyState, {
+        filtered: true,
+        onResetFilters: () => undefined,
+      }),
+    );
+    expect(filteredHtml).toContain('Tidak ada laporan yang cocok');
+    expect(filteredHtml).toContain('Reset pencarian');
+    expect(filteredHtml).not.toContain('Tulis laporan pertama');
   });
 });

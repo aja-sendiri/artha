@@ -52,22 +52,43 @@ export function BugReportsLoadingSkeleton() {
 
 export interface BugReportsEmptyStateProps {
   readonly onStartReport?: () => void;
+  readonly filtered?: boolean;
+  readonly onResetFilters?: (() => void) | undefined;
 }
 
-export function BugReportsEmptyState({ onStartReport }: BugReportsEmptyStateProps) {
+export function BugReportsEmptyState({
+  onStartReport,
+  filtered = false,
+  onResetFilters,
+}: BugReportsEmptyStateProps) {
   return (
     <Empty className="rounded-xl border border-dashed border-border bg-card py-12">
       <EmptyHeader>
         <EmptyMedia variant="icon">
           <BugIcon className="size-5" aria-hidden="true" />
         </EmptyMedia>
-        <EmptyTitle>Belum ada laporan bug</EmptyTitle>
+        <EmptyTitle>
+          {filtered ? 'Tidak ada laporan yang cocok' : 'Belum ada laporan bug'}
+        </EmptyTitle>
         <EmptyDescription>
-          Laporan yang Anda kirim melalui formulir di atas akan tampil di sini beserta status
-          dan tautan issue GitHub-nya.
+          {filtered
+            ? 'Coba ubah kata kunci pencarian atau filter status untuk melihat laporan lainnya.'
+            : 'Laporan yang Anda kirim melalui formulir di atas akan tampil di sini beserta status dan tautan issue GitHub-nya.'}
         </EmptyDescription>
       </EmptyHeader>
-      {onStartReport !== undefined ? (
+      {filtered && onResetFilters !== undefined ? (
+        <EmptyContent>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={onResetFilters}
+            className="min-h-11 cursor-pointer sm:min-h-9"
+          >
+            Reset pencarian
+          </Button>
+        </EmptyContent>
+      ) : null}
+      {!filtered && onStartReport !== undefined ? (
         <EmptyContent>
           <Button
             type="button"

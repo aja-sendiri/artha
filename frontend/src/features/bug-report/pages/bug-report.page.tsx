@@ -1,8 +1,13 @@
-import { useCallback, useRef } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { RefreshCwIcon } from 'lucide-react';
 import { PageHeader } from '@/components/custom/page-header';
 import { Button } from '@/components/ui/button';
 import { BugReportForm } from '@/features/bug-report/components/bug-report-form';
+import { BugReportListFilter } from '@/features/bug-report/components/bug-report-list-filter';
+import {
+  filterBugReports,
+  type BugReportStatusFilter,
+} from '@/features/bug-report/utils/bug-report-filters';
 import {
   BugReportList,
   BugReportsEmptyState,
@@ -17,6 +22,19 @@ export function BugReportPage() {
   const { items, showSkeleton, isRefreshing, loadError, retryLoad, submitReport, retryReport } =
     useBugReports(activeWorkspaceId);
   const formCardRef = useRef<HTMLDivElement | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState<BugReportStatusFilter>('all');
+
+  const filteredItems = useMemo(
+    () => filterBugReports(items, searchQuery, statusFilter),
+    [items, searchQuery, statusFilter],
+  );
+  const hasActiveFilter = statusFilter !== 'all' || searchQuery.trim() !== '';
+
+  const resetFilters = useCallback(() => {
+    setSearchQuery('');
+    setStatusFilter('all');
+  }, []);
 
   const focusForm = useCallback(() => {
     formCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -75,12 +93,24 @@ export function BugReportPage() {
           />
         ) : null}
 
+        {!showSkeleton && loadError === null && items.length > 0 ? (
+          <BugReportListFilter
+            searchQuery={searchQuery}
+            onSearchQueryChange={setSearchQuery}
+            statusFilter={statusFilter}
+            onStatusFilterChange={setStatusFilter}
+            onResetFilters={resetFilters}
+          />
+        ) : null}
+
         {showSkeleton ? (
           <BugReportsLoadingSkeleton />
         ) : loadError === null && items.length === 0 ? (
           <BugReportsEmptyState onStartReport={focusForm} />
-        ) : items.length > 0 ? (
-          <BugReportList items={items} onRetry={retryReport} />
+        ) : loadError === null && filteredItems.length === 0 && hasActiveFilter ? (
+          <BugReportsEmptyState filtered onResetFilters={resetFilters} />
+        ) : filteredItems.length > 0 ? (
+          <BugReportList items={filteredItems} onRetry={retryReport} />
         ) : null}
       </section>
     </div>
