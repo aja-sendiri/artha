@@ -169,14 +169,14 @@ describe('contact email', () => {
 });
 
 describe('owner email', () => {
-  test('sends the notification with Artha OTP-style card and records the message id', async () => {
+  test('sends the notification with the keyboard-character Artha card and records the message id', async () => {
     const env = setup();
     await env.run(OWNER_PAYLOAD);
     expect(env.sent[0]?.to).toBe('owner@example.com');
-    expect(env.sent[0]?.html).toContain('artha-logo.png');
-    expect(env.sent[0]?.html).toContain('border-radius:16px');
-    expect(env.sent[0]?.html).toContain('linear-gradient(90deg,#115ab2');
-    expect(env.sent[0]?.html).toContain('Notifikasi otomatis dari Artha.');
+    expect(env.sent[0]?.html).toContain('Pemberitahuan otomatis dari Artha');
+    expect(env.sent[0]?.html).toContain('Courier New');
+    expect(env.sent[0]?.html).toContain('border:2px solid #1054ad');
+    expect(env.sent[0]?.html).not.toContain('artha-logo.png');
     expect(env.ownerSent).toEqual(['<message-1>']);
   });
 

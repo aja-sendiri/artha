@@ -84,7 +84,7 @@ describe('email rich HTML sanitizer & renderer', () => {
     expect(personalStyled).toContain('color:#1155cc');
   });
 
-  test('renders richHtml cleanly in both personal Gmail-style and system Artha OTP-style layouts', () => {
+  test('renders richHtml cleanly in both personal Gmail-style and keyboard-character Artha layouts', () => {
     const systemRendered = renderEmailHtml({
       sender: 'Artha',
       title: 'Email terkirim',
@@ -92,9 +92,9 @@ describe('email rich HTML sanitizer & renderer', () => {
       richHtml: '<p>Halo <strong>Dico</strong></p><script>bad()</script>',
     });
     expect(systemRendered).toContain('<strong>Dico</strong>');
-    expect(systemRendered).toContain('artha-logo.png');
-    expect(systemRendered).toContain('prefers-color-scheme: dark');
-    expect(systemRendered).toContain('linear-gradient(90deg,#115ab2');
+    expect(systemRendered).toContain('Pemberitahuan otomatis dari Artha');
+    expect(systemRendered).toContain('Courier New');
+    expect(systemRendered).not.toContain('artha-logo.png');
     expect(systemRendered).not.toContain('<script');
 
     const personalRendered = renderPersonalEmailHtml({
