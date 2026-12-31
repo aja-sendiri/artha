@@ -50,4 +50,4 @@ Verified directly from `https://www.rtecn.space/r/registry.json` and `https://ww
 - `editorcn` `radix-nova` static-renderer bundle: `https://www.rtecn.space/r/styles/radix-nova/static-renderer.json`
 - `editorcn` GitHub repository & MIT license: `https://github.com/shadcn-labs/editorcn`
 - Artha frontend config: `frontend/components.json`, `frontend/package.json`
-- Artha approval edit & email flow: `frontend/src/features/approvals/components/approval-edit-form.tsx`, `frontend/src/features/approvals/components/approval-payload-preview.tsx`, `backend/src/modules/approvals/approvals.request.ts`, `backend/src/modules/approvals/approvals-edit.ts`, `backend/src/jobs/handlers/send-email.content.ts`, `backend/src/lib/email-layout.ts`
+- Artha approval edit & email flow: `frontend/src/features/approvals/components/approval-edit-form.tsx`, `frontend/src/features/approvals/components/approval-payload-preview.tsx`, `backend/src/modules/approvals/approvals.request.ts`, `backend/src/modules/approvals/approvals.edit.ts`, `backend/src/jobs/handlers/send-email.content.ts`, `backend/src/lib/email-layout.ts`
