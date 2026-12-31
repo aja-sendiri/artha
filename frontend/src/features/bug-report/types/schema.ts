@@ -29,6 +29,37 @@ export const BUG_CATEGORY_OPTIONS: ReadonlyArray<{
   { value: 'other', label: 'Lainnya' },
 ];
 
+export const BUG_PAGE_OPTIONS: ReadonlyArray<{
+  readonly value: string;
+  readonly label: string;
+}> = [
+  { value: '/dashboard', label: 'Dasbor (/dashboard)' },
+  { value: '/chat', label: 'Obrolan AI (/chat)' },
+  { value: '/approvals', label: 'Persetujuan (/approvals)' },
+  { value: '/inventory', label: 'Inventaris (/inventory)' },
+  { value: '/files', label: 'Berkas (/files)' },
+  { value: '/scheduled-tasks', label: 'Tugas Terjadwal (/scheduled-tasks)' },
+  { value: '/notifications', label: 'Notifikasi (/notifications)' },
+  { value: '/skills', label: 'Keahlian (/skills)' },
+  { value: '/settings', label: 'Pengaturan (/settings)' },
+  { value: '/bug-report', label: 'Laporkan Bug (/bug-report)' },
+  { value: 'custom', label: 'Halaman lainnya...' },
+];
+
+export function resolveBugReportPageUrl(selectedPage: string, customPage: string): string | null {
+  if (selectedPage !== 'custom') {
+    return selectedPage.slice(0, 500);
+  }
+  const trimmed = customPage.trim();
+  if (trimmed === '') {
+    return readBugReportContext().page_url;
+  }
+  if (trimmed.startsWith('http://') || trimmed.startsWith('https://') || trimmed.startsWith('/')) {
+    return trimmed.slice(0, 500);
+  }
+  return `/${trimmed}`.slice(0, 500);
+}
+
 export const bugReportResourceSchema = z.object({
   id: z.uuid(),
   code: z.string().min(1),

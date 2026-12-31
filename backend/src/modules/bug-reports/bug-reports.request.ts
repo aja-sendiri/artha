@@ -38,7 +38,13 @@ const pageUrlSchema = optionalContextSchema.pipe(
   z
     .string()
     .max(MAX_BUG_REPORT_PAGE_URL_CHARS, 'URL halaman maksimal 500 karakter.')
-    .refine((value) => value.startsWith('http://') || value.startsWith('https://'), 'URL halaman tidak valid.')
+    .refine(
+      (value) =>
+        value.startsWith('http://') ||
+        value.startsWith('https://') ||
+        value.startsWith('/'),
+      'URL atau path halaman tidak valid.',
+    )
     .nullable(),
 );
 

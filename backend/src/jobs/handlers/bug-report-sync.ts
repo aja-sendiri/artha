@@ -283,6 +283,30 @@ export function createBugReportSyncJobHandler(
             contentType: screenshot.mimeType,
           };
     let failedCount = 0;
+    const attachmentLabel =
+      screenshot !== null
+        ? `${screenshot.fileName} (terlampir)`
+        : report.screenshot_file_name !== null
+          ? `${report.screenshot_file_name} (belum dapat dilampirkan)`
+          : null;
+    const emailDetails = [
+      { label: 'Kode Laporan', value: report.code, tone: 'accent' as const, mono: true },
+      { label: 'Kategori', value: CATEGORY_LABELS[report.category] },
+      { label: 'Dilaporkan', value: report.created_at },
+      ...(report.page_url !== null
+        ? [
+            {
+              label: 'Halaman',
+              value: report.page_url,
+              href:
+                report.page_url.startsWith('http://') || report.page_url.startsWith('https://')
+                  ? report.page_url
+                  : undefined,
+            },
+          ]
+        : []),
+      ...(attachmentLabel !== null ? [{ label: 'Lampiran', value: attachmentLabel }] : []),
+    ];
     for (const [index, to] of recipients.entries()) {
       try {
         await send({
@@ -292,9 +316,17 @@ export function createBugReportSyncJobHandler(
           text: content.text,
           html: renderEmailHtml({
             sender: 'Artha',
-            title: content.subject,
-            text: content.text,
-            art: 'message',
+            badge: 'Laporan Bug',
+            title: report.title,
+            subtitle: `Laporan bug ${report.code} sudah dibuat sebagai issue GitHub.`,
+            details: emailDetails,
+            textHeading: 'Deskripsi',
+            text: report.description,
+            action: {
+              label: `Buka Issue GitHub #${issue.number}`,
+              href: issue.url,
+            },
+            footerNote: `ID Permintaan: ${report.request_id}`,
           }),
           messageKey: `${job.id}:${index}`,
           ...(attachment === null ? {} : { attachments: [attachment] }),

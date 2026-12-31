@@ -110,9 +110,9 @@ async function sendOwnerEmail(
     text: context.body,
     html: renderEmailHtml({
       sender: 'Artha',
+      badge: 'Notifikasi',
       title: context.title,
       text: context.body,
-      art: 'message',
     }),
     messageKey: job.id,
   });

@@ -4,6 +4,7 @@ import {
   createBugReportRequestId,
   hasBugReportFormErrors,
   readBugReportContext,
+  resolveBugReportPageUrl,
   validateBugReportFields,
   validateBugReportScreenshot,
   type BugReportCategory,
@@ -44,6 +45,8 @@ export function useBugReportForm({
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [category, setCategory] = useState<BugReportCategory>('other');
+  const [selectedPage, setSelectedPage] = useState<string>('/dashboard');
+  const [customPage, setCustomPage] = useState<string>('');
   const [touched, setTouched] = useState({ title: false, description: false });
   const [submitted, setSubmitted] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -132,7 +135,7 @@ export function useBugReportForm({
         title: title.trim(),
         description: description.trim(),
         category,
-        page_url: context.page_url,
+        page_url: resolveBugReportPageUrl(selectedPage, customPage),
         user_agent: context.user_agent,
         request_id: requestId,
         screenshot,
@@ -143,6 +146,8 @@ export function useBugReportForm({
         setTitle('');
         setDescription('');
         setCategory('other');
+        setSelectedPage('/dashboard');
+        setCustomPage('');
         setScreenshot(null);
         setScreenshotError(null);
         setTouched({ title: false, description: false });
@@ -158,13 +163,36 @@ export function useBugReportForm({
         setServerError(result.error);
       }
     },
-    [category, description, hasErrors, isRefreshing, onSubmit, requestId, screenshot, title],
+    [
+      category,
+      customPage,
+      description,
+      hasErrors,
+      isRefreshing,
+      onSubmit,
+      requestId,
+      screenshot,
+      selectedPage,
+      title,
+    ],
   );
+
+  const handleSelectedPageChange = useCallback((next: string) => {
+    setSelectedPage(next);
+    setServerError(null);
+  }, []);
+
+  const handleCustomPageChange = useCallback((next: string) => {
+    setCustomPage(next);
+    setServerError(null);
+  }, []);
 
   return {
     title,
     description,
     category,
+    selectedPage,
+    customPage,
     screenshot,
     titleMaxLength: BUG_TITLE_MAX,
     descriptionMaxLength: BUG_DESCRIPTION_MAX,
@@ -177,6 +205,8 @@ export function useBugReportForm({
     handleTitleChange,
     handleDescriptionChange,
     handleCategoryChange,
+    handleSelectedPageChange,
+    handleCustomPageChange,
     handleScreenshotChange,
     handleScreenshotRemove,
     handleTitleBlur,

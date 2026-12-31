@@ -23,6 +23,7 @@ import type { UseBugReportFormParams } from '@/features/bug-report/hooks/useBugR
 import { useBugReportForm } from '@/features/bug-report/hooks/useBugReportForm';
 import {
   BUG_CATEGORY_OPTIONS,
+  BUG_PAGE_OPTIONS,
   BUG_SCREENSHOT_ACCEPT,
   BUG_SCREENSHOT_MAX_BYTES,
 } from '@/features/bug-report/types/schema';
@@ -206,6 +207,39 @@ export function BugReportForm(params: BugReportFormProps) {
             </Select>
             <p className="text-xs text-muted-foreground">
               Pilih area yang paling dekat dengan kendala yang Anda alami.
+            </p>
+          </div>
+
+          <div className="grid gap-1.5">
+            <FieldLabel htmlFor="bug-report-page">Halaman tempat error terjadi</FieldLabel>
+            <Select
+              value={form.selectedPage}
+              onValueChange={(value) => form.handleSelectedPageChange(value)}
+            >
+              <SelectTrigger id="bug-report-page" className="min-h-11 w-full sm:min-h-9">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {BUG_PAGE_OPTIONS.map((option) => (
+                  <SelectItem key={option.value} value={option.value}>
+                    {option.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {form.selectedPage === 'custom' ? (
+              <Input
+                id="bug-report-custom-page"
+                value={form.customPage}
+                maxLength={500}
+                placeholder="Contoh: /approvals atau https://artha.app/..."
+                onChange={(event) => form.handleCustomPageChange(event.target.value)}
+                aria-label="Path atau URL halaman tempat error terjadi"
+                className="mt-1 min-h-11 sm:min-h-9"
+              />
+            ) : null}
+            <p className="text-xs text-muted-foreground">
+              Bantu tim developer mengetahui di halaman mana kendala ini muncul.
             </p>
           </div>
 

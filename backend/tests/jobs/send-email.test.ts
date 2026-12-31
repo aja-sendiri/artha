@@ -169,14 +169,15 @@ describe('contact email', () => {
 });
 
 describe('owner email', () => {
-  test('sends the notification with the keyboard-character Artha card and records the message id', async () => {
+  test('sends the notification with the structured Artha card and records the message id', async () => {
     const env = setup();
     await env.run(OWNER_PAYLOAD);
     expect(env.sent[0]?.to).toBe('owner@example.com');
-    expect(env.sent[0]?.html).toContain('Pemberitahuan otomatis dari Artha');
-    expect(env.sent[0]?.html).toContain('Courier New');
-    expect(env.sent[0]?.html).toContain('border:2px solid #1054ad');
-    expect(env.sent[0]?.html).not.toContain('artha-logo.png');
+    expect(env.sent[0]?.html).toContain('Notifikasi otomatis dari Artha.');
+    expect(env.sent[0]?.html).toContain('Notifikasi');
+    expect(env.sent[0]?.html).toContain('artha-card');
+    expect(env.sent[0]?.html).toContain('artha-logo.png');
+    expect(env.sent[0]?.html).not.toContain('&#9670;');
     expect(env.ownerSent).toEqual(['<message-1>']);
   });
 
@@ -232,15 +233,15 @@ describe('buildContactEmail', () => {
     ).toBe('Halo');
   });
 
-  test('designs personal contact email cleanly without blue card, ASCII art, or Artha footer', () => {
+  test('designs contact email with structured Artha card, escaped sender, and no ASCII art', () => {
     const order = buildContactEmail(makeContact({ owner_name: 'Budi <b>&' }));
     expect(order?.html).toContain('Budi &lt;b&gt;&amp;');
     expect(order?.html).not.toContain('Budi <b>');
     expect(order?.html).toContain('10 kg x Rp85.000');
     expect(order?.html).toContain('Rp850.000');
-    expect(order?.html).not.toContain('linear-gradient');
-    expect(order?.html).not.toContain('artha-logo.png');
-    expect(order?.html).not.toContain('melalui Artha');
+    expect(order?.html).toContain('linear-gradient');
+    expect(order?.html).toContain('artha-logo.png');
+    expect(order?.html).toContain('melalui Artha.');
     expect(order?.html).not.toContain('&#9670;');
     const message = buildContactEmail(
       makeContact({
@@ -251,9 +252,9 @@ describe('buildContactEmail', () => {
     );
     expect(message?.subject).toBe('Pesan dari Budi Santoso');
     expect(message?.html).toContain('&lt;img src=x onerror=alert(1)&gt;');
-    expect(message?.html).not.toContain('<img');
+    expect(message?.html).not.toContain('<img src=x');
     expect(message?.html).not.toContain('Workspace Utama');
-    expect(message?.html).not.toContain('melalui Artha');
+    expect(message?.html).toContain('Dikirim oleh <strong>Budi Santoso</strong> melalui Artha.');
   });
 
   test('derives plain text when email_body_html is provided without email_body', () => {
