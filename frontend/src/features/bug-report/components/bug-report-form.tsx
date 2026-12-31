@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { BugIcon, CheckCircle2Icon, ImageUpIcon, InfoIcon, XIcon } from 'lucide-react';
 import { FieldLabel } from '@/components/custom/field-label';
+import { RichTextMessageField } from '@/components/custom/rich-text-message-field';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
@@ -18,7 +19,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { Textarea } from '@/components/ui/textarea';
 import type { UseBugReportFormParams } from '@/features/bug-report/hooks/useBugReportForm';
 import { useBugReportForm } from '@/features/bug-report/hooks/useBugReportForm';
 import {
@@ -145,27 +145,15 @@ export function BugReportForm(params: BugReportFormProps) {
           </div>
 
           <div className="grid gap-1.5">
-            <div className="flex items-center justify-between gap-2">
-              <FieldLabel htmlFor="bug-report-description" required>
-                Deskripsi bug
-              </FieldLabel>
-              <span className="text-xs text-muted-foreground">
-                {form.description.length}/{form.descriptionMaxLength}
-              </span>
-            </div>
-            <Textarea
+            <RichTextMessageField
               id="bug-report-description"
-              value={form.description}
-              maxLength={form.descriptionMaxLength}
-              rows={6}
+              label="Deskripsi bug"
+              valueHtml={form.descriptionHtml}
+              valueText={form.description}
+              onChange={form.handleDescriptionRichChange}
               placeholder="Ceritakan langkah yang Anda lakukan, apa yang diharapkan, dan apa yang terjadi."
-              onChange={(event) => form.handleDescriptionChange(event.target.value)}
-              onBlur={form.handleDescriptionBlur}
-              aria-invalid={form.descriptionError !== null}
-              aria-describedby={
-                form.descriptionError !== null ? 'bug-report-description-error' : undefined
-              }
-              className="min-h-28"
+              maxLength={form.descriptionMaxLength}
+              disabled={form.isSaving || params.isRefreshing}
               required
             />
             {form.descriptionError !== null ? (

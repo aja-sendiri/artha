@@ -44,6 +44,7 @@ export function useBugReportForm({
   const onSubmittedRef = useRef(onSubmitted);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
+  const [descriptionHtml, setDescriptionHtml] = useState('');
   const [category, setCategory] = useState<BugReportCategory>('other');
   const [selectedPage, setSelectedPage] = useState<string>('/dashboard');
   const [customPage, setCustomPage] = useState<string>('');
@@ -85,6 +86,15 @@ export function useBugReportForm({
     setDescription(value);
     setServerError(null);
   }, []);
+
+  const handleDescriptionRichChange = useCallback(
+    (next: { readonly text: string; readonly html: string }) => {
+      setDescription(next.text);
+      setDescriptionHtml(next.html);
+      setServerError(null);
+    },
+    [],
+  );
 
   const handleTitleBlur = useCallback(() => {
     setTouched((prev) => ({ ...prev, title: true }));
@@ -145,6 +155,7 @@ export function useBugReportForm({
       if (result.ok) {
         setTitle('');
         setDescription('');
+        setDescriptionHtml('');
         setCategory('other');
         setSelectedPage('/dashboard');
         setCustomPage('');
@@ -190,6 +201,7 @@ export function useBugReportForm({
   return {
     title,
     description,
+    descriptionHtml,
     category,
     selectedPage,
     customPage,
@@ -204,6 +216,7 @@ export function useBugReportForm({
     lastCreated,
     handleTitleChange,
     handleDescriptionChange,
+    handleDescriptionRichChange,
     handleCategoryChange,
     handleSelectedPageChange,
     handleCustomPageChange,
