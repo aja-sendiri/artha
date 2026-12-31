@@ -6,6 +6,7 @@ import {
   handleConnectGoogleWorkspace,
   handleCreateGoogleWorkspaceAuthUrl,
   handleDisconnectGoogleWorkspace,
+  handleDownloadGoogleDriveFile,
   handleGetGoogleWorkspaceStatus,
   handleIssueGooglePickerToken,
   handleLinkGoogleDriveFiles,
@@ -33,6 +34,7 @@ googleWorkspaceRoute.delete('/', requireAuthStrict, rateLimitByUser, handleDisco
 googleWorkspaceRoute.patch('/settings', requireAuthStrict, rateLimitByUser, handleUpdateGoogleWorkspaceSettings);
 googleWorkspaceRoute.post('/picker-token', requireAuthStrict, rateLimitByUser, handleIssueGooglePickerToken);
 googleWorkspaceRoute.get('/files', requireAuth, handleListGoogleDriveFiles);
+googleWorkspaceRoute.get('/files/:id/download', requireAuth, rateLimitByUser, handleDownloadGoogleDriveFile);
 googleWorkspaceRoute.post('/files/link', requireAuthStrict, rateLimitByUser, handleLinkGoogleDriveFiles);
 googleWorkspaceRoute.post('/files/:id/sync', requireAuthStrict, rateLimitByUser, handleTriggerGoogleDriveFileSync);
 googleWorkspaceRoute.delete('/files/:id', requireAuthStrict, rateLimitByUser, handleUnlinkGoogleDriveFile);

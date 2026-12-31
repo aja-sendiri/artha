@@ -2,6 +2,10 @@ import type { Context } from 'hono';
 import { successResponse } from '../../helpers/response.js';
 import type { AuthVariables } from '../../middleware/auth.js';
 import {
+  buildContentDispositionAttachment,
+  downloadGoogleDriveFile,
+} from './google-workspace.download.js';
+import {
   parseConnectBody,
   parseGoogleFileIdParam,
   parseLinkFilesBody,
@@ -104,4 +108,16 @@ export async function handleUnlinkGoogleDriveFile(c: AppContext) {
   const fileId = parseGoogleFileIdParam(c);
   await unlinkGoogleDriveFile(c.get('user').id, workspaceId, fileId);
   return successResponse(c, null, 'Tautan file Google Drive dilepas.');
+}
+
+export async function handleDownloadGoogleDriveFile(c: AppContext) {
+  const workspaceId = parseWorkspaceIdQuery(c);
+  const fileId = parseGoogleFileIdParam(c);
+  const result = await downloadGoogleDriveFile(c.get('user').id, workspaceId, fileId);
+  return c.body(new Uint8Array(result.bytes), 200, {
+    'Content-Type': result.mimeType,
+    'Content-Disposition': buildContentDispositionAttachment(result.fileName),
+    'Cache-Control': 'no-store',
+    'X-Content-Type-Options': 'nosniff',
+  });
 }

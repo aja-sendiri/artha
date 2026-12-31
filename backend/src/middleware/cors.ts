@@ -5,4 +5,5 @@ export const corsMiddleware = cors({
   origin: env.frontendUrl,
   allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   allowHeaders: ['Content-Type', 'Authorization', 'X-Workspace-Id'],
+  exposeHeaders: ['Content-Disposition'],
 });
