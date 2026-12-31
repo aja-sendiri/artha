@@ -11,6 +11,7 @@ export interface ExecutableDraftRow {
   readonly total_amount: number | string | null;
   readonly contact_id: string | null;
   readonly status: ApprovalStatus;
+  readonly updated_at?: string | undefined;
 }
 
 export interface TransactionUpsertInput {

@@ -254,13 +254,13 @@ export function getRunStatusMeta(status: ScheduledTaskRunStatus): {
     return { label: 'Berjalan', className: 'bg-primary/10 text-primary border-primary/20' };
   }
   if (status === 'completed') {
-    return { label: 'Selesai', className: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20' };
+    return { label: 'Selesai', className: 'bg-success-soft text-success-soft-foreground border-success-border' };
   }
   if (status === 'failed') {
     return { label: 'Gagal', className: 'bg-destructive/10 text-destructive border-destructive/20' };
   }
   if (status === 'skipped') {
-    return { label: 'Dilewati', className: 'bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/20' };
+    return { label: 'Dilewati', className: 'bg-warning-soft text-warning-soft-foreground border-warning-border' };
   }
   return { label: 'Dibatalkan', className: 'bg-muted text-muted-foreground border-border' };
 }

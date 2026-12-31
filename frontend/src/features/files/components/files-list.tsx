@@ -1,4 +1,5 @@
 import { DownloadIcon, Trash2Icon } from 'lucide-react';
+import { ListStack } from '@/components/custom/list-item-card';
 import { StatusBadge } from '@/components/custom/status-badge';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
@@ -10,7 +11,6 @@ import {
 import { FileRowMobile } from '@/features/files/components/file-row-mobile';
 import { FileSourceIcon } from '@/features/files/components/file-source-icon';
 import {
-  FILE_FAILED_HINT,
   formatFileFullDateTime,
   formatFileRelativeDate,
   getFileStatusBadgeConfig,
@@ -21,6 +21,7 @@ export interface FilesListProps {
   readonly items: readonly ContextFileResource[];
   readonly downloadingId: string | null;
   readonly deletingId: string | null;
+  readonly onSelect: (file: ContextFileResource) => void;
   readonly onDownload: (file: ContextFileResource) => void;
   readonly onRequestDelete: (file: ContextFileResource) => void;
 }
@@ -29,6 +30,7 @@ export function FilesList({
   items,
   downloadingId,
   deletingId,
+  onSelect,
   onDownload,
   onRequestDelete,
 }: FilesListProps) {
@@ -57,24 +59,28 @@ export function FilesList({
               return (
                 <tr
                   key={file.id}
-                  className="transition-colors duration-150 hover:bg-muted/30 motion-reduce:transition-none"
+                  className="group transition-colors duration-150 motion-reduce:transition-none"
                 >
                   <td className="px-4 py-3">
-                    <div className="flex min-w-0 items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() => onSelect(file)}
+                      className="flex w-full min-w-0 cursor-pointer items-center gap-3 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
                       <FileSourceIcon sourceType={file.source_type} />
                       <div className="flex min-w-0 flex-col gap-0.5">
-                        <span title={file.file_name} className="truncate font-medium text-foreground">
+                        <span
+                          title={file.file_name}
+                          className="truncate font-medium text-foreground transition-colors duration-150 group-hover:text-primary motion-reduce:transition-none"
+                        >
                           {file.file_name}
                         </span>
                         <span className="text-xs text-muted-foreground tabular-nums">
                           {formatFriendlyFileType(file.file_name, file.mime_type)} ·{' '}
                           {formatFileSize(file.file_size) || '-'}
                         </span>
-                        {file.ai_status === 'failed' ? (
-                          <span className="text-xs text-muted-foreground">{FILE_FAILED_HINT}</span>
-                        ) : null}
                       </div>
-                    </div>
+                    </button>
                   </td>
                   <td className="px-4 py-3">
                     <StatusBadge status={statusConfig.status} label={statusConfig.label} />
@@ -120,17 +126,18 @@ export function FilesList({
         </table>
       </div>
 
-      <div className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card lg:hidden">
+      <ListStack className="lg:hidden">
         {items.map((file) => (
           <FileRowMobile
             key={file.id}
             file={file}
             isBusy={downloadingId === file.id || deletingId === file.id}
+            onSelect={onSelect}
             onDownload={onDownload}
             onRequestDelete={onRequestDelete}
           />
         ))}
-      </div>
+      </ListStack>
     </>
   );
 }

@@ -11,7 +11,7 @@ export interface ContextFileResource {
   readonly workspace_id: string | null;
   readonly file_name: string;
   readonly source_type: ContextSourceType;
-  readonly storage_path: string | null;
+  readonly has_storage_file: boolean;
   readonly mime_type: string | null;
   readonly file_size: number | null;
   readonly content_hash: string;
@@ -58,7 +58,7 @@ export function toContextFileResource(row: ContextFileRowDto): ContextFileResour
     workspace_id: row.workspace_id,
     file_name: row.file_name,
     source_type: row.source_type,
-    storage_path: row.storage_path,
+    has_storage_file: row.storage_path !== null && row.storage_path.trim() !== '',
     mime_type: row.mime_type,
     file_size: parseNumeric(row.file_size),
     content_hash: row.content_hash,

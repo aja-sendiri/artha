@@ -3,12 +3,21 @@ import { AppException } from '../../exceptions/app-exception.js';
 import { getJobQueue } from '../../jobs/job-queue.js';
 import { decryptSecret, encryptSecret } from '../../lib/crypto.js';
 import {
+  consumeOAuthStateNonceDurable,
+  generateOAuthStateNonce,
+  type OAuthStateNonceConsumer,
+} from '../../lib/oauth-state-nonce.js';
+import {
   buildGoogleAuthUrl,
   exchangeGoogleCode,
   hasGmailReadonlyScope,
   isGoogleConfigured,
   revokeGoogleToken,
 } from '../../lib/google-oauth.js';
+import {
+  shouldRevokeGoogleProjectGrant,
+  type GoogleRevokeGuard,
+} from '../../lib/google-revoke-guard.js';
 import type { AuthRepository } from '../auth/auth.dto.js';
 import { supabaseAuthRepository } from '../auth/auth.service.js';
 import type {
@@ -35,7 +44,12 @@ export { supabaseGmailMessagesRepository, supabaseGmailRepository };
 type AuditRecorder = Pick<AuthRepository, 'recordAuditLog'>;
 
 const STATE_TTL_MS = 10 * 60 * 1000;
-const stateSchema = z.object({ user_id: z.string(), expires_at: z.number() });
+const stateSchema = z.object({
+  user_id: z.string(),
+  purpose: z.literal('gmail'),
+  expires_at: z.number(),
+  nonce: z.string().min(1),
+});
 
 const googleClient: GoogleClient = {
   exchangeCode: exchangeGoogleCode,
@@ -58,17 +72,35 @@ function assertConfigured(): void {
   }
 }
 
-function isValidState(state: string, userId: string): boolean {
+async function isValidState(
+  state: string,
+  userId: string,
+  consumeNonce: OAuthStateNonceConsumer,
+): Promise<boolean> {
   try {
     const parsed = stateSchema.parse(JSON.parse(decryptSecret(state)));
-    return parsed.user_id === userId && parsed.expires_at > Date.now();
+    if (
+      parsed.user_id !== userId ||
+      parsed.purpose !== 'gmail' ||
+      parsed.expires_at <= Date.now()
+    ) {
+      return false;
+    }
+    return await consumeNonce(parsed.nonce, parsed.expires_at, 'gmail', userId);
   } catch {
     return false;
   }
 }
 
 export function createGmailState(userId: string, expiresAt = Date.now() + STATE_TTL_MS): string {
-  return encryptSecret(JSON.stringify({ user_id: userId, expires_at: expiresAt }));
+  return encryptSecret(
+    JSON.stringify({
+      user_id: userId,
+      purpose: 'gmail',
+      expires_at: expiresAt,
+      nonce: generateOAuthStateNonce(),
+    }),
+  );
 }
 
 export function createGmailAuthUrl(userId: string): string {
@@ -89,9 +121,10 @@ export async function connectGmail(
   repo: GmailRepository = supabaseGmailRepository,
   google: GoogleClient = googleClient,
   audit: AuditRecorder = supabaseAuthRepository,
+  consumeNonce: OAuthStateNonceConsumer = consumeOAuthStateNonceDurable,
 ): Promise<GmailConnectionDto> {
   assertConfigured();
-  if (!isValidState(input.state, userId)) {
+  if (!(await isValidState(input.state, userId, consumeNonce))) {
     throw new AppException(400, 'Sesi koneksi Gmail tidak valid atau kedaluwarsa. Silakan ulangi.');
   }
 
@@ -134,6 +167,7 @@ export async function disconnectGmail(
   repo: GmailRepository = supabaseGmailRepository,
   google: GoogleClient = googleClient,
   audit: AuditRecorder = supabaseAuthRepository,
+  shouldRevoke: GoogleRevokeGuard = shouldRevokeGoogleProjectGrant,
 ): Promise<void> {
   const connection = await repo.find(userId);
   if (connection === null) return;
@@ -146,6 +180,10 @@ export async function disconnectGmail(
     event: 'gmail_disconnected',
     metadata: { email: connection.email },
   });
+  const canRevoke = await shouldRevoke(userId, 'gmail');
+  if (!canRevoke) {
+    return;
+  }
   try {
     await google.revokeToken(decryptSecret(connection.refresh_token_encrypted));
   } catch (error: unknown) {

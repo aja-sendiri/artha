@@ -192,28 +192,26 @@ export function SkillDetailBody({
           />
         </div>
 
-        {!skill.is_builtin ? (
-          <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-muted/35 px-4 py-3">
-            <div className="min-w-0">
-              <label
-                htmlFor={`detail-toggle-${skill.id}`}
-                className="text-sm font-medium text-foreground"
-              >
-                Aktif di Chat AI
-              </label>
-              <p className="text-xs text-muted-foreground">
-                Muncul pada saran perintah &quot;/&quot;.
-              </p>
-            </div>
-            <Switch
-              id={`detail-toggle-${skill.id}`}
-              checked={skill.is_enabled}
-              disabled={isToggling}
-              onCheckedChange={(checked) => onToggleEnabled(skill, checked)}
-              className="disabled:cursor-not-allowed"
-            />
+        <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-muted/35 px-4 py-3">
+          <div className="min-w-0">
+            <label
+              htmlFor={`detail-toggle-${skill.id}`}
+              className="text-sm font-medium text-foreground"
+            >
+              Aktif di Chat AI
+            </label>
+            <p className="text-xs text-muted-foreground">
+              Muncul pada saran perintah &quot;/&quot;.
+            </p>
           </div>
-        ) : null}
+          <Switch
+            id={`detail-toggle-${skill.id}`}
+            checked={skill.is_enabled}
+            disabled={isToggling}
+            onCheckedChange={(checked) => onToggleEnabled(skill, checked)}
+            className="disabled:cursor-not-allowed"
+          />
+        </div>
 
         <div className="grid gap-1.5">
           <div className="flex items-center justify-between gap-2">
@@ -244,7 +242,7 @@ export function SkillDetailBody({
         </div>
 
         {contentError !== null ? (
-          <p role="alert" className="text-xs font-medium text-red-800 dark:text-red-200">
+          <p role="alert" className="text-xs font-medium text-destructive-soft-foreground">
             {contentError}
           </p>
         ) : null}
@@ -304,7 +302,7 @@ export function SkillDetailBody({
             variant="destructive"
             disabled={isSaving}
             onClick={() => onDelete(skill)}
-            className="min-h-11 w-full cursor-pointer text-red-800 hover:bg-destructive/15 disabled:pointer-events-auto disabled:cursor-not-allowed dark:text-red-200 dark:hover:bg-destructive/25 sm:min-h-9"
+            className="min-h-11 w-full cursor-pointer text-destructive-soft-foreground hover:bg-destructive/15 disabled:pointer-events-auto disabled:cursor-not-allowed dark:hover:bg-destructive/25 sm:min-h-9"
           >
             <Trash2Icon className="size-4" aria-hidden="true" />
             Hapus

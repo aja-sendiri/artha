@@ -27,7 +27,7 @@ export function NotificationSettingsSection() {
           </div>
           <Badge
             variant="outline"
-            className="shrink-0 border-emerald-200 bg-emerald-50 whitespace-nowrap text-emerald-700 dark:border-emerald-800/60 dark:bg-emerald-950/60 dark:text-emerald-300"
+            className="shrink-0 border-success-border bg-success-soft whitespace-nowrap text-success-soft-foreground"
           >
             Aktif
           </Badge>

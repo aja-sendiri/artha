@@ -43,6 +43,7 @@ export interface ChatComposerPrimitiveProps {
   readonly placeholder: string;
   readonly disabled?: boolean;
   readonly isStreaming?: boolean;
+  readonly stopDisabled?: boolean;
   readonly submitDisabled?: boolean;
   readonly value: ComposerValue;
   readonly onValueChange: (value: ComposerValue) => void;
@@ -68,6 +69,7 @@ export function ChatComposerPrimitive({
   placeholder,
   disabled = false,
   isStreaming = false,
+  stopDisabled = false,
   submitDisabled = false,
   value,
   onValueChange,
@@ -303,10 +305,11 @@ export function ChatComposerPrimitive({
               type="button"
               variant="secondary"
               size="icon"
+              disabled={stopDisabled}
               onClick={onStop}
               aria-label="Hentikan respons"
               className={cn(
-                'shrink-0 cursor-pointer rounded-full border border-border bg-card text-foreground shadow-2xs transition-[background-color,color,border-color] duration-200 ease-in-out motion-reduce:transition-none hover:bg-muted',
+                'shrink-0 cursor-pointer rounded-full border border-border bg-card text-foreground shadow-2xs transition-[background-color,color,border-color] duration-200 ease-in-out motion-reduce:transition-none hover:bg-muted disabled:cursor-not-allowed',
                 touchFriendly ? 'min-h-11 min-w-11' : 'size-8',
               )}
             >

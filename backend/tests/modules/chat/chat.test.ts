@@ -17,6 +17,7 @@ import { createChatRouter } from '../../../src/modules/chat/chat.route.js';
 import {
   cancelRunInTransaction,
   enqueueMessageRunInTransaction,
+  getConversationDetail,
 } from '../../../src/modules/chat/chat.service.js';
 
 const OWNER_ID = '11111111-1111-4111-8111-111111111111';
@@ -1401,5 +1402,214 @@ describe('chat HTTP module and SSE replay', () => {
     );
     expect(cancelledWait?.status).toBe('cancelled');
     expect(cancelSqlQueries[0]).toContain("'waiting_input'");
+  });
+
+  test('getConversationDetail hydrates latest run tool calls, reasoning steps, and live draft statuses', async () => {
+    const draftId = '66666666-6666-4666-8666-666666666666';
+    const otherDraftId = '77777777-7777-4777-8777-777777777777';
+    const nowIso = new Date().toISOString();
+    const seenDraftRequests: Array<{
+      ids: readonly string[];
+      userId: string;
+      workspaceId: string;
+    }> = [];
+
+    const stubRepo: ChatRepository = {
+      async createConversation() { throw new Error('unused'); },
+      async listConversations() { return []; },
+      async findConversationById(id, userId, workspaceId) {
+        if (id === CONV_ID && userId === OWNER_ID && workspaceId === WORKSPACE_A) {
+          return {
+            id: CONV_ID,
+            user_id: OWNER_ID,
+            workspace_id: WORKSPACE_A,
+            title: 'Uji Muat Atomik',
+            status: 'active',
+            metadata: {},
+            created_at: nowIso,
+            updated_at: nowIso,
+          };
+        }
+        return null;
+      },
+      async listMessages() { return []; },
+      async findLatestRunForConversation() {
+        return {
+          id: RUN_ID,
+          conversation_id: CONV_ID,
+          user_id: OWNER_ID,
+          workspace_id: WORKSPACE_A,
+          trigger_message_id: MSG_ID,
+          assistant_message_id: null,
+          status: 'completed',
+          provider: 'openai-compatible',
+          model: 'test-model',
+          steps_used: 2,
+          input_tokens: 10,
+          output_tokens: 20,
+          error_message: null,
+          idempotency_key: 'run:hydrate-1',
+          metadata: {},
+          started_at: nowIso,
+          completed_at: nowIso,
+          cancelled_at: null,
+          created_at: nowIso,
+          updated_at: nowIso,
+        };
+      },
+      async findExistingRunByIdempotencyKey() { return null; },
+      async countRunsSince() { return 0; },
+      async enqueueMessageRunAtomic() { throw new Error('unused'); },
+      async findRunById() { return null; },
+      async listToolCallsForRun() {
+        return [
+          {
+            id: 'tc-1',
+            run_id: RUN_ID,
+            user_id: OWNER_ID,
+            workspace_id: WORKSPACE_A,
+            tool_call_id: 'call-1',
+            tool_name: 'create_action_draft',
+            step_number: 1,
+            status: 'completed',
+            args: {},
+            result_summary: { draft_id: draftId, status: 'pending_review' },
+            error_message: null,
+            latency_ms: 15,
+            created_at: nowIso,
+          },
+          {
+            id: 'tc-2',
+            run_id: RUN_ID,
+            user_id: OWNER_ID,
+            workspace_id: WORKSPACE_A,
+            tool_call_id: 'call-2',
+            tool_name: 'create_action_draft',
+            step_number: 2,
+            status: 'failed',
+            args: {},
+            result_summary: { draft_id: otherDraftId, status: 'pending_review' },
+            error_message: 'Gagal',
+            latency_ms: 5,
+            created_at: nowIso,
+          },
+        ];
+      },
+      async listDraftStatusesByIds(ids, userId, workspaceId) {
+        seenDraftRequests.push({ ids, userId, workspaceId });
+        return {
+          [draftId]: { status: 'approved', execution_error: null },
+        };
+      },
+      async cancelRun() { return null; },
+      async listRunEventsAfter() {
+        return [
+          {
+            id: 'ev-1',
+            run_id: RUN_ID,
+            user_id: OWNER_ID,
+            workspace_id: WORKSPACE_A,
+            seq: 1,
+            event_type: 'step_completed',
+            payload: { step_number: 1, reasoning: 'Menyiapkan draf email.' },
+            created_at: nowIso,
+          },
+        ];
+      },
+    };
+
+    const detail = await getConversationDetail(CONV_ID, OWNER_ID, WORKSPACE_A, 50, stubRepo);
+    expect(detail.latestRunToolCalls).toHaveLength(2);
+    expect(detail.latestRunReasoningSteps).toEqual([
+      { step_number: 1, text: 'Menyiapkan draf email.' },
+    ]);
+    expect(seenDraftRequests).toEqual([
+      { ids: [draftId], userId: OWNER_ID, workspaceId: WORKSPACE_A },
+    ]);
+    expect(detail.draftStatuses).toEqual({
+      [draftId]: { status: 'approved', execution_error: null },
+    });
+  });
+
+  test('getConversationDetail hydrates draft_statuses for Google Workspace draft tools', async () => {
+    const gwDraftId = '88888888-8888-4888-8888-888888888888';
+    const nowIso = new Date().toISOString();
+    const stubRepo: ChatRepository = {
+      async createConversation() { throw new Error('unused'); },
+      async listConversations() { return []; },
+      async findConversationById() {
+        return {
+          id: CONV_ID,
+          user_id: OWNER_ID,
+          workspace_id: WORKSPACE_A,
+          title: 'GW Hydrate',
+          status: 'active',
+          metadata: {},
+          created_at: nowIso,
+          updated_at: nowIso,
+        };
+      },
+      async listMessages() { return []; },
+      async findLatestRunForConversation() {
+        return {
+          id: RUN_ID,
+          conversation_id: CONV_ID,
+          user_id: OWNER_ID,
+          workspace_id: WORKSPACE_A,
+          trigger_message_id: MSG_ID,
+          assistant_message_id: null,
+          status: 'completed',
+          provider: 'openai-compatible',
+          model: 'test-model',
+          steps_used: 1,
+          input_tokens: 1,
+          output_tokens: 1,
+          error_message: null,
+          idempotency_key: 'run:gw-hydrate',
+          metadata: {},
+          started_at: nowIso,
+          completed_at: nowIso,
+          cancelled_at: null,
+          created_at: nowIso,
+          updated_at: nowIso,
+        };
+      },
+      async findExistingRunByIdempotencyKey() { return null; },
+      async countRunsSince() { return 0; },
+      async enqueueMessageRunAtomic() { throw new Error('unused'); },
+      async findRunById() { return null; },
+      async listToolCallsForRun() {
+        return [
+          {
+            id: 'tc-gw',
+            run_id: RUN_ID,
+            user_id: OWNER_ID,
+            workspace_id: WORKSPACE_A,
+            tool_call_id: 'call-gw',
+            tool_name: 'draft_google_sheet_update_range',
+            step_number: 1,
+            status: 'completed',
+            args: {},
+            result_summary: { draft_id: gwDraftId, status: 'pending_review' },
+            error_message: null,
+            latency_ms: 10,
+            created_at: nowIso,
+          },
+        ];
+      },
+      async listDraftStatusesByIds(ids) {
+        expect(ids).toEqual([gwDraftId]);
+        return {
+          [gwDraftId]: { status: 'executed', execution_error: null },
+        };
+      },
+      async cancelRun() { return null; },
+      async listRunEventsAfter() { return []; },
+    };
+
+    const detail = await getConversationDetail(CONV_ID, OWNER_ID, WORKSPACE_A, 50, stubRepo);
+    expect(detail.draftStatuses).toEqual({
+      [gwDraftId]: { status: 'executed', execution_error: null },
+    });
   });
 });

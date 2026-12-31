@@ -1,4 +1,5 @@
 import { apiRequest } from '@/lib/api-client';
+import type { MessageDisplayPart } from '../utils/chat-message-parts';
 import {
   isEnqueueMessageResource,
   type AgentMode,
@@ -12,6 +13,9 @@ export interface EnqueueMessageParams {
   readonly mode?: AgentMode;
   readonly contextFileIds?: readonly string[];
   readonly skillIds?: readonly string[];
+  readonly productIds?: readonly string[];
+  readonly contactIds?: readonly string[];
+  readonly parts?: readonly MessageDisplayPart[];
   readonly workspaceId?: string | null;
   readonly signal?: AbortSignal;
 }
@@ -32,6 +36,15 @@ export async function enqueueMessage(
   }
   if (params.skillIds !== undefined && params.skillIds.length > 0) {
     bodyPayload.skill_ids = params.skillIds;
+  }
+  if (params.productIds !== undefined && params.productIds.length > 0) {
+    bodyPayload.product_ids = params.productIds;
+  }
+  if (params.contactIds !== undefined && params.contactIds.length > 0) {
+    bodyPayload.contact_ids = params.contactIds;
+  }
+  if (params.parts !== undefined && params.parts.length > 0) {
+    bodyPayload.parts = params.parts;
   }
 
   return apiRequest('/api/chat/messages', isEnqueueMessageResource, {

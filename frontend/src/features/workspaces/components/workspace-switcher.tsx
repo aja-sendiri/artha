@@ -49,7 +49,6 @@ export function WorkspaceSwitcher() {
       : error !== null
         ? 'Gagal memuat'
         : 'Pilih Workspace';
-  const activeSubtitle = activeWorkspace?.is_default ? 'Utama' : 'Workspace';
 
   return (
     <>
@@ -71,13 +70,13 @@ export function WorkspaceSwitcher() {
                 <div className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden pr-1.5 pl-2.5 whitespace-nowrap transition-[opacity,max-width,padding] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none group-data-[collapsible=icon]:pointer-events-none group-data-[collapsible=icon]:max-w-0 group-data-[collapsible=icon]:px-0 group-data-[collapsible=icon]:opacity-0">
                   {loading && activeWorkspace === null ? (
                     <div className="flex flex-1 flex-col gap-1">
-                      <Skeleton className="h-3 w-16" />
-                      <Skeleton className="h-3.5 w-24" />
+                      <Skeleton className="h-3 w-16 motion-reduce:animate-none" />
+                      <Skeleton className="h-3.5 w-24 motion-reduce:animate-none" />
                     </div>
                   ) : (
                     <div className="grid min-w-0 flex-1 text-left text-sm leading-tight">
                       <span className="truncate text-xs text-muted-foreground">
-                        {activeSubtitle}
+                        Workspace
                       </span>
                       <span className="truncate font-heading font-semibold text-sidebar-foreground">
                         {activeLabel}

@@ -1,6 +1,12 @@
 import { DetailGrid, DetailItem } from '@/components/custom/detail-item';
-import { Badge } from '@/components/ui/badge';
-import type { ActionDraft } from '@/features/approvals/types/schema';
+import { ApprovalGoogleCalendarPreview } from '@/features/approvals/components/approval-google-calendar-preview';
+import { ApprovalGoogleWorkspacePreview } from '@/features/approvals/components/approval-google-workspace-preview';
+import { SafeRichText } from '@/features/approvals/components/safe-rich-text';
+import {
+  isGoogleCalendarActionType,
+  isGoogleWorkspaceActionType,
+  type ActionDraft,
+} from '@/features/approvals/types/schema';
 import {
   formatRupiahId,
   parsePayloadPreview,
@@ -9,6 +15,25 @@ import {
 
 export interface ApprovalPayloadPreviewProps {
   readonly draft: ActionDraft;
+}
+
+const PAYLOAD_FIELD_LABELS: Record<string, string> = {
+  subject: 'Subjek',
+  email_subject: 'Subjek email',
+  to: 'Kepada',
+  cc: 'CC',
+  bcc: 'BCC',
+  channel: 'Kanal',
+  due_date: 'Jatuh tempo',
+  note: 'Catatan',
+  notes: 'Catatan',
+  reason: 'Alasan',
+};
+
+function formatPayloadFieldLabel(rawKey: string): string {
+  return Object.hasOwn(PAYLOAD_FIELD_LABELS, rawKey)
+    ? (PAYLOAD_FIELD_LABELS[rawKey] ?? rawKey)
+    : rawKey.replace(/_/g, ' ');
 }
 
 function resolveItemTitle(item: ParsedPayloadItem, index: number): string {
@@ -87,19 +112,40 @@ function renderLineItems(items: readonly ParsedPayloadItem[]) {
 }
 
 export function ApprovalPayloadPreview({ draft }: ApprovalPayloadPreviewProps) {
+  if (isGoogleWorkspaceActionType(draft.action_type)) {
+    return <ApprovalGoogleWorkspacePreview draft={draft} />;
+  }
+  if (isGoogleCalendarActionType(draft.action_type)) {
+    return <ApprovalGoogleCalendarPreview draft={draft} />;
+  }
+
   const parsed = parsePayloadPreview(draft.payload);
 
   if (draft.action_type === 'followup_message') {
+    const metaParts = [
+      parsed.channel !== null ? `Via ${parsed.channel}` : null,
+      parsed.recipient !== null ? `Kepada ${parsed.recipient}` : null,
+    ].filter((part): part is string => part !== null);
+
     return (
       <div className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          {parsed.channel !== null && <Badge variant="outline">Kanal: {parsed.channel}</Badge>}
-          {parsed.recipient !== null && (
-            <span className="text-xs text-muted-foreground">Kepada: {parsed.recipient}</span>
+        {metaParts.length > 0 && (
+          <p className="text-xs text-muted-foreground">{metaParts.join(' · ')}</p>
+        )}
+        <div className="flex flex-col gap-2 rounded-lg border border-border bg-muted/35 p-3 text-sm leading-relaxed text-foreground">
+          {parsed.emailSubject !== null && (
+            <div className="border-b border-border/70 pb-2">
+              <span className="text-xs text-muted-foreground">Subjek</span>
+              <p className="font-medium text-foreground">{parsed.emailSubject}</p>
+            </div>
           )}
-        </div>
-        <div className="rounded-lg border border-border bg-muted/40 p-3 text-sm leading-relaxed text-foreground whitespace-pre-wrap break-words">
-          {parsed.message ?? draft.summary ?? 'Isi pesan tindak lanjut belum tersedia.'}
+          {parsed.messageHtml !== null ? (
+            <SafeRichText html={parsed.messageHtml} />
+          ) : (
+            <span className="whitespace-pre-wrap break-words">
+              {parsed.message ?? draft.summary ?? 'Isi pesan tindak lanjut belum tersedia.'}
+            </span>
+          )}
         </div>
         {draft.details.length > 0 && (
           <DetailGrid>
@@ -117,7 +163,11 @@ export function ApprovalPayloadPreview({ draft }: ApprovalPayloadPreviewProps) {
         {parsed.fallbackEntries.length > 0 && (
           <DetailGrid>
             {parsed.fallbackEntries.map((entry) => (
-              <DetailItem key={entry.key} label={entry.key} value={entry.value} />
+              <DetailItem
+                key={entry.key}
+                label={formatPayloadFieldLabel(entry.key)}
+                value={entry.value}
+              />
             ))}
           </DetailGrid>
         )}
@@ -126,6 +176,8 @@ export function ApprovalPayloadPreview({ draft }: ApprovalPayloadPreviewProps) {
   }
 
   const isStockAdjustment = draft.action_type === 'stock_adjustment';
+  const hasEmailPreview =
+    parsed.emailSubject !== null || parsed.emailBody !== null || parsed.emailBodyHtml !== null;
   const hasMetadata =
     parsed.referenceNo !== null ||
     parsed.contactName !== null ||
@@ -162,6 +214,26 @@ export function ApprovalPayloadPreview({ draft }: ApprovalPayloadPreviewProps) {
       {parsed.items.length > 0 &&
         (isStockAdjustment ? renderStockItems(parsed.items) : renderLineItems(parsed.items))}
 
+      {hasEmailPreview && (
+        <div className="flex flex-col gap-2 rounded-lg border border-border bg-muted/40 p-3">
+          {parsed.emailSubject !== null && (
+            <DetailItem label="Subjek email" value={parsed.emailSubject} fullWidth />
+          )}
+          {(parsed.emailBodyHtml !== null || parsed.emailBody !== null) && (
+            <div className="flex min-w-0 flex-col gap-1">
+              <span className="text-xs text-muted-foreground">Isi email</span>
+              <div className="text-sm leading-relaxed text-foreground">
+                {parsed.emailBodyHtml !== null ? (
+                  <SafeRichText html={parsed.emailBodyHtml} />
+                ) : (
+                  <span className="whitespace-pre-wrap break-words">{parsed.emailBody}</span>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
       {draft.details.length > 0 && (
         <DetailGrid>
           {draft.details.map((detail) => (
@@ -179,12 +251,17 @@ export function ApprovalPayloadPreview({ draft }: ApprovalPayloadPreviewProps) {
       {parsed.fallbackEntries.length > 0 && (
         <DetailGrid>
           {parsed.fallbackEntries.map((entry) => (
-            <DetailItem key={entry.key} label={entry.key} value={entry.value} />
+            <DetailItem
+              key={entry.key}
+              label={formatPayloadFieldLabel(entry.key)}
+              value={entry.value}
+            />
           ))}
         </DetailGrid>
       )}
 
       {!hasMetadata &&
+        !hasEmailPreview &&
         parsed.items.length === 0 &&
         draft.details.length === 0 &&
         parsed.fallbackEntries.length === 0 && (

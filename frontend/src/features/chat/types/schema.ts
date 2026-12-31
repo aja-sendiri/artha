@@ -105,20 +105,30 @@ export const toolCallResourceSchema = z.object({
 
 export type ToolCallResource = z.infer<typeof toolCallResourceSchema>;
 
-export const conversationDetailResourceSchema = z.object({
-  conversation: conversationResourceSchema,
-  messages: z.array(chatMessageResourceSchema),
-  latest_run: agentRunResourceSchema.nullable(),
-  session_allowed_action_types: z.array(z.string()).optional(),
+export const chatDraftStatusSnapshotSchema = z.object({
+  status: z.string().min(1),
+  execution_error: z.string().nullable().optional().default(null),
 });
 
-export type ConversationDetailResource = z.infer<typeof conversationDetailResourceSchema>;
+export type ChatDraftStatusSnapshot = z.infer<typeof chatDraftStatusSnapshotSchema>;
 
 export const runReasoningStepSchema = z.object({
   step_number: z.number().int().positive(),
   text: z.string().min(1),
 });
 export type RunReasoningStep = z.infer<typeof runReasoningStepSchema>;
+
+export const conversationDetailResourceSchema = z.object({
+  conversation: conversationResourceSchema,
+  messages: z.array(chatMessageResourceSchema),
+  latest_run: agentRunResourceSchema.nullable(),
+  latest_run_tool_calls: z.array(toolCallResourceSchema).optional(),
+  latest_run_reasoning_steps: z.array(runReasoningStepSchema).optional(),
+  draft_statuses: z.record(z.string(), chatDraftStatusSnapshotSchema).optional(),
+  session_allowed_action_types: z.array(z.string()).optional(),
+});
+
+export type ConversationDetailResource = z.infer<typeof conversationDetailResourceSchema>;
 
 export const runDetailResourceSchema = z.object({
   run: agentRunResourceSchema,
@@ -178,6 +188,8 @@ export interface ChatDraftSummary {
   readonly title: string | null;
   readonly summary: string | null;
   readonly status?: string | null;
+  readonly executionError?: string | null;
+  readonly statusResolved?: boolean;
   readonly duplicateWarning?: string | null;
   readonly autoApproved?: boolean;
 }
@@ -210,7 +222,7 @@ export const contextFileResourceSchema = z.object({
   workspace_id: z.string().nullable(),
   file_name: z.string(),
   source_type: contextSourceTypeSchema,
-  storage_path: z.string().nullable(),
+  has_storage_file: z.boolean().optional().default(false),
   mime_type: z.string().nullable(),
   file_size: z.number().nullable(),
   content_hash: z.string(),

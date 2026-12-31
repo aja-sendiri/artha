@@ -514,7 +514,7 @@ describe('agent run orchestrator', () => {
   test('sanitizes upstream LLM errors on failure and records run_failed', async () => {
     const envFake = createFakeEnvironment();
     const model = new MockLanguageModelV4({
-      doGenerate: async () => {
+      doStream: async () => {
         const err = new Error('Boom sk-super-secret https://internal.example.com');
         throw Object.assign(err, { statusCode: 429 });
       },

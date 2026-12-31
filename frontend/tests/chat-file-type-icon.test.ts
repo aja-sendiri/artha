@@ -14,7 +14,7 @@ function makeFile(overrides: Partial<ContextFileResource>): ContextFileResource 
     workspace_id: 'ws-1',
     file_name: 'dokumen.bin',
     source_type: 'chat_text',
-    storage_path: 'u/ws-1/dokumen.bin',
+    has_storage_file: true,
     mime_type: null,
     file_size: 1024,
     content_hash: 'a'.repeat(64),

@@ -287,6 +287,34 @@ export const supabaseContextsRepository: ContextsRepository = {
     return Array.isArray(data) && data.length > 0;
   },
 
+  async updateSnapshot(id, userId, workspaceId, patch) {
+    const supabase = getSupabaseAdmin();
+    const { data, error } = await supabase
+      .from('context_files')
+      .update({
+        file_name: patch.file_name,
+        storage_path: patch.storage_path,
+        mime_type: patch.mime_type,
+        file_size: patch.file_size,
+        content_hash: patch.content_hash,
+        ai_status: patch.ai_status,
+        ai_extracted_json: patch.ai_extracted_json,
+        ai_confidence: patch.ai_confidence,
+        error_message: patch.error_message,
+      })
+      .eq('id', id)
+      .eq('user_id', userId)
+      .eq('workspace_id', workspaceId)
+      .select(CONTEXT_FILE_COLUMNS)
+      .maybeSingle();
+
+    if (error !== null) {
+      throwSanitizedContextsDbError('updateSnapshot', error);
+    }
+
+    return data === null ? null : parseRow(data);
+  },
+
   async uploadToStorage(path: string, bytes: Uint8Array, mimeType: string): Promise<void> {
     const supabase = getSupabaseAdmin();
     const { error } = await supabase.storage

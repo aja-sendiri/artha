@@ -7,6 +7,7 @@ export interface ContactEmailContext {
   readonly payload: Record<string, unknown>;
   readonly total_amount: number | null;
   readonly workspace_name: string;
+  readonly owner_name?: string | null | undefined;
   readonly contact_name: string | null;
   readonly contact_email: string | null;
   readonly owner_email: string | null;

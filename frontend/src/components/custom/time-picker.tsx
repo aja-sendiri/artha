@@ -234,7 +234,7 @@ export function TimePicker({
             size="icon"
             disabled={disabled}
             aria-label="Pilih jam dan menit"
-            className="size-8 cursor-pointer text-muted-foreground hover:text-foreground disabled:cursor-not-allowed sm:size-7"
+            className="size-11 cursor-pointer text-muted-foreground hover:text-foreground disabled:cursor-not-allowed sm:size-7"
           >
             <ClockIcon className="size-4" />
           </Button>
@@ -263,7 +263,7 @@ export function TimePicker({
                     type="button"
                     onClick={() => onChange({ hour: value, minute })}
                     className={cn(
-                      'min-h-9 cursor-pointer rounded-md font-mono text-sm tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-8',
+                      'min-h-11 cursor-pointer rounded-md font-mono text-sm tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-8',
                       selected
                         ? 'bg-primary font-semibold text-primary-foreground'
                         : 'text-foreground hover:bg-accent hover:text-accent-foreground',
@@ -292,7 +292,7 @@ export function TimePicker({
                       setOpen(false);
                     }}
                     className={cn(
-                      'min-h-9 cursor-pointer rounded-md font-mono text-sm tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-8',
+                      'min-h-11 cursor-pointer rounded-md font-mono text-sm tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-8',
                       selected
                         ? 'bg-primary font-semibold text-primary-foreground'
                         : 'text-foreground hover:bg-accent hover:text-accent-foreground',

@@ -1,79 +1,76 @@
 import { useCallback } from 'react';
-import { debounce, parseAsString, parseAsStringLiteral, useQueryStates } from 'nuqs';
+import {
+  DEFAULT_LIMIT,
+  DEFAULT_PAGE,
+  STANDARD_PAGE_LIMITS,
+  createEnumFilterParser,
+  createLimitParser,
+  pageParser,
+  searchQueryParser,
+  useListQueryState,
+} from '@/lib/url-state';
 import type { SkillStatusFilter } from '@/features/skills/utils/skill-filters';
 
 const SKILL_STATUS_VALUES = ['all', 'enabled', 'disabled'] as const;
-const SEARCH_DEBOUNCE_MS = 250;
+export type SkillsPageLimit = (typeof STANDARD_PAGE_LIMITS)[number];
 
 export const skillsUrlParsers = {
-  q: parseAsString.withDefault(''),
-  status: parseAsStringLiteral(SKILL_STATUS_VALUES).withDefault('all'),
+  q: searchQueryParser,
+  status: createEnumFilterParser(SKILL_STATUS_VALUES, 'all'),
+  page: pageParser,
+  limit: createLimitParser(STANDARD_PAGE_LIMITS, DEFAULT_LIMIT),
 };
 
 export interface UseSkillsUrlStateResult {
   readonly searchQuery: string;
   readonly statusFilter: SkillStatusFilter;
+  readonly page: number;
+  readonly limit: SkillsPageLimit;
   readonly hasActiveFilter: boolean;
   readonly setSearchQuery: (nextQuery: string, immediate?: boolean) => void;
   readonly setStatusFilter: (nextStatus: SkillStatusFilter) => void;
+  readonly setPage: (nextPage: number) => void;
+  readonly setLimit: (nextLimit: SkillsPageLimit) => void;
   readonly resetFilters: () => void;
 }
 
 export function useSkillsUrlState(): UseSkillsUrlStateResult {
-  const [state, setStates] = useQueryStates(skillsUrlParsers, {
-    history: 'replace',
-    shallow: true,
-    clearOnDefault: true,
-  });
+  const { state, setSearch, setPage, setLimit, setFilters } = useListQueryState(skillsUrlParsers);
 
   const searchQuery = state.q;
   const statusFilter: SkillStatusFilter = state.status;
+  const page = state.page;
+  const limit: SkillsPageLimit = state.limit;
   const hasActiveFilter = statusFilter !== 'all' || searchQuery.trim() !== '';
-
-  const setSearchQuery = useCallback(
-    (nextQuery: string, immediate = false) => {
-      const shouldFlush = immediate || nextQuery.trim() === '';
-      void setStates(
-        { q: nextQuery },
-        {
-          history: 'replace',
-          shallow: true,
-          limitUrlUpdates: shouldFlush ? undefined : debounce(SEARCH_DEBOUNCE_MS),
-        },
-      );
-    },
-    [setStates],
-  );
 
   const setStatusFilter = useCallback(
     (nextStatus: SkillStatusFilter) => {
-      void setStates(
-        { status: nextStatus },
-        {
-          history: 'replace',
-          shallow: true,
-        },
-      );
+      setFilters({ status: nextStatus });
     },
-    [setStates],
+    [setFilters],
+  );
+
+  const handleLimitChange = useCallback(
+    (nextLimit: SkillsPageLimit) => {
+      setLimit(nextLimit);
+    },
+    [setLimit],
   );
 
   const resetFilters = useCallback(() => {
-    void setStates(
-      { q: '', status: 'all' },
-      {
-        history: 'replace',
-        shallow: true,
-      },
-    );
-  }, [setStates]);
+    setFilters({ q: '', status: 'all', page: DEFAULT_PAGE });
+  }, [setFilters]);
 
   return {
     searchQuery,
     statusFilter,
+    page,
+    limit,
     hasActiveFilter,
-    setSearchQuery,
+    setSearchQuery: setSearch,
     setStatusFilter,
+    setPage,
+    setLimit: handleLimitChange,
     resetFilters,
   };
 }

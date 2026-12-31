@@ -1,5 +1,6 @@
 import { ExternalLinkIcon } from 'lucide-react';
 import { Link } from 'react-router';
+import { env } from '@/config/env';
 import {
   LEGAL_REPOSITORY_URL,
   LegalPageLayout,
@@ -69,17 +70,33 @@ export function TermsContent() {
         </p>
       </LegalSection>
 
-      <LegalSection number="5" title="Integrasi Opsional">
+      <LegalSection number="5" title="Integrasi Opsional dan Layanan Pihak Ketiga">
         <p>
           Anda dapat memilih untuk menghubungkan akun Gmail secara opsional melalui{' '}
-          <em>Google OAuth</em>. Artha hanya meminta izin akses baca kotak masuk (
-          <em>gmail.readonly</em>) dan pengiriman <em>email</em> (<em>gmail.send</em>) untuk
-          mendukung fitur terkait atas perintah dan persetujuan Anda.
+          <em>Google OAuth</em> dengan izin baca kotak masuk (<em>gmail.readonly</em>) dan
+          pengiriman <em>email</em> (<em>gmail.send</em>) untuk mendukung fitur terkait atas
+          perintah dan persetujuan Anda.
         </p>
         <p>
-          Integrasi ini tidak wajib untuk menggunakan fitur inti Artha dan dapat diputus atau
-          dicabut kapan saja melalui halaman Pengaturan aplikasi maupun pengaturan keamanan akun
-          Google Anda.
+          Anda juga dapat menghubungkan Google Workspace secara opsional melalui{' '}
+          <em>Google OAuth</em> dan <em>Google Picker</em> dengan ruang lingkup akses terbatas (
+          <em>drive.file</em>) sehingga Artha hanya dapat membaca atau memperbarui berkas Google
+          Sheets dan Google Docs yang Anda pilih sendiri atau yang dibuat atas persetujuan Anda.
+          Integrasi Google Calendar menggunakan otorisasi terpisah (<em>calendar.events.owned</em>{' '}
+          dan <em>calendar.calendarlist.readonly</em>) di mana setiap pembuatan atau perubahan
+          jadwal wajib disetujui secara manual tanpa pengiriman undangan otomatis.
+        </p>
+        <p>
+          Integrasi Telegram Bot resmi Artha bersifat opsional untuk menerima notifikasi satu arah
+          atas draf yang menunggu persetujuan dengan tautan kembali ke Artha; persetujuan aksi
+          tetap dilakukan di aplikasi web. Notifikasi <em>email</em> sistem dapat dikirim melalui
+          penyedia layanan <em>email</em> transaksional (seperti Resend atau SMTP yang
+          dikonfigurasi pengelola server).
+        </p>
+        <p>
+          Seluruh integrasi tersebut tidak wajib untuk menggunakan fitur inti Artha dan dapat
+          diputus atau dicabut kapan saja melalui halaman Pengaturan aplikasi, pengaturan keamanan
+          akun Google, maupun pengaturan bot di Telegram Anda.
         </p>
       </LegalSection>
 
@@ -99,10 +116,27 @@ export function TermsContent() {
 
       <LegalSection number="7" title="Kontak Pengelola">
         <p>
-          Saat ini Artha tidak menyediakan alamat <em>email</em> legal terpisah di dalam repositori
-          publik. Pertanyaan, laporan kendala, atau masukan terkait ketentuan layanan dapat
-          disampaikan melalui halaman <em>Laporkan Bug</em> di dalam aplikasi Artha setelah masuk
-          ke akun Anda, atau melalui repositori resmi GitHub pengelola di{' '}
+          {env.supportEmail !== null ? (
+            <>
+              Pertanyaan, laporan kendala, atau masukan terkait ketentuan layanan dapat disampaikan
+              melalui <em>email</em>{' '}
+              <a
+                href={`mailto:${env.supportEmail}`}
+                className="font-medium text-primary underline underline-offset-4 hover:text-primary/80 focus-visible:rounded-xs focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
+              >
+                {env.supportEmail}
+              </a>
+              , melalui halaman <em>Laporkan Bug</em> di dalam aplikasi Artha setelah masuk ke akun
+              Anda, atau melalui repositori resmi GitHub pengelola di{' '}
+            </>
+          ) : (
+            <>
+              Saat ini Artha tidak menampilkan alamat <em>email</em> legal terpisah di repositori
+              publik. Pertanyaan, laporan kendala, atau masukan terkait ketentuan layanan dapat
+              disampaikan melalui halaman <em>Laporkan Bug</em> di dalam aplikasi Artha setelah masuk
+              ke akun Anda, atau melalui repositori resmi GitHub pengelola di{' '}
+            </>
+          )}
           <a
             href={LEGAL_REPOSITORY_URL}
             target="_blank"

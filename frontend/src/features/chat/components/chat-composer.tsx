@@ -64,7 +64,7 @@ export function ChatComposer({
     <div className="pointer-events-none shrink-0 bg-transparent px-4 pt-2 pb-3.5">
       <div className="pointer-events-auto mx-auto flex w-full max-w-3xl flex-col gap-2">
         {duplicateWarning !== null ? (
-          <p role="status" className="text-xs font-medium text-amber-700 dark:text-amber-400">
+          <p role="status" className="text-xs font-medium text-warning-soft-foreground">
             {duplicateWarning}
           </p>
         ) : null}
@@ -75,9 +75,10 @@ export function ChatComposer({
         ) : null}
         <ChatComposerPrimitive
           maxLength={CHAT_MAX_MESSAGE_LENGTH}
-          placeholder="@ untuk file, / untuk skills"
-          disabled={disabled || isSubmitting || isCancelling}
-          isStreaming={isStreaming}
+          placeholder="@ file, / skills, # stok & kontak"
+          disabled={disabled || isCancelling}
+          isStreaming={isStreaming || isSubmitting}
+          stopDisabled={isCancelling || !isStreaming}
           submitDisabled={isOverLimit || isSubmitting}
           value={value}
           onValueChange={onValueChange}

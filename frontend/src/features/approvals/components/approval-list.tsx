@@ -1,6 +1,7 @@
 import { ConfirmActionDialog } from '@/components/custom/confirm-action-dialog';
 import { DataTabs } from '@/components/custom/data-tabs';
 import type { DataTabItem } from '@/components/custom/data-tabs';
+import { ListStack } from '@/components/custom/list-item-card';
 import type {
   ApprovalDecision,
   ApprovalTabCounts,
@@ -163,7 +164,7 @@ export function ApprovalList({
     }
 
     return (
-      <div className="flex flex-col gap-3 md:gap-4">
+      <ListStack className="md:gap-4">
         {items.map((draft) => (
           <ApprovalCard
             key={draft.id}
@@ -184,24 +185,25 @@ export function ApprovalList({
             onLimitChange={onLimitChange}
           />
         )}
-      </div>
+      </ListStack>
     );
   }
 
   return (
-    <div className="flex min-w-0 flex-col gap-4">
-      <ApprovalToolbar
-        actionTypeFilter={actionTypeFilter}
-        onActionTypeFilterChange={onActionTypeFilterChange}
-        searchQuery={searchQuery}
-        onSearchQueryChange={onSearchQueryChange}
-        onResetFilters={handleResetFilters}
-        isRefreshing={isRefreshing}
-        onRefresh={onRefresh}
-      />
-
+    <div className="flex min-w-0 flex-1 flex-col gap-4">
       <DataTabs value={activeTab} onValueChange={onTabChange} tabs={tabs}>
-        {renderContent()}
+        <div className="flex min-w-0 flex-1 flex-col gap-4">
+          <ApprovalToolbar
+            actionTypeFilter={actionTypeFilter}
+            onActionTypeFilterChange={onActionTypeFilterChange}
+            searchQuery={searchQuery}
+            onSearchQueryChange={onSearchQueryChange}
+            onResetFilters={handleResetFilters}
+            isRefreshing={isRefreshing}
+            onRefresh={onRefresh}
+          />
+          {renderContent()}
+        </div>
       </DataTabs>
 
       <ConfirmActionDialog

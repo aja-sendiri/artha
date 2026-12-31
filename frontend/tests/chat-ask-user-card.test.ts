@@ -434,7 +434,7 @@ describe('ChatAskUserCard keyboard shortcuts and input isolation', () => {
     );
     expect(traceHtml).toContain('Menunggu jawaban Anda');
     expect(traceHtml).not.toContain('langkah selesai');
-    expect(traceHtml).toContain('text-amber-');
+    expect(traceHtml).toContain('text-warning-soft-foreground');
   });
 
   test('executeDismissAskUser cancels waiting_input run, keeps key dismissed, and rolls back on failure', async () => {

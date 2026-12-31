@@ -2,6 +2,7 @@ import { useState, type ComponentProps, type FormEvent } from 'react';
 import { AlertCircleIcon, Loader2Icon } from 'lucide-react';
 import { toast } from 'sonner';
 import { FieldLabel } from '@/components/custom/field-label';
+import { RichTextMessageField } from '@/components/custom/rich-text-message-field';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -117,13 +118,14 @@ export function ApprovalEditForm({
           required
         />
         {fields.isMessage && (
-          <TextAreaField
+          <RichTextMessageField
             id="edit-message"
             label="Isi pesan"
-            value={form.message}
-            onChange={(event) => setField({ message: event.target.value })}
+            valueHtml={form.messageHtml}
+            valueText={form.message}
+            onChange={({ text, html }) => setField({ message: text, messageHtml: html })}
             maxLength={10_000}
-            rows={6}
+            disabled={isSaving}
             required
           />
         )}
@@ -184,13 +186,14 @@ export function ApprovalEditForm({
           />
         )}
         {fields.hasEmailBody && (
-          <TextAreaField
+          <RichTextMessageField
             id="edit-email-body"
             label="Isi email"
-            value={form.emailBody}
-            onChange={(event) => setField({ emailBody: event.target.value })}
+            valueHtml={form.emailBodyHtml}
+            valueText={form.emailBody}
+            onChange={({ text, html }) => setField({ emailBody: text, emailBodyHtml: html })}
             maxLength={10_000}
-            rows={6}
+            disabled={isSaving}
           />
         )}
         <TextAreaField
@@ -226,7 +229,7 @@ export function ApprovalEditForm({
             Batal
           </Button>
           <Button type="submit" disabled={isSaving} className="min-h-11 sm:min-h-9">
-            {isSaving && <Loader2Icon data-icon="inline-start" className="animate-spin" />}
+            {isSaving && <Loader2Icon data-icon="inline-start" className="animate-spin motion-reduce:animate-none" />}
             Simpan
           </Button>
         </div>

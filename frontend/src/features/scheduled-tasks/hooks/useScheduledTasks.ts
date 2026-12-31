@@ -22,6 +22,7 @@ export function useScheduledTasks(workspaceId: string | null) {
   const [busyTaskIds, setBusyTaskIds] = useState<ReadonlySet<string>>(new Set());
   const [prevWorkspaceId, setPrevWorkspaceId] = useState<string | null>(workspaceId);
   const abortRef = useRef<AbortController | null>(null);
+  const workspaceGenRef = useRef(0);
 
   if (prevWorkspaceId !== workspaceId) {
     setPrevWorkspaceId(workspaceId);
@@ -32,7 +33,11 @@ export function useScheduledTasks(workspaceId: string | null) {
     setBusyTaskIds(new Set());
   }
 
-  const showSkeleton = workspaceId === null || loadedWorkspaceId !== workspaceId || isRefreshing;
+  useEffect(() => {
+    workspaceGenRef.current += 1;
+  }, [workspaceId]);
+
+  const showSkeleton = workspaceId === null || loadedWorkspaceId !== workspaceId;
 
   const setTaskBusy = useCallback((taskId: string, busy: boolean) => {
     setBusyTaskIds((prev) => {
@@ -122,8 +127,11 @@ export function useScheduledTasks(workspaceId: string | null) {
       if (workspaceId === null) {
         throw new Error('Pilih workspace terlebih dahulu.');
       }
+      const gen = workspaceGenRef.current;
       const created = await createScheduledTask(workspaceId, payload);
-      setItems((prev) => [created, ...prev]);
+      if (workspaceGenRef.current === gen) {
+        setItems((prev) => [created, ...prev]);
+      }
       return created;
     },
     [workspaceId],
@@ -134,13 +142,18 @@ export function useScheduledTasks(workspaceId: string | null) {
       if (workspaceId === null) {
         throw new Error('Pilih workspace terlebih dahulu.');
       }
+      const gen = workspaceGenRef.current;
       setTaskBusy(id, true);
       try {
         const updated = await updateScheduledTask(workspaceId, id, payload);
-        setItems((prev) => prev.map((item) => (item.id === id ? updated : item)));
+        if (workspaceGenRef.current === gen) {
+          setItems((prev) => prev.map((item) => (item.id === id ? updated : item)));
+        }
         return updated;
       } finally {
-        setTaskBusy(id, false);
+        if (workspaceGenRef.current === gen) {
+          setTaskBusy(id, false);
+        }
       }
     },
     [setTaskBusy, workspaceId],
@@ -151,16 +164,21 @@ export function useScheduledTasks(workspaceId: string | null) {
       if (workspaceId === null) {
         throw new Error('Pilih workspace terlebih dahulu.');
       }
+      const gen = workspaceGenRef.current;
       setTaskBusy(task.id, true);
       try {
         const updated =
           task.status === 'active'
             ? await pauseScheduledTask(workspaceId, task.id)
             : await resumeScheduledTask(workspaceId, task.id);
-        setItems((prev) => prev.map((item) => (item.id === task.id ? updated : item)));
+        if (workspaceGenRef.current === gen) {
+          setItems((prev) => prev.map((item) => (item.id === task.id ? updated : item)));
+        }
         return updated;
       } finally {
-        setTaskBusy(task.id, false);
+        if (workspaceGenRef.current === gen) {
+          setTaskBusy(task.id, false);
+        }
       }
     },
     [setTaskBusy, workspaceId],
@@ -171,17 +189,22 @@ export function useScheduledTasks(workspaceId: string | null) {
       if (workspaceId === null) {
         throw new Error('Pilih workspace terlebih dahulu.');
       }
+      const gen = workspaceGenRef.current;
       setTaskBusy(taskId, true);
       try {
         const run = await runScheduledTaskNow(workspaceId, taskId);
-        setItems((prev) =>
-          prev.map((item) =>
-            item.id === taskId ? { ...item, last_status: run.status } : item,
-          ),
-        );
+        if (workspaceGenRef.current === gen) {
+          setItems((prev) =>
+            prev.map((item) =>
+              item.id === taskId ? { ...item, last_status: run.status } : item,
+            ),
+          );
+        }
         return run;
       } finally {
-        setTaskBusy(taskId, false);
+        if (workspaceGenRef.current === gen) {
+          setTaskBusy(taskId, false);
+        }
       }
     },
     [setTaskBusy, workspaceId],
@@ -192,12 +215,17 @@ export function useScheduledTasks(workspaceId: string | null) {
       if (workspaceId === null) {
         throw new Error('Pilih workspace terlebih dahulu.');
       }
+      const gen = workspaceGenRef.current;
       setTaskBusy(taskId, true);
       try {
         await deleteScheduledTask(workspaceId, taskId);
-        setItems((prev) => prev.filter((item) => item.id !== taskId));
+        if (workspaceGenRef.current === gen) {
+          setItems((prev) => prev.filter((item) => item.id !== taskId));
+        }
       } finally {
-        setTaskBusy(taskId, false);
+        if (workspaceGenRef.current === gen) {
+          setTaskBusy(taskId, false);
+        }
       }
     },
     [setTaskBusy, workspaceId],

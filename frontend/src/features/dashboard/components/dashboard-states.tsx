@@ -42,7 +42,7 @@ export function DashboardErrorAlert({ message, onRetry }: DashboardErrorAlertPro
       variant="destructive"
       className="flex flex-wrap items-center justify-between gap-3 rounded-xl border-destructive/30 bg-destructive/10 px-4 py-3"
     >
-      <AlertDescription className="text-red-800 dark:text-red-200">{message}</AlertDescription>
+      <AlertDescription className="text-destructive-soft-foreground">{message}</AlertDescription>
       <Button
         type="button"
         variant="outline"

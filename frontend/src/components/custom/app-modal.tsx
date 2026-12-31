@@ -174,7 +174,7 @@ export function AppModal({
                   type="button"
                   variant="ghost"
                   size="icon-sm"
-                  className="-mt-1 -mr-1 size-9 shrink-0 cursor-pointer rounded-full hover:bg-foreground/10 hover:text-foreground dark:hover:bg-foreground/15 dark:hover:text-foreground"
+                  className="-mt-1 -mr-1 size-11 shrink-0 cursor-pointer rounded-full hover:bg-foreground/10 hover:text-foreground dark:hover:bg-foreground/15 dark:hover:text-foreground sm:size-9"
                 >
                   <XIcon />
                   <span className="sr-only">Tutup</span>

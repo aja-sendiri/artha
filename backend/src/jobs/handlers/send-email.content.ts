@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { renderEmailHtml, type EmailArt } from '../../lib/email-layout.js';
+import { renderPersonalEmailHtml } from '../../lib/email-layout.js';
+import { htmlToPlainText, isEmptyRichHtml, sanitizeEmailHtml } from '../../lib/email-rich-html.js';
 import { extractDraftItems } from './execute-draft-actions.js';
 import type { ContactEmailContext } from './send-email.dto.js';
 
@@ -8,8 +9,19 @@ const MAX_BODY_LENGTH = 10_000;
 
 type EmailContentSource = Pick<
   ContactEmailContext,
-  'action_type' | 'payload' | 'total_amount' | 'workspace_name' | 'contact_name'
+  'action_type' | 'payload' | 'total_amount' | 'workspace_name' | 'owner_name' | 'contact_name'
 >;
+
+export function resolveContactSenderName(
+  context: Pick<ContactEmailContext, 'owner_name' | 'workspace_name'>,
+): string {
+  const ownerName = context.owner_name?.trim() ?? '';
+  if (ownerName !== '') {
+    return ownerName;
+  }
+  const workspaceName = context.workspace_name.trim();
+  return workspaceName !== '' ? workspaceName : 'Pengguna Artha';
+}
 
 const emailSchema = z.string().trim().pipe(z.email());
 
@@ -21,11 +33,6 @@ export interface EmailContent {
   readonly subject: string;
   readonly text: string;
 }
-
-const ART_BY_ACTION: Partial<Record<EmailContentSource['action_type'], EmailArt>> = {
-  purchase_order_draft: 'order',
-  invoice_draft: 'invoice',
-};
 
 function readText(record: Record<string, unknown>, ...keys: string[]): string | null {
   for (const key of keys) {
@@ -63,13 +70,14 @@ function formatItemLines(payload: Record<string, unknown>): string[] {
 }
 
 function buildTemplate(context: EmailContentSource): EmailContent | null {
-  const { payload, workspace_name: shop, total_amount: total } = context;
+  const { payload, total_amount: total } = context;
+  const sender = resolveContactSenderName(context);
   const greeting = `Halo ${context.contact_name ?? 'Bapak/Ibu'},`;
-  const closing = `Terima kasih,\n${shop}`;
+  const closing = `Terima kasih,\n${sender}`;
   const message = readText(payload, 'message');
 
   if (context.action_type === 'followup_message') {
-    return message === null ? null : { subject: `Pesan dari ${shop}`, text: message };
+    return message === null ? null : { subject: `Pesan dari ${sender}`, text: message };
   }
 
   const isOrder = context.action_type === 'purchase_order_draft';
@@ -85,7 +93,7 @@ function buildTemplate(context: EmailContentSource): EmailContent | null {
     ...(total === null ? [] : [`Total: Rp${formatNumber(total)}`]),
     ...(dueDate === null ? [] : [`Jatuh tempo: ${dueDate}`]),
   ].join('\n');
-  const suffix = `${reference === null ? '' : ` ${reference}`} dari ${shop}`;
+  const suffix = `${reference === null ? '' : ` ${reference}`} dari ${sender}`;
 
   return isOrder
     ? {
@@ -102,25 +110,38 @@ export function buildContactEmail(
   context: EmailContentSource,
 ): (EmailContent & { readonly html: string }) | null {
   const customText = readText(context.payload, 'email_body');
+  const rawRichHtml =
+    customText !== null || readText(context.payload, 'email_body_html') !== null
+      ? readText(context.payload, 'email_body_html')
+      : context.action_type === 'followup_message'
+        ? readText(context.payload, 'message_html')
+        : null;
+  const sanitizedRich = rawRichHtml !== null ? sanitizeEmailHtml(rawRichHtml) : '';
+  const richHtml = sanitizedRich !== '' && !isEmptyRichHtml(sanitizedRich) ? sanitizedRich : undefined;
+
   const template = buildTemplate(context);
-  const text = (customText ?? template?.text)?.slice(0, MAX_BODY_LENGTH);
+  const text = (
+    customText ??
+    template?.text ??
+    (richHtml !== undefined ? htmlToPlainText(richHtml) : undefined)
+  )?.slice(0, MAX_BODY_LENGTH);
   if (text === undefined) return null;
 
+  const sender = resolveContactSenderName(context);
   const subject = (
-    readText(context.payload, 'email_subject') ??
+    readText(context.payload, 'email_subject', 'subject') ??
     template?.subject ??
-    `Pesan dari ${context.workspace_name}`
+    `Pesan dari ${sender}`
   )
     .replace(/\s+/g, ' ')
     .slice(0, MAX_SUBJECT_LENGTH);
   return {
     subject,
     text,
-    html: renderEmailHtml({
-      sender: context.workspace_name,
+    html: renderPersonalEmailHtml({
       title: subject,
       text,
-      art: ART_BY_ACTION[context.action_type] ?? 'message',
+      richHtml,
     }),
   };
 }

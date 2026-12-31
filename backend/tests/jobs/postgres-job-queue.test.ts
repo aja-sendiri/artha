@@ -213,7 +213,7 @@ describe('postgres job queue adapter', () => {
     expect(sanitizeJobError('')).toBe('Job execution failed.');
 
     const headerSecrets = sanitizeJobError(
-      'Basic dXNlcjpwYXNz api_key=mysecret1 x-api-key: key123 x-goog-api-key: goog456 password=pw789 token=tok000',
+      'Basic dXNlcjpwYXNz api_key=mysecret1 x-api-key: key123 x-goog-api-key: goog456 password=pw789 token=tok000 refresh_token=ref111 access_token=acc222 client_secret=cls333 code=oauth444',
     );
     expect(headerSecrets).not.toContain('dXNlcjpwYXNz');
     expect(headerSecrets).not.toContain('mysecret1');
@@ -221,6 +221,10 @@ describe('postgres job queue adapter', () => {
     expect(headerSecrets).not.toContain('goog456');
     expect(headerSecrets).not.toContain('pw789');
     expect(headerSecrets).not.toContain('tok000');
+    expect(headerSecrets).not.toContain('ref111');
+    expect(headerSecrets).not.toContain('acc222');
+    expect(headerSecrets).not.toContain('cls333');
+    expect(headerSecrets).not.toContain('oauth444');
   });
 
   test('computeBackoffDelayMs scales exponentially and caps at maxMs', () => {

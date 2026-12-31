@@ -4,7 +4,6 @@ import { getJobSqlClient } from '../job-queue.js';
 import { createBunSqlExecutor, createPostgresJobQueue } from '../postgres-job-queue.js';
 import type {
   ExistingGmailAttachmentRecord,
-  SyncEligibleUser,
   SyncGmailConnectionRecord,
   SyncGmailRepository,
 } from './sync-gmail.dto.js';
@@ -27,11 +26,6 @@ const attachmentRowSchema = z.object({
 });
 
 const idRowSchema = z.object({ id: z.string() });
-
-const eligibleUserRowSchema = z.object({
-  user_id: z.string(),
-  attachment_workspace_id: z.string().nullable(),
-});
 
 export function createSupabaseSyncGmailRepository(): SyncGmailRepository {
   return {
@@ -115,28 +109,6 @@ export function createSupabaseSyncGmailRepository(): SyncGmailRepository {
         workerId,
         progress,
       );
-    },
-
-    async listEligibleUsers(staleBeforeIso): Promise<SyncEligibleUser[]> {
-      const executor = createBunSqlExecutor(getJobSqlClient());
-      const rows = await executor.query(
-        `select gc.user_id, gc.attachment_workspace_id
-         from public.gmail_connections gc
-         where gc.sync_enabled = true
-           and gc.needs_reconnect = false
-           and (gc.last_synced_at is null or gc.last_synced_at <= $1::timestamptz)
-           and not exists (
-             select 1
-             from public.job_queue jq
-             where jq.user_id = gc.user_id
-               and jq.job_type = 'sync_gmail'
-               and jq.status in ('queued', 'running', 'retrying')
-           )
-         order by gc.last_synced_at asc nulls first
-         limit 50`,
-        [staleBeforeIso],
-      );
-      return z.array(eligibleUserRowSchema).parse(rows);
     },
   };
 }

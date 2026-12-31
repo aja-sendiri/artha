@@ -17,6 +17,15 @@ const AUDIT_EVENT_LABELS: Record<string, string> = {
   approval_deleted: 'Draf dihapus',
   gmail_connected: 'Gmail dihubungkan',
   gmail_disconnected: 'Gmail diputuskan',
+  google_workspace_connected: 'Google Workspace dihubungkan',
+  google_workspace_disconnected: 'Google Workspace diputuskan',
+  google_calendar_connected: 'Google Calendar dihubungkan',
+  google_calendar_disconnected: 'Google Calendar diputuskan',
+  telegram_connected: 'Telegram dihubungkan',
+  telegram_disconnected: 'Telegram diputuskan',
+  google_file_linked: 'File Google Drive ditautkan',
+  google_file_unlinked: 'Tautan file Google Drive dilepas',
+  google_file_synced: 'File Google Drive disinkronkan',
   policy_revoked: 'Izin otomatis dicabut',
   product_created: 'Produk ditambahkan',
   product_updated: 'Produk diedit',
@@ -80,7 +89,9 @@ export function formatAuditEventLabel(
   if (event === 'approval_approved' && metadata.auto_approved === true) {
     return 'Draf disetujui otomatis';
   }
-  return AUDIT_EVENT_LABELS[event] ?? event.replace(/_/g, ' ');
+  return Object.hasOwn(AUDIT_EVENT_LABELS, event)
+    ? (AUDIT_EVENT_LABELS[event] ?? event.replace(/_/g, ' '))
+    : event.replace(/_/g, ' ');
 }
 
 export function extractAuditNote(metadata: Record<string, unknown>): string | null {
@@ -104,7 +115,10 @@ export function extractAuditNote(metadata: Record<string, unknown>): string | nu
     return 'Aksi serupa selalu diizinkan otomatis';
   }
   if (Array.isArray(metadata.changed_fields)) {
-    const labels = metadata.changed_fields.flatMap((field) => DRAFT_FIELD_LABELS[String(field)] ?? []);
+    const labels = metadata.changed_fields.flatMap((field) => {
+      const key = String(field);
+      return Object.hasOwn(DRAFT_FIELD_LABELS, key) ? (DRAFT_FIELD_LABELS[key] ?? []) : [];
+    });
     return labels.length === 0 ? null : `Yang diubah: ${labels.join(', ')}`;
   }
   if (typeof metadata.action_type === 'string') {

@@ -420,12 +420,32 @@ describe('approvals module', () => {
       decideApproval(DRAFT_ID, { decision: 'reject' }, OWNER_ID, WORKSPACE_A, repo, queue),
     ).rejects.toMatchObject({ statusCode: 409 });
 
+    await expect(
+      createApproval(
+        {
+          action_type: 'stock_adjustment',
+          title: 'Tambah stok invalid',
+          summary: null,
+          payload: {},
+          confidence_score: 90,
+          total_amount: 100000,
+          idempotency_key: 'idem-bad',
+          duplicate_warning: null,
+        },
+        OWNER_ID,
+        WORKSPACE_A,
+        repo,
+      ),
+    ).rejects.toMatchObject({ statusCode: 400 });
+
     const created = await createApproval(
       {
         action_type: 'stock_adjustment',
         title: 'Tambah stok',
         summary: null,
-        payload: {},
+        payload: {
+          items: [{ product_id: '33333333-3333-4333-8333-333333333333', delta_qty: 5 }],
+        },
         confidence_score: 90,
         total_amount: 100000,
         idempotency_key: 'idem-02',
@@ -906,10 +926,56 @@ describe('approvals module', () => {
       new URL('../../src/modules/approvals/approvals.transactions.ts', import.meta.url),
       'utf8',
     );
-    expect(txSource).toContain("and status = 'failed'");
+    expect(txSource).toContain("status = 'failed'");
+    expect(txSource).toContain("interval '5 minutes'");
     expect(txSource).toContain('retry_count = retry_count + 1');
     expect(txSource).toContain('execution_error = null');
     expect(txSource).toContain('buildRetryJobIdempotencyKey');
+  });
+
+  test('deleteDraftWithNotificationsInTransaction deletes draft before notifications and guards concurrent status', async () => {
+    const { deleteDraftWithNotificationsInTransaction } = await import(
+      '../../src/modules/approvals/approvals.transactions.js'
+    );
+    const statements: string[] = [];
+    const deleted = await deleteDraftWithNotificationsInTransaction(
+      {
+        async query(text) {
+          statements.push(text.trim().split(/\s+/)[0]?.toLowerCase() ?? '');
+          if (text.includes('from public.action_drafts')) {
+            return [{ title: 'PO Kopi' }];
+          }
+          return [];
+        },
+      },
+      DRAFT_ID,
+      OWNER_ID,
+      WORKSPACE_A,
+    );
+    expect(deleted).toEqual({ title: 'PO Kopi' });
+    expect(statements).toEqual(['delete', 'delete']);
+
+    const racedStatements: string[] = [];
+    await expect(
+      deleteDraftWithNotificationsInTransaction(
+        {
+          async query(text) {
+            racedStatements.push(text.trim().toLowerCase());
+            if (text.startsWith('delete from public.action_drafts')) {
+              return [];
+            }
+            if (text.startsWith('select status')) {
+              return [{ status: 'approved' }];
+            }
+            return [];
+          },
+        },
+        DRAFT_ID,
+        OWNER_ID,
+        WORKSPACE_A,
+      ),
+    ).rejects.toMatchObject({ statusCode: 409 });
+    expect(racedStatements.some((s) => s.includes('delete from public.notifications'))).toBe(false);
   });
 
   test('decideApproval validates and forwards permission_scope for approved decisions', async () => {

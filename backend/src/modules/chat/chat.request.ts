@@ -4,13 +4,14 @@ import { z } from 'zod';
 import { AppException } from '../../exceptions/app-exception.js';
 import type { ApprovalActionType } from '../approvals/approvals.dto.js';
 import { approvalActionTypeSchema } from '../approvals/approvals.request.js';
-import { MAX_SKILL_IDS_PER_MESSAGE } from '../skills/skills.dto.js';
+import { MAX_SKILL_IDS_PER_MESSAGE, skillIconSchema } from '../skills/skills.dto.js';
 import { agentModeSchema } from './chat-policies.dto.js';
-import type {
-  ChatAutocompleteDto,
-  CreateConversationDto,
-  EnqueueMessageDto,
-  RenameConversationDto,
+import {
+  MAX_MENTIONED_ENTITIES_PER_KIND,
+  type ChatAutocompleteDto,
+  type CreateConversationDto,
+  type EnqueueMessageDto,
+  type RenameConversationDto,
 } from './chat.dto.js';
 import {
   MAX_GENERATED_TITLE_CHARS,
@@ -49,6 +50,27 @@ const autocompleteBodySchema = z.object({
   conversation_id: z.uuid('Field "conversation_id" must be a valid UUID.').optional(),
 });
 
+const MAX_MESSAGE_PARTS = 200;
+const MAX_TOKEN_PARTS = 20;
+
+const messageDisplayPartSchema = z.discriminatedUnion('type', [
+  z.object({
+    type: z.literal('text'),
+    text: z.string().max(MAX_MESSAGE_CONTENT_LENGTH),
+  }),
+  z.object({
+    type: z.literal('token'),
+    trigger: z.enum(['/', '@', '#']),
+    id: z.string().min(1).max(120),
+    label: z.string().min(1).max(255),
+    icon: skillIconSchema.optional(),
+    kind: z.enum(['product', 'contact']).optional(),
+    file_name: z.string().max(255).optional(),
+    mime_type: z.string().max(120).nullable().optional(),
+    source_type: z.enum(['xlsx', 'pdf', 'image', 'zip', 'chat_text']).optional(),
+  }),
+]);
+
 const enqueueMessageBodySchema = z.object({
   conversation_id: z.uuid('Field "conversation_id" must be a valid UUID.'),
   content: z
@@ -74,6 +96,40 @@ const enqueueMessageBodySchema = z.object({
     .refine(
       (ids) => ids.length <= MAX_SKILL_IDS_PER_MESSAGE,
       `Maksimal ${MAX_SKILL_IDS_PER_MESSAGE} skill per pesan.`,
+    )
+    .optional(),
+  product_ids: z
+    .array(z.uuid('Setiap ID produk harus berupa UUID valid.'))
+    .max(20, `Maksimal ${MAX_MENTIONED_ENTITIES_PER_KIND} produk per pesan.`)
+    .transform((ids) => Array.from(new Set(ids)))
+    .refine(
+      (ids) => ids.length <= MAX_MENTIONED_ENTITIES_PER_KIND,
+      `Maksimal ${MAX_MENTIONED_ENTITIES_PER_KIND} produk per pesan.`,
+    )
+    .optional(),
+  contact_ids: z
+    .array(z.uuid('Setiap ID kontak harus berupa UUID valid.'))
+    .max(20, `Maksimal ${MAX_MENTIONED_ENTITIES_PER_KIND} kontak per pesan.`)
+    .transform((ids) => Array.from(new Set(ids)))
+    .refine(
+      (ids) => ids.length <= MAX_MENTIONED_ENTITIES_PER_KIND,
+      `Maksimal ${MAX_MENTIONED_ENTITIES_PER_KIND} kontak per pesan.`,
+    )
+    .optional(),
+  parts: z
+    .array(messageDisplayPartSchema)
+    .max(MAX_MESSAGE_PARTS, `Maksimal ${MAX_MESSAGE_PARTS} segmen pesan.`)
+    .refine(
+      (parts) => parts.filter((part) => part.type === 'token').length <= MAX_TOKEN_PARTS,
+      `Maksimal ${MAX_TOKEN_PARTS} pill per pesan.`,
+    )
+    .refine(
+      (parts) =>
+        parts.reduce(
+          (sum, part) => sum + (part.type === 'text' ? part.text.length : 0),
+          0,
+        ) <= MAX_MESSAGE_CONTENT_LENGTH * 2,
+      `Total teks segmen pesan maksimal ${MAX_MESSAGE_CONTENT_LENGTH * 2} karakter.`,
     )
     .optional(),
 });
@@ -221,6 +277,9 @@ export async function parseEnqueueMessageRequest(c: Context): Promise<EnqueueMes
     mode: parsed.data.mode,
     context_file_ids: uniqueFileIds,
     skill_ids: parsed.data.skill_ids,
+    product_ids: parsed.data.product_ids,
+    contact_ids: parsed.data.contact_ids,
+    parts: parsed.data.parts,
   };
 }
 

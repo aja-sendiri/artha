@@ -1,7 +1,6 @@
 import type { ToolSet } from 'ai';
 import { z } from 'zod';
 import type { JobQueue } from '../../../jobs/job-queue.dto.js';
-import { getJobQueue } from '../../../jobs/job-queue.js';
 import { sanitizeJobError } from '../../../jobs/postgres-job-queue.js';
 import type { ActionPolicyRepository, AgentMode } from '../chat-policies.dto.js';
 import type { SkillPromptEntry, SkillsRepository } from '../../skills/skills.dto.js';
@@ -9,12 +8,24 @@ import { createAskUserTool, type AskUserPayload } from '../tools/ask-user.tool.j
 import { createActionDraftTool } from '../tools/draft-tool.js';
 import type { FileContextRepository } from '../tools/file-context.dto.js';
 import { createReadFileContextTool } from '../tools/file-context.tool.js';
-import { createGmailTools } from '../tools/gmail-tools.js';
-import type { GmailMessagesRepository, GmailRepository, GmailSyncQueue } from '../../gmail/gmail.dto.js';
+import { createGmailTools, type GmailLiveReadClient } from '../tools/gmail-tools.js';
+import { createGoogleCalendarDraftTools } from '../tools/google-calendar-draft-tools.js';
+import { createGoogleCalendarReadTools } from '../tools/google-calendar-tools.js';
+import { supabaseGoogleCalendarConnectionRepository } from '../../google-calendar/google-calendar.repository.js';
+import type { GoogleCalendarConnectionRepository } from '../../google-calendar/google-calendar.dto.js';
+import { createGoogleWorkspaceDraftTools } from '../tools/google-workspace-draft-tools.js';
+import { createGoogleWorkspaceReadTools } from '../tools/google-workspace-tools.js';
 import {
-  supabaseGmailMessagesRepository,
-  supabaseGmailRepository,
-} from '../../gmail/gmail.repository.js';
+  supabaseGoogleDriveFilesRepository,
+  supabaseGoogleWorkspaceConnectionRepository,
+} from '../../google-workspace/google-workspace.repository.js';
+import type {
+  GoogleDriveFilesRepository,
+  GoogleFileSyncQueue,
+  GoogleWorkspaceConnectionRepository,
+} from '../../google-workspace/google-workspace.dto.js';
+import type { GmailRepository } from '../../gmail/gmail.dto.js';
+import { supabaseGmailRepository } from '../../gmail/gmail.repository.js';
 import {
   createReadTools,
   type ReadToolsRepositories,
@@ -43,33 +54,16 @@ export function clampMaxSteps(value: number | undefined): number {
 }
 
 export interface GmailToolsInput {
-  readonly messagesRepo?: GmailMessagesRepository | undefined;
   readonly gmailRepo?: GmailRepository | undefined;
-  readonly syncQueue?: GmailSyncQueue | undefined;
+  readonly client?: GmailLiveReadClient | undefined;
+  readonly decryptToken?: ((encrypted: string) => string) | undefined;
 }
 
-export function createDefaultGmailSyncQueue(
-  resolveQueue: () => Pick<JobQueue, 'enqueueSyncGmail'> = getJobQueue,
-): GmailSyncQueue {
+export function resolveDefaultGmailTools(override?: GmailToolsInput): GmailToolsInput {
   return {
-    async enqueueSyncGmail(payload) {
-      const queue = resolveQueue();
-      if (queue.enqueueSyncGmail === undefined) {
-        throw new Error('sync_gmail queue adapter is not configured.');
-      }
-      return queue.enqueueSyncGmail(payload);
-    },
-  };
-}
-
-export function resolveDefaultGmailTools(
-  override?: GmailToolsInput,
-  resolveQueue: () => Pick<JobQueue, 'enqueueSyncGmail'> = getJobQueue,
-): Required<GmailToolsInput> {
-  return {
-    messagesRepo: override?.messagesRepo ?? supabaseGmailMessagesRepository,
     gmailRepo: override?.gmailRepo ?? supabaseGmailRepository,
-    syncQueue: override?.syncQueue ?? createDefaultGmailSyncQueue(resolveQueue),
+    client: override?.client,
+    decryptToken: override?.decryptToken,
   };
 }
 
@@ -83,9 +77,13 @@ export interface BuildOrchestratorToolsInput {
   readonly agentRepo: AgentRunRepository;
   readonly readRepos: ReadToolsRepositories;
   readonly fileRepo?: FileContextRepository | undefined;
-  readonly gmailMessagesRepo?: GmailMessagesRepository | undefined;
   readonly gmailRepo?: GmailRepository | undefined;
-  readonly gmailSyncQueue?: GmailSyncQueue | undefined;
+  readonly gmailClient?: GmailLiveReadClient | undefined;
+  readonly gmailDecryptToken?: ((encrypted: string) => string) | undefined;
+  readonly googleWorkspaceConnRepo?: GoogleWorkspaceConnectionRepository | undefined;
+  readonly googleDriveFilesRepo?: GoogleDriveFilesRepository | undefined;
+  readonly googleFileSyncQueue?: GoogleFileSyncQueue | undefined;
+  readonly googleCalendarConnRepo?: GoogleCalendarConnectionRepository | undefined;
   readonly policyRepo?: Pick<ActionPolicyRepository, 'isActionAllowed'> | undefined;
   readonly jobQueue?: JobQueue | undefined;
   readonly onAskUserRequested?: ((payload: AskUserPayload) => void) | undefined;
@@ -145,12 +143,12 @@ export function buildOrchestratorTools(input: BuildOrchestratorToolsInput): Tool
     );
   }
 
-  if (input.gmailMessagesRepo !== undefined || input.gmailRepo !== undefined) {
+  if (input.gmailRepo !== undefined) {
     const gmailTools = createGmailTools({
       userId: input.userId,
-      messagesRepo: input.gmailMessagesRepo ?? supabaseGmailMessagesRepository,
-      gmailRepo: input.gmailRepo ?? supabaseGmailRepository,
-      syncQueue: input.gmailSyncQueue,
+      gmailRepo: input.gmailRepo,
+      client: input.gmailClient,
+      decryptToken: input.gmailDecryptToken,
     });
     tools.list_gmail_messages = wrapToolForObservability(
       'list_gmail_messages',
@@ -163,6 +161,113 @@ export function buildOrchestratorTools(input: BuildOrchestratorToolsInput): Tool
       observableContext,
     );
   }
+
+  const workspaceConnRepo =
+    input.googleWorkspaceConnRepo ?? supabaseGoogleWorkspaceConnectionRepository;
+  const workspaceFilesRepo =
+    input.googleDriveFilesRepo ?? supabaseGoogleDriveFilesRepository;
+  const enqueueSync = input.jobQueue?.enqueueSyncGoogleFile?.bind(input.jobQueue);
+  const workspaceSyncQueue: GoogleFileSyncQueue | undefined =
+    input.googleFileSyncQueue ??
+    (enqueueSync !== undefined ? { enqueueSyncGoogleFile: enqueueSync } : undefined);
+
+  const gwReadTools = createGoogleWorkspaceReadTools({
+    userId: input.userId,
+    workspaceId: input.workspaceId,
+    connRepo: workspaceConnRepo,
+    filesRepo: workspaceFilesRepo,
+    syncQueue: workspaceSyncQueue,
+  });
+  tools.list_linked_google_files = wrapToolForObservability(
+    'list_linked_google_files',
+    gwReadTools.list_linked_google_files,
+    observableContext,
+  );
+  tools.read_google_sheet = wrapToolForObservability(
+    'read_google_sheet',
+    gwReadTools.read_google_sheet,
+    observableContext,
+  );
+  tools.read_google_doc = wrapToolForObservability(
+    'read_google_doc',
+    gwReadTools.read_google_doc,
+    observableContext,
+  );
+
+  const gwDraftTools = createGoogleWorkspaceDraftTools({
+    userId: input.userId,
+    workspaceId: input.workspaceId,
+    sessionId: input.conversationId,
+    messageId: input.triggerMessageId,
+    runId: input.runId,
+    mode: input.mode ?? 'manual',
+    approvalsRepo: input.readRepos.approvals,
+    connRepo: workspaceConnRepo,
+    filesRepo: workspaceFilesRepo,
+  });
+  tools.draft_google_sheet_create = wrapToolForObservability(
+    'draft_google_sheet_create',
+    gwDraftTools.draft_google_sheet_create,
+    observableContext,
+  );
+  tools.draft_google_sheet_append_rows = wrapToolForObservability(
+    'draft_google_sheet_append_rows',
+    gwDraftTools.draft_google_sheet_append_rows,
+    observableContext,
+  );
+  tools.draft_google_sheet_update_range = wrapToolForObservability(
+    'draft_google_sheet_update_range',
+    gwDraftTools.draft_google_sheet_update_range,
+    observableContext,
+  );
+  tools.draft_google_doc_create = wrapToolForObservability(
+    'draft_google_doc_create',
+    gwDraftTools.draft_google_doc_create,
+    observableContext,
+  );
+  tools.draft_google_doc_edit_text = wrapToolForObservability(
+    'draft_google_doc_edit_text',
+    gwDraftTools.draft_google_doc_edit_text,
+    observableContext,
+  );
+
+  const calendarConnRepo =
+    input.googleCalendarConnRepo ?? supabaseGoogleCalendarConnectionRepository;
+  const gcalReadTools = createGoogleCalendarReadTools({
+    userId: input.userId,
+    connRepo: calendarConnRepo,
+  });
+  tools.list_google_calendars = wrapToolForObservability(
+    'list_google_calendars',
+    gcalReadTools.list_google_calendars,
+    observableContext,
+  );
+  tools.read_google_calendar_events = wrapToolForObservability(
+    'read_google_calendar_events',
+    gcalReadTools.read_google_calendar_events,
+    observableContext,
+  );
+
+  const gcalDraftTools = createGoogleCalendarDraftTools({
+    userId: input.userId,
+    workspaceId: input.workspaceId,
+    sessionId: input.conversationId,
+    messageId: input.triggerMessageId,
+    runId: input.runId,
+    mode: input.mode ?? 'manual',
+    approvalsRepo: input.readRepos.approvals,
+    connRepo: calendarConnRepo,
+  });
+  tools.draft_google_calendar_event_create = wrapToolForObservability(
+    'draft_google_calendar_event_create',
+    gcalDraftTools.draft_google_calendar_event_create,
+    observableContext,
+  );
+  tools.draft_google_calendar_event_update = wrapToolForObservability(
+    'draft_google_calendar_event_update',
+    gcalDraftTools.draft_google_calendar_event_update,
+    observableContext,
+  );
 
   return tools;
 }

@@ -609,4 +609,104 @@ describe('post-approval executor', () => {
     expect(source).toContain('execution_error = left($4, 1000)');
     expect(source).not.toContain('summary = coalesce(summary');
   });
+
+  test('executes google_sheet_create with executed status, audit log, notification, conflict skip, and failure handling', async () => {
+    const successEnv = createFakeExecutorRepo([
+      makeDraft({
+        id: 'd-gsheet',
+        action_type: 'google_sheet_create',
+        title: 'Rekap Stok Bulanan',
+        payload: { title: 'Rekap Stok Bulanan' },
+      }),
+    ]);
+
+    const outcome = await executeApprovalDraft(
+      'd-gsheet',
+      OWNER_ID,
+      WORKSPACE_A,
+      successEnv.repo,
+      async () => ({ externalFileId: 'sheet-123', googleDriveFileId: 'gf-123' }),
+    );
+    expect(outcome).toEqual({
+      status: 'executed',
+      draftId: 'd-gsheet',
+      actionType: 'google_sheet_create',
+    });
+    expect(successEnv.drafts.get('d-gsheet')?.status).toBe('executed');
+    expect(successEnv.auditLogs).toHaveLength(1);
+    expect(successEnv.auditLogs[0]).toEqual({
+      user_id: OWNER_ID,
+      workspace_id: WORKSPACE_A,
+      entity_type: 'action_draft',
+      entity_id: 'd-gsheet',
+      event: 'approval_executed',
+      metadata: {
+        action_type: 'google_sheet_create',
+        external_file_id: 'sheet-123',
+        google_drive_file_id: 'gf-123',
+        executed_at: expect.any(String),
+      },
+    });
+    expect(successEnv.notifications).toEqual([
+      {
+        user_id: OWNER_ID,
+        workspace_id: WORKSPACE_A,
+        action_draft_id: 'd-gsheet',
+        channel: 'in_app',
+        title: 'Aksi Google Workspace dijalankan',
+        body: 'Draf "Rekap Stok Bulanan" berhasil dijalankan.',
+      },
+    ]);
+
+    const conflictEnv = createFakeExecutorRepo([
+      makeDraft({
+        id: 'd-gsheet-conflict',
+        action_type: 'google_sheet_create',
+        title: 'Rekap Konflik',
+        payload: { title: 'Rekap Konflik' },
+      }),
+    ]);
+    conflictEnv.triggerMarkExecutedFalse();
+    const conflictOutcome = await executeApprovalDraft(
+      'd-gsheet-conflict',
+      OWNER_ID,
+      WORKSPACE_A,
+      conflictEnv.repo,
+      async () => ({ externalFileId: 'sheet-456', googleDriveFileId: null }),
+    );
+    expect(conflictOutcome).toEqual({
+      status: 'skipped',
+      draftId: 'd-gsheet-conflict',
+      reason: 'draft_state_changed',
+    });
+    expect(conflictEnv.auditLogs).toHaveLength(0);
+    expect(conflictEnv.notifications).toHaveLength(0);
+    expect(conflictEnv.getMarkFailedCalls()).toBe(0);
+
+    const failureEnv = createFakeExecutorRepo([
+      makeDraft({
+        id: 'd-gsheet-fail',
+        action_type: 'google_sheet_create',
+        title: 'Rekap Gagal',
+        payload: { title: 'Rekap Gagal' },
+      }),
+    ]);
+    const failureOutcome = await executeApprovalDraft(
+      'd-gsheet-fail',
+      OWNER_ID,
+      WORKSPACE_A,
+      failureEnv.repo,
+      async () => {
+        throw new Error('Koneksi Google Workspace gagal.');
+      },
+    );
+    expect(failureOutcome).toEqual({
+      status: 'failed',
+      draftId: 'd-gsheet-fail',
+      reason: 'Koneksi Google Workspace gagal.',
+    });
+    expect(failureEnv.drafts.get('d-gsheet-fail')?.status).toBe('failed');
+    expect(failureEnv.auditLogs[0]?.event).toBe('approval_failed');
+    expect(failureEnv.notifications[0]?.title).toBe('Eksekusi draf gagal');
+  });
 });

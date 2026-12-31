@@ -33,6 +33,13 @@ const ACTION_TYPE_OPTIONS: ReadonlyArray<{
   { value: 'purchase_order_draft', label: 'Draf purchase order' },
   { value: 'invoice_draft', label: 'Draf invoice' },
   { value: 'followup_message', label: 'Tindak lanjut tagihan' },
+  { value: 'google_sheet_create', label: 'Buat Google Sheets' },
+  { value: 'google_sheet_append_rows', label: 'Tambah baris Google Sheets' },
+  { value: 'google_sheet_update_range', label: 'Ubah sel Google Sheets' },
+  { value: 'google_doc_create', label: 'Buat Google Docs' },
+  { value: 'google_doc_edit_text', label: 'Edit Google Docs' },
+  { value: 'google_calendar_event_create', label: 'Buat jadwal Google Calendar' },
+  { value: 'google_calendar_event_update', label: 'Ubah jadwal Google Calendar' },
 ];
 
 export function ApprovalToolbar({
@@ -86,7 +93,7 @@ export function ApprovalToolbar({
             variant="ghost"
             size="icon"
             onClick={() => onSearchQueryChange('')}
-            aria-label="Bersihkan pencarian"
+            aria-label="Hapus pencarian persetujuan"
             className="absolute top-1/2 right-0 size-11 -translate-y-1/2 cursor-pointer text-muted-foreground hover:text-foreground sm:right-1 sm:size-7"
           >
             <XIcon className="size-4" aria-hidden="true" />
@@ -113,6 +120,7 @@ export function ApprovalToolbar({
 
         <div
           aria-hidden={!hasActiveFilter}
+          inert={!hasActiveFilter}
           data-testid="approval-reset-filter-wrapper"
           className={
             hasActiveFilter
@@ -146,7 +154,7 @@ export function ApprovalToolbar({
           >
             <RefreshCwIcon
               aria-hidden="true"
-              className={isRefreshing ? 'size-4 animate-spin' : 'size-4'}
+              className={isRefreshing ? 'size-4 animate-spin motion-reduce:animate-none' : 'size-4'}
             />
           </Button>
         )}

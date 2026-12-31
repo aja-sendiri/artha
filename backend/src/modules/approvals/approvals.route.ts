@@ -19,4 +19,4 @@ approvalsRoute.post('/', requireAuth, requireWorkspace, handleCreateApproval);
 approvalsRoute.patch('/:id', requireAuthStrict, requireWorkspace, handleEditApproval);
 approvalsRoute.patch('/:id/decision', requireAuthStrict, requireWorkspace, handleDecideApproval);
 approvalsRoute.post('/:id/retry', requireAuthStrict, requireWorkspace, handleRetryApproval);
-approvalsRoute.delete('/:id', requireAuth, requireWorkspace, handleDeleteApproval);
+approvalsRoute.delete('/:id', requireAuthStrict, requireWorkspace, handleDeleteApproval);

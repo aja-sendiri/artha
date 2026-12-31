@@ -15,6 +15,9 @@ import { dashboardRoute } from '../modules/dashboard/dashboard.route.js';
 import { scheduledTasksRoute } from '../modules/scheduled-tasks/scheduled-tasks.route.js';
 import { productsRoute } from '../modules/products/products.route.js';
 import { contactsRoute } from '../modules/contacts/contacts.route.js';
+import { googleWorkspaceRoute } from '../modules/google-workspace/google-workspace.route.js';
+import { googleCalendarRoute } from '../modules/google-calendar/google-calendar.route.js';
+import { telegramRoute } from '../modules/telegram/telegram.route.js';
 import { bugReportsRoute } from '../modules/bug-reports/bug-reports.route.js';
 
 export const apiRoutes = new Hono();
@@ -35,4 +38,7 @@ apiRoutes.route('/dashboard', dashboardRoute);
 apiRoutes.route('/scheduled-tasks', scheduledTasksRoute);
 apiRoutes.route('/products', productsRoute);
 apiRoutes.route('/contacts', contactsRoute);
+apiRoutes.route('/google-workspace', googleWorkspaceRoute);
+apiRoutes.route('/google-calendar', googleCalendarRoute);
+apiRoutes.route('/telegram', telegramRoute);
 apiRoutes.route('/bug-reports', bugReportsRoute);

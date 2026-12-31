@@ -2,10 +2,12 @@ export interface AppEnv {
   readonly apiUrl: string;
   readonly supabaseUrl: string | null;
   readonly supabaseAnonKey: string | null;
+  readonly supportEmail: string | null;
   readonly isSupabaseConfigured: boolean;
 }
 
 const DEFAULT_API_URL = 'http://localhost:3000';
+const SUPPORT_EMAIL_PATTERN = /^[^\s@<>"']+@[^\s@<>"']+\.[^\s@<>"']+$/;
 
 function resolveApiUrl(): string {
   const rawUrl: unknown = import.meta.env.VITE_API_URL;
@@ -71,6 +73,20 @@ function resolveSupabaseAnonKey(): string | null {
   return trimmed === '' ? null : trimmed;
 }
 
+function resolveSupportEmail(): string | null {
+  const rawEmail: unknown = import.meta.env.VITE_SUPPORT_EMAIL;
+  if (typeof rawEmail !== 'string') {
+    return null;
+  }
+
+  const trimmed = rawEmail.trim();
+  if (trimmed === '' || trimmed.length > 254 || !SUPPORT_EMAIL_PATTERN.test(trimmed)) {
+    return null;
+  }
+
+  return trimmed;
+}
+
 const supabaseUrl = resolveSupabaseUrl();
 const supabaseAnonKey = resolveSupabaseAnonKey();
 
@@ -78,5 +94,6 @@ export const env: AppEnv = {
   apiUrl: resolveApiUrl(),
   supabaseUrl,
   supabaseAnonKey,
+  supportEmail: resolveSupportEmail(),
   isSupabaseConfigured: supabaseUrl !== null && supabaseAnonKey !== null,
 };

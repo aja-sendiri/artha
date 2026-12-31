@@ -1,4 +1,9 @@
 import { AppException } from '../../exceptions/app-exception.js';
+import {
+  htmlToPlainText,
+  isEmptyRichHtml,
+  sanitizeEmailHtml,
+} from '../../lib/email-rich-html.js';
 import { validateStockActionPayload } from './approvals-payload.js';
 import type {
   ActionDraftRowDto,
@@ -13,6 +18,11 @@ const PAYLOAD_TEXT_FIELDS = [
   'message',
   'email_subject',
   'email_body',
+] as const;
+
+const PAYLOAD_HTML_FIELDS = [
+  ['message_html', 'message'],
+  ['email_body_html', 'email_body'],
 ] as const;
 
 function setOrDelete(
@@ -88,6 +98,35 @@ export function applyDraftEdit(
   const payload: Record<string, unknown> = { ...row.payload };
   for (const field of PAYLOAD_TEXT_FIELDS) {
     setOrDelete(payload, field, input[field]);
+  }
+  if (input.email_subject !== undefined) {
+    delete payload.subject;
+  }
+  for (const [htmlField, textField] of PAYLOAD_HTML_FIELDS) {
+    const rawHtml = input[htmlField];
+    if (rawHtml === undefined) {
+      if (input[textField] !== undefined) {
+        delete payload[htmlField];
+      }
+      continue;
+    }
+    if (rawHtml === null || rawHtml.trim() === '') {
+      delete payload[htmlField];
+      continue;
+    }
+    const sanitized = sanitizeEmailHtml(rawHtml);
+    if (isEmptyRichHtml(sanitized)) {
+      delete payload[htmlField];
+      continue;
+    }
+    payload[htmlField] = sanitized;
+    if (
+      input[textField] === undefined ||
+      typeof payload[textField] !== 'string' ||
+      payload[textField].trim() === ''
+    ) {
+      payload[textField] = htmlToPlainText(sanitized);
+    }
   }
 
   const itemEdits = input.items ?? [];

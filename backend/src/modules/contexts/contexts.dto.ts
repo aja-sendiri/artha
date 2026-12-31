@@ -141,6 +141,22 @@ export interface ContextsRepository {
     workspaceId: string,
     result: ContextAiResultDto,
   ): Promise<void>;
+  updateSnapshot?(
+    id: string,
+    userId: string,
+    workspaceId: string,
+    patch: {
+      readonly file_name: string;
+      readonly storage_path: string;
+      readonly mime_type: string;
+      readonly file_size: number;
+      readonly content_hash: string;
+      readonly ai_status: ContextAiStatus;
+      readonly ai_extracted_json: Record<string, unknown> | null;
+      readonly ai_confidence: number | null;
+      readonly error_message: string | null;
+    },
+  ): Promise<ContextFileRowDto | null>;
   deleteById(id: string, userId: string, workspaceId: string): Promise<boolean>;
   uploadToStorage(path: string, bytes: Uint8Array, mimeType: string): Promise<void>;
   removeFromStorage(path: string): Promise<void>;

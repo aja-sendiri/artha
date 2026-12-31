@@ -1,15 +1,20 @@
 import { AppException } from '../../exceptions/app-exception.js';
 import type { JobQueue } from '../../jobs/job-queue.dto.js';
+import { isEmptyRichHtml, sanitizeEmailHtml } from '../../lib/email-rich-html.js';
 import { applyDraftEdit } from './approvals-edit.js';
-import type {
-  ActionDraftRowDto,
-  ApprovalDecisionDto,
-  ApprovalsListWithMetaDto,
-  ApprovalsRepository,
-  AuditLogInputDto,
-  CreateApprovalDto,
-  EditApprovalDto,
-  ListApprovalsQueryDto,
+import { validateStockActionPayload } from './approvals-payload.js';
+import {
+  isGoogleCalendarActionType,
+  isGoogleWorkspaceActionType,
+  isManualOnlyExternalActionType,
+  type ActionDraftRowDto,
+  type ApprovalDecisionDto,
+  type ApprovalsListWithMetaDto,
+  type ApprovalsRepository,
+  type AuditLogInputDto,
+  type CreateApprovalDto,
+  type EditApprovalDto,
+  type ListApprovalsQueryDto,
 } from './approvals.dto.js';
 import {
   computeStatusCounts,
@@ -78,6 +83,39 @@ export async function createApproval(
   workspaceId: string,
   repo: ApprovalsRepository = supabaseApprovalsRepository,
 ): Promise<ActionDraftRowDto> {
+  if (isGoogleWorkspaceActionType(input.action_type)) {
+    throw new AppException(
+      400,
+      'Draf Google Workspace hanya dapat dibuat melalui alur agen Google Workspace.',
+    );
+  }
+  if (isGoogleCalendarActionType(input.action_type)) {
+    throw new AppException(
+      400,
+      'Draf Google Calendar hanya dapat dibuat melalui alur agen Google Calendar.',
+    );
+  }
+
+  const sanitizedPayload: Record<string, unknown> = { ...input.payload };
+  for (const htmlField of ['message_html', 'email_body_html'] as const) {
+    const rawHtml = sanitizedPayload[htmlField];
+    if (typeof rawHtml === 'string') {
+      const cleaned = sanitizeEmailHtml(rawHtml);
+      if (isEmptyRichHtml(cleaned)) {
+        delete sanitizedPayload[htmlField];
+      } else {
+        sanitizedPayload[htmlField] = cleaned;
+      }
+    } else if (rawHtml !== undefined && rawHtml !== null) {
+      delete sanitizedPayload[htmlField];
+    }
+  }
+
+  const payloadValidation = validateStockActionPayload(input.action_type, sanitizedPayload);
+  if (!payloadValidation.ok) {
+    throw new AppException(400, payloadValidation.executorError);
+  }
+
   if (
     input.contact_id !== undefined &&
     input.contact_id !== null &&
@@ -100,7 +138,7 @@ export async function createApproval(
     }
   }
 
-  return repo.create(input, userId, workspaceId);
+  return repo.create({ ...input, payload: sanitizedPayload }, userId, workspaceId);
 }
 
 export async function editApproval(
@@ -170,6 +208,18 @@ export async function decideApproval(
   const rejectionReason = nextStatus === 'rejected' ? decisionNote : null;
   const permissionScope =
     nextStatus === 'approved' ? input.permission_scope : undefined;
+  if (permissionScope === 'session' || permissionScope === 'always') {
+    const existingForPolicy = await repo.findById(id, userId, workspaceId);
+    if (existingForPolicy === null) {
+      throw new AppException(404, 'Approval draft not found');
+    }
+    if (isManualOnlyExternalActionType(existingForPolicy.action_type)) {
+      throw new AppException(
+        400,
+        'Aksi eksternal Google wajib disetujui secara manual setiap kali dan tidak dapat diizinkan otomatis.',
+      );
+    }
+  }
   const auditEntry: AuditLogInputDto = {
     user_id: userId,
     workspace_id: workspaceId,

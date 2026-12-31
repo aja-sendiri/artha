@@ -207,7 +207,7 @@ describe('SkillCard minimalist presentation', () => {
     expect(html).toMatch(/<h3[^>]*><button/);
   });
 
-  test('omits switch for read-only skills and renders Nonaktif badge when inactive', () => {
+  test('shows switch for built-in skills too and omits redundant Nonaktif badge when inactive', () => {
     const builtinHtml = renderToStaticMarkup(
       createElement(SkillCard, {
         skill: makeSkill({
@@ -223,7 +223,7 @@ describe('SkillCard minimalist presentation', () => {
         onToggleEnabled: () => {},
       }),
     );
-    expect(builtinHtml).not.toContain('role="switch"');
+    expect(builtinHtml).toContain('role="switch"');
     expect(builtinHtml).not.toContain('Bawaan');
 
     const disabledHtml = renderToStaticMarkup(
@@ -274,7 +274,7 @@ describe('SkillRowMobile presentation', () => {
     expect(html).toMatch(/<h3[^>]*><button/);
   });
 
-  test('renders chevron indicator instead of switch for read-only skills on mobile', () => {
+  test('renders switch for built-in skills on mobile too', () => {
     const html = renderToStaticMarkup(
       createElement(SkillRowMobile, {
         skill: makeSkill({
@@ -290,7 +290,7 @@ describe('SkillRowMobile presentation', () => {
       }),
     );
 
-    expect(html).not.toContain('role="switch"');
+    expect(html).toContain('role="switch"');
     expect(html).not.toContain('Bawaan');
     expect(html).toContain('Ringkasan Penjualan');
   });
@@ -312,7 +312,7 @@ describe('SkillsToolbar, SkillsEmptyState, and SkillsLoadingSkeleton', () => {
     expect(idleHtml).toContain('aria-hidden="true"');
     expect(idleHtml).toContain('inert=""');
     expect(idleHtml).toContain('p-1');
-    expect(idleHtml).not.toContain('Bersihkan pencarian');
+    expect(idleHtml).not.toContain('Hapus pencarian');
     expect(idleHtml).toContain('disabled:pointer-events-auto');
 
     const activeHtml = renderToStaticMarkup(
@@ -326,7 +326,7 @@ describe('SkillsToolbar, SkillsEmptyState, and SkillsLoadingSkeleton', () => {
         onRefresh: () => {},
       }),
     );
-    expect(activeHtml).toContain('Bersihkan pencarian');
+    expect(activeHtml).toContain('Hapus pencarian');
     expect(activeHtml).toContain('animate-spin');
     expect(activeHtml).toContain('sm:pr-10');
   });
@@ -415,7 +415,7 @@ describe('SkillDetailBody inline edit presentation', () => {
     expect(html).not.toContain('>Nonaktif<');
     expect(html).toContain('role="switch"');
     expect(html).toContain('Hapus');
-    expect(html).toContain('text-red-800');
+    expect(html).toContain('text-destructive-soft-foreground');
     expect(html).toContain('disabled=""');
     expect(html).toContain('Aktifkan skill ini');
   });

@@ -162,7 +162,7 @@ export function SkillInlineField({
           <p
             id={errorId}
             role="alert"
-            className="text-xs font-medium text-red-800 dark:text-red-200"
+            className="text-xs font-medium text-destructive-soft-foreground"
           >
             {activeError}
           </p>

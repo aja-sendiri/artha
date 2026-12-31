@@ -39,9 +39,9 @@ export function useAuthCallback(): UseAuthCallbackResult {
     errorCode !== null || errorDescription !== null
       ? isAccessDenied
         ? 'Login dengan Google dibatalkan. Silakan pilih cara masuk lain atau coba lagi.'
-        : errorDescription !== null && errorDescription.trim() !== ''
-          ? errorDescription
-          : 'Proses masuk dibatalkan atau gagal.'
+        : errorCode === 'server_error' || errorCode === 'temporarily_unavailable'
+          ? 'Layanan masuk sedang mengalami gangguan sementara. Silakan coba beberapa saat lagi.'
+          : 'Proses masuk dibatalkan atau gagal. Silakan coba lagi.'
       : null;
 
   useEffect(() => {

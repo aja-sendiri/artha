@@ -9,6 +9,8 @@ const MAX_HEADER_CHARS = 500;
 const MAX_PART_DEPTH = 10;
 const DEFAULT_MAX_RESULTS = 25;
 const MAX_RESULTS_CAP = 50;
+const MAX_ATTACHMENT_BYTES = 15 * 1024 * 1024;
+const GMAIL_ATTACHMENT_ID_PATTERN = /^[A-Za-z0-9_-]{1,512}$/;
 
 const messageListSchema = z.object({
   messages: z.array(z.object({ id: z.string().min(1) })).optional(),
@@ -74,6 +76,21 @@ export interface ParsedGmailMessage {
   readonly bodyText: string;
   readonly receivedAt: string;
   readonly attachments: readonly ParsedGmailAttachment[];
+}
+
+export interface GmailMessageMetadata {
+  readonly gmailMessageId: string;
+  readonly gmailThreadId: string;
+  readonly sender: string;
+  readonly subject: string;
+  readonly snippet: string;
+  readonly receivedAt: string;
+}
+
+const GMAIL_MESSAGE_ID_PATTERN = /^[A-Za-z0-9_-]{1,200}$/;
+
+export function isValidGmailMessageId(value: string): boolean {
+  return GMAIL_MESSAGE_ID_PATTERN.test(value);
 }
 
 function decodeHtmlEntities(input: string): string {
@@ -273,10 +290,33 @@ export async function fetchGmailMessageIds(
   return (parsed.messages ?? []).map((item) => item.id);
 }
 
+export async function fetchGmailMessageMetadata(
+  accessToken: string,
+  messageId: string,
+): Promise<GmailMessageMetadata> {
+  if (!isValidGmailMessageId(messageId)) {
+    throw new Error('Invalid Gmail message ID.');
+  }
+  const url = `${GMAIL_API_BASE}/messages/${encodeURIComponent(messageId)}?format=metadata&metadataHeaders=From&metadataHeaders=Subject&metadataHeaders=Date`;
+  const body = await fetchGmailJson(url, accessToken);
+  const parsed = parseGmailMessagePayload(body);
+  return {
+    gmailMessageId: parsed.gmailMessageId,
+    gmailThreadId: parsed.gmailThreadId,
+    sender: parsed.sender,
+    subject: parsed.subject,
+    snippet: parsed.snippet,
+    receivedAt: parsed.receivedAt,
+  };
+}
+
 export async function fetchGmailMessageDetail(
   accessToken: string,
   messageId: string,
 ): Promise<ParsedGmailMessage> {
+  if (!isValidGmailMessageId(messageId)) {
+    throw new Error('Invalid Gmail message ID.');
+  }
   const url = `${GMAIL_API_BASE}/messages/${encodeURIComponent(messageId)}?format=full`;
   const body = await fetchGmailJson(url, accessToken);
   return parseGmailMessagePayload(body);
@@ -287,8 +327,22 @@ export async function fetchGmailAttachmentBytes(
   messageId: string,
   attachmentId: string,
 ): Promise<Uint8Array> {
+  if (!isValidGmailMessageId(messageId)) {
+    throw new Error('Invalid Gmail message ID.');
+  }
+  if (!GMAIL_ATTACHMENT_ID_PATTERN.test(attachmentId)) {
+    throw new Error('Invalid Gmail attachment ID.');
+  }
   const url = `${GMAIL_API_BASE}/messages/${encodeURIComponent(messageId)}/attachments/${encodeURIComponent(attachmentId)}`;
   const body = await fetchGmailJson(url, accessToken);
   const parsed = attachmentResponseSchema.parse(body);
-  return new Uint8Array(Buffer.from(parsed.data, 'base64url'));
+  const estimatedBytes = Math.floor((parsed.data.length * 3) / 4);
+  if (estimatedBytes > MAX_ATTACHMENT_BYTES) {
+    throw new Error('Ukuran lampiran Gmail melebihi batas 15 MB.');
+  }
+  const bytes = new Uint8Array(Buffer.from(parsed.data, 'base64url'));
+  if (bytes.byteLength > MAX_ATTACHMENT_BYTES) {
+    throw new Error('Ukuran lampiran Gmail melebihi batas 15 MB.');
+  }
+  return bytes;
 }

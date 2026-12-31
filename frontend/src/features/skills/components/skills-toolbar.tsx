@@ -23,8 +23,8 @@ export function SkillsToolbar({
   onRefresh,
 }: SkillsToolbarProps) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2">
-      <div className="relative w-full sm:max-w-xs">
+    <div className="flex flex-wrap items-center gap-2">
+      <div className="relative min-w-0 flex-1">
         <SearchIcon
           className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
           aria-hidden="true"
@@ -42,7 +42,7 @@ export function SkillsToolbar({
             type="button"
             variant="ghost"
             size="icon"
-            aria-label="Bersihkan pencarian"
+            aria-label="Hapus pencarian skill"
             onClick={() => onSearchChange('')}
             className="absolute top-1/2 right-0 size-11 -translate-y-1/2 cursor-pointer text-muted-foreground hover:bg-muted hover:text-foreground sm:right-1.5 sm:size-7"
           >

@@ -273,16 +273,29 @@ export function createSupabaseScheduledTaskRunRepository(): ScheduledTaskRunExec
 
       await sql.begin(async (tx) => {
         const txExec = createBunSqlExecutor(tx);
-        await txExec.query(
+        const updatedRuns = await txExec.query(
           `update public.scheduled_task_runs
            set status = 'completed',
                drafts_created = $2,
                summary = $3,
                error_message = null,
                completed_at = now()
-           where id = $1`,
-          [params.runId, params.draftsCreated, params.summary !== '' ? params.summary : fallback],
+           where id = $1
+             and user_id = $4
+             and workspace_id = $5
+             and status = 'running'
+           returning id`,
+          [
+            params.runId,
+            params.draftsCreated,
+            params.summary !== '' ? params.summary : fallback,
+            params.userId,
+            params.workspaceId,
+          ],
         );
+        if (updatedRuns.length === 0) {
+          return;
+        }
 
         await txExec.query(
           `update public.scheduled_tasks
@@ -332,14 +345,21 @@ export function createSupabaseScheduledTaskRunRepository(): ScheduledTaskRunExec
 
       return sql.begin(async (tx) => {
         const txExec = createBunSqlExecutor(tx);
-        await txExec.query(
+        const updatedRuns = await txExec.query(
           `update public.scheduled_task_runs
            set status = 'failed',
                error_message = $2,
                completed_at = now()
-           where id = $1`,
-          [params.runId, safeError],
+           where id = $1
+             and user_id = $3
+             and workspace_id = $4
+             and status = 'running'
+           returning id`,
+          [params.runId, safeError, params.userId, params.workspaceId],
         );
+        if (updatedRuns.length === 0) {
+          return { autoPaused: false, consecutiveFailures: 0 };
+        }
 
         const taskRows = await txExec.query(
           `update public.scheduled_tasks
@@ -391,15 +411,27 @@ export function createSupabaseScheduledTaskRunRepository(): ScheduledTaskRunExec
     },
 
     async finalizeCancelled(params) {
-      const exec = createBunSqlExecutor(getJobSqlClient());
-      await exec.query(
-        `update public.scheduled_task_runs set status = 'cancelled', completed_at = now() where id = $1`,
-        [params.runId],
-      );
-      await exec.query(
-        `update public.scheduled_tasks set last_run_at = now(), last_status = 'cancelled' where id = $1 and user_id = $2 and workspace_id = $3`,
-        [params.taskId, params.userId, params.workspaceId],
-      );
+      const sql = getJobSqlClient();
+      await sql.begin(async (tx) => {
+        const exec = createBunSqlExecutor(tx);
+        const updatedRuns = await exec.query(
+          `update public.scheduled_task_runs
+           set status = 'cancelled', completed_at = now()
+           where id = $1
+             and user_id = $2
+             and workspace_id = $3
+             and status = 'running'
+           returning id`,
+          [params.runId, params.userId, params.workspaceId],
+        );
+        if (updatedRuns.length === 0) {
+          return;
+        }
+        await exec.query(
+          `update public.scheduled_tasks set last_run_at = now(), last_status = 'cancelled' where id = $1 and user_id = $2 and workspace_id = $3`,
+          [params.taskId, params.userId, params.workspaceId],
+        );
+      });
     },
   };
 }

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react';
-import { PanelLeftCloseIcon, PanelLeftOpenIcon } from 'lucide-react';
+import { ChevronLeftIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
@@ -186,13 +186,15 @@ export function ChatShell({ chat }: ChatShellProps) {
             onClick={handleToggleHistory}
             aria-expanded={isHistoryOpen}
             aria-label={isHistoryOpen ? 'Tutup riwayat percakapan' : 'Buka riwayat percakapan'}
-            className="size-11 shrink-0 cursor-pointer rounded-lg text-muted-foreground hover:bg-primary/10 hover:text-primary lg:size-8"
+            className="size-11 shrink-0 cursor-pointer rounded-lg bg-transparent text-muted-foreground hover:bg-transparent hover:text-primary aria-expanded:bg-transparent aria-expanded:text-muted-foreground aria-expanded:hover:text-primary dark:hover:bg-transparent dark:aria-expanded:bg-transparent lg:size-8"
           >
-            {isHistoryOpen ? (
-              <PanelLeftCloseIcon className="size-4" aria-hidden="true" />
-            ) : (
-              <PanelLeftOpenIcon className="size-4" aria-hidden="true" />
-            )}
+            <ChevronLeftIcon
+              className={cn(
+                'size-4 transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none',
+                !isHistoryOpen && 'rotate-180',
+              )}
+              aria-hidden="true"
+            />
           </Button>
           {chat.detailLoading ? (
             <Skeleton

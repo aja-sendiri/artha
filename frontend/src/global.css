@@ -17,11 +17,23 @@
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
+  --color-chat-user-bubble: var(--chat-user-bubble);
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
+  --color-destructive-soft: var(--destructive-soft);
+  --color-destructive-soft-foreground: var(--destructive-soft-foreground);
+  --color-destructive-border: var(--destructive-border);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-success-soft-foreground: var(--success-soft-foreground);
+  --color-success-border: var(--success-border);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-warning-soft-foreground: var(--warning-soft-foreground);
+  --color-warning-border: var(--warning-border);
   --color-terracotta: var(--terracotta);
   --color-terracotta-foreground: var(--terracotta-foreground);
   --color-terracotta-soft: var(--terracotta-soft);
@@ -97,12 +109,24 @@
   --accent-foreground: #114488;
   --destructive: #dc2626;
   --destructive-foreground: #ffffff;
+  --destructive-soft: #fef2f2;
+  --destructive-soft-foreground: #991b1b;
+  --destructive-border: #fecaca;
+  --success: #047857;
+  --success-soft: #ecfdf5;
+  --success-soft-foreground: #065f46;
+  --success-border: #a7f3d0;
+  --warning: #b45309;
+  --warning-soft: #fffbeb;
+  --warning-soft-foreground: #92400e;
+  --warning-border: #fde68a;
   --terracotta: #ca3500;
   --terracotta-foreground: #ffffff;
   --terracotta-soft: #fff7ed;
   --terracotta-soft-foreground: #9f2d00;
   --border: #e2e8f0;
   --input: #e2e8f0;
+  --chat-user-bubble: #eaeef3;
   --ring: #115ab2;
   --chart-1: #115ab2;
   --chart-2: var(--terracotta);
@@ -178,12 +202,24 @@
   --accent-foreground: #e1effd;
   --destructive: #ef4444;
   --destructive-foreground: #0a0a0a;
+  --destructive-soft: #2d0b0b;
+  --destructive-soft-foreground: #fca5a5;
+  --destructive-border: #7f1d1d;
+  --success: #34d399;
+  --success-soft: #062b21;
+  --success-soft-foreground: #6ee7b7;
+  --success-border: #065f46;
+  --warning: #fbbf24;
+  --warning-soft: #2e1a05;
+  --warning-soft-foreground: #fcd34d;
+  --warning-border: #78350f;
   --terracotta: #ff8904;
   --terracotta-foreground: #441306;
   --terracotta-soft: #441306;
   --terracotta-soft-foreground: #ffb86a;
   --border: #262626;
   --input: #2e2e2e;
+  --chat-user-bubble: #1f1f1f;
   --ring: #5ca3f3;
   --chart-1: #5ca3f3;
   --chart-2: var(--terracotta);
@@ -480,6 +516,23 @@ html[data-theme-transition="to-light"]::view-transition-new(theme-brand-sweep) {
   }
 }
 
+@keyframes chat-message-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.chat-message-fade-in {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: chat-message-fade-in 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+}
+
 .bg-artha-welcome-wash {
   background-color: var(--card);
   background-image: radial-gradient(
@@ -502,8 +555,14 @@ html[data-theme-transition="to-light"]::view-transition-new(theme-brand-sweep) {
 html {
   --scrollbar-thumb: rgba(17, 90, 178, 0.35);
   --scrollbar-track: transparent;
+  scrollbar-gutter: stable;
   scrollbar-width: auto;
   scrollbar-color: auto;
+}
+
+html body[data-scroll-locked] {
+  margin-right: 0 !important;
+  padding-right: 0 !important;
 }
 
 html.dark {
@@ -923,6 +982,64 @@ html .bricka-attachment {
   .bricka-input {
     font-size: 0.875rem;
   }
+}
+
+.artha-rte .ProseMirror {
+  min-height: 6.5rem;
+  font-size: 1rem;
+  line-height: 1.55;
+  color: var(--foreground);
+  outline: none;
+  word-break: break-word;
+}
+
+@media (min-width: 640px) {
+  .artha-rte .ProseMirror {
+    font-size: 0.875rem;
+  }
+}
+
+.artha-rte .ProseMirror p {
+  margin: 0 0 0.5rem;
+}
+
+.artha-rte .ProseMirror p:last-child {
+  margin-bottom: 0;
+}
+
+.artha-rte .ProseMirror ul {
+  list-style-type: disc;
+  padding-left: 1.375rem;
+  margin: 0 0 0.5rem;
+}
+
+.artha-rte .ProseMirror ol {
+  list-style-type: decimal;
+  padding-left: 1.375rem;
+  margin: 0 0 0.5rem;
+}
+
+.artha-rte .ProseMirror ul:last-child,
+.artha-rte .ProseMirror ol:last-child {
+  margin-bottom: 0;
+}
+
+.artha-rte .ProseMirror li {
+  margin-bottom: 0.125rem;
+}
+
+.artha-rte .ProseMirror a {
+  color: var(--primary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.artha-rte .ProseMirror p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  color: var(--muted-foreground);
+  pointer-events: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

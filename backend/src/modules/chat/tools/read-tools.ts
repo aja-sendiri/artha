@@ -132,7 +132,9 @@ export function createReadTools(
     inputSchema: readApprovalsHistoryInputSchema,
     execute: async (input) => {
       const rows = await repos.approvals.list(
-        input.status !== undefined ? { status: input.status } : {},
+        input.status !== undefined
+          ? { status: input.status, limit: input.limit }
+          : { limit: input.limit },
         userId,
         workspaceId,
       );

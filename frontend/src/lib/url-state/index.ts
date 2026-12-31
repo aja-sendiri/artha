@@ -39,3 +39,17 @@ export {
   type StorageLike,
 } from './pending-otp-storage';
 export { useListQueryState, type UseListQueryStateOptions } from './useListQueryState';
+export {
+  useSyncClampedPage,
+  type UseSyncClampedPageOptions,
+} from './useSyncClampedPage';
+export {
+  DEFAULT_PAGINATION_MAX_OFFSET,
+  STANDARD_PAGE_LIMITS,
+  clampPage,
+  computeMaxReachablePage,
+  computePageRange,
+  computeTotalPages,
+  resolveClampedPageToSync,
+  slicePageItems,
+} from './pagination';

@@ -1,9 +1,16 @@
 import { createTransport, type SendMailOptions } from 'nodemailer';
+import { z } from 'zod';
 import { env } from '../config/env.js';
 import { decryptSecret } from './crypto.js';
 import { sendGmailApiMessage } from './google-oauth.js';
 
 const SMTP_TIMEOUT_MS = 30_000;
+const RESEND_API_URL = 'https://api.resend.com/emails';
+const RESEND_TIMEOUT_MS = 30_000;
+
+const resendSuccessSchema = z.object({
+  id: z.string().min(1),
+});
 
 export interface ConnectedGmail {
   readonly email: string;
@@ -22,6 +29,10 @@ export interface OutgoingEmail {
 }
 
 export type SendEmail = (email: OutgoingEmail) => Promise<string>;
+
+function sanitizeDisplayName(raw: string): string {
+  return raw.replace(/[\r\n"<>]/g, ' ').replace(/\s+/g, ' ').trim() || 'Artha';
+}
 
 function toMessage(email: OutgoingEmail, address: string): SendMailOptions {
   return {
@@ -44,7 +55,53 @@ async function sendFromConnectedGmail(email: OutgoingEmail, gmail: ConnectedGmai
   return sendGmailApiMessage(decryptSecret(gmail.refreshTokenEncrypted), message);
 }
 
-async function sendFromArtha(email: OutgoingEmail): Promise<string> {
+export async function sendFromResend(
+  email: OutgoingEmail,
+  config: {
+    readonly apiKey: string;
+    readonly fromEmail: string;
+    readonly fetchImpl?: typeof fetch;
+  },
+): Promise<string> {
+  const fetchImpl = config.fetchImpl ?? fetch;
+  const senderName = sanitizeDisplayName(email.fromName);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), RESEND_TIMEOUT_MS);
+
+  try {
+    const response = await fetchImpl(RESEND_API_URL, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${config.apiKey}`,
+        'Content-Type': 'application/json',
+        'Idempotency-Key': email.messageKey,
+      },
+      body: JSON.stringify({
+        from: `${senderName} <${config.fromEmail}>`,
+        to: [email.to],
+        ...(email.replyTo === undefined ? {} : { reply_to: email.replyTo }),
+        subject: email.subject,
+        text: email.text,
+        html: email.html,
+      }),
+      signal: controller.signal,
+    });
+
+    if (!response.ok) {
+      throw new Error(`Resend API failed with status ${response.status}.`);
+    }
+
+    const parsed = resendSuccessSchema.safeParse(await response.json());
+    if (!parsed.success) {
+      throw new Error('Resend API returned an invalid response.');
+    }
+    return parsed.data.id;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function sendFromGmailSmtp(email: OutgoingEmail): Promise<string> {
   if (env.gmailUser === '' || env.gmailAppPassword === '') {
     throw new Error('Layanan email belum dikonfigurasi di server.');
   }
@@ -60,6 +117,16 @@ async function sendFromArtha(email: OutgoingEmail): Promise<string> {
   });
   const info = await transport.sendMail(toMessage(email, env.gmailUser));
   return info.messageId;
+}
+
+async function sendFromArtha(email: OutgoingEmail): Promise<string> {
+  if (env.resendApiKey !== '') {
+    return sendFromResend(email, {
+      apiKey: env.resendApiKey,
+      fromEmail: env.resendFromEmail,
+    });
+  }
+  return sendFromGmailSmtp(email);
 }
 
 export const sendEmail: SendEmail = (email) =>

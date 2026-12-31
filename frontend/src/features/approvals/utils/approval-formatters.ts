@@ -8,6 +8,13 @@ export const ACTION_TYPE_DISPLAY_LABELS: Record<ApprovalActionType, string> = {
   purchase_order_draft: 'Draf pesanan (PO)',
   invoice_draft: 'Draf invoice',
   followup_message: 'Tindak lanjut tagihan',
+  google_sheet_create: 'Buat Google Sheets',
+  google_sheet_append_rows: 'Tambah baris Google Sheets',
+  google_sheet_update_range: 'Ubah sel Google Sheets',
+  google_doc_create: 'Buat Google Docs',
+  google_doc_edit_text: 'Edit Google Docs',
+  google_calendar_event_create: 'Buat jadwal Google Calendar',
+  google_calendar_event_update: 'Ubah jadwal Google Calendar',
 };
 
 export function resolveCanonicalActionLabel(actionType: string): string {
@@ -18,6 +25,13 @@ export function resolveCanonicalActionLabel(actionType: string): string {
     case 'purchase_order_draft':
     case 'invoice_draft':
     case 'followup_message':
+    case 'google_sheet_create':
+    case 'google_sheet_append_rows':
+    case 'google_sheet_update_range':
+    case 'google_doc_create':
+    case 'google_doc_edit_text':
+    case 'google_calendar_event_create':
+    case 'google_calendar_event_update':
       return ACTION_TYPE_DISPLAY_LABELS[actionType];
     default:
       return 'Aksi lainnya';
@@ -62,6 +76,10 @@ export interface ParsedApprovalPayload {
   readonly recipient: string | null;
   readonly channel: string | null;
   readonly message: string | null;
+  readonly messageHtml: string | null;
+  readonly emailSubject: string | null;
+  readonly emailBody: string | null;
+  readonly emailBodyHtml: string | null;
   readonly items: readonly ParsedPayloadItem[];
   readonly fallbackEntries: ReadonlyArray<{ readonly key: string; readonly value: string }>;
 }
@@ -77,6 +95,11 @@ const KNOWN_PREVIEW_KEYS = new Set([
   'to',
   'channel',
   'message',
+  'message_html',
+  'email_subject',
+  'subject',
+  'email_body',
+  'email_body_html',
   'items',
   'action_label',
   'details',
@@ -89,17 +112,17 @@ export const RISK_BADGE_CONFIG: Record<
   low: {
     label: 'Risiko Rendah',
     className:
-      'border-emerald-600/30 bg-emerald-500/10 text-emerald-800 dark:border-emerald-400/30 dark:bg-emerald-500/15 dark:text-emerald-200',
+      'border-success-border bg-success-soft text-success-soft-foreground',
   },
   medium: {
     label: 'Risiko Sedang',
     className:
-      'border-amber-600/30 bg-amber-500/10 text-amber-800 dark:border-amber-400/30 dark:bg-amber-500/15 dark:text-amber-200',
+      'border-warning-border bg-warning-soft text-warning-soft-foreground',
   },
   high: {
     label: 'Risiko Tinggi',
     className:
-      'border-red-600/30 bg-red-500/10 text-red-800 dark:border-red-400/30 dark:bg-red-500/15 dark:text-red-200',
+      'border-destructive-border bg-destructive-soft text-destructive-soft-foreground',
   },
 };
 
@@ -196,6 +219,10 @@ export function parsePayloadPreview(
     recipient: readFirstString(safePayload, ['recipient', 'to']),
     channel: readFirstString(safePayload, ['channel']),
     message: readFirstString(safePayload, ['message']),
+    messageHtml: readFirstString(safePayload, ['message_html']),
+    emailSubject: readFirstString(safePayload, ['email_subject', 'subject']),
+    emailBody: readFirstString(safePayload, ['email_body']),
+    emailBodyHtml: readFirstString(safePayload, ['email_body_html']),
     items,
     fallbackEntries,
   };

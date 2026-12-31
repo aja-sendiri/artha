@@ -76,16 +76,58 @@ function readUncompressedSize(entry: object): number {
   return typeof data.uncompressedSize === 'number' ? data.uncompressedSize : 0;
 }
 
-async function loadSafeZip(bytes: Uint8Array): Promise<JSZip> {
+async function measureEntryBytes(entry: JSZip.JSZipObject, remaining: number): Promise<number> {
+  return new Promise<number>((resolve, reject) => {
+    let entryBytes = 0;
+    let settled = false;
+    const stream = entry.nodeStream('nodebuffer');
+    const cleanup = () => {
+      if ('destroy' in stream && typeof stream.destroy === 'function') {
+        stream.destroy();
+      }
+    };
+    const fail = (error: Error) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      reject(error);
+    };
+    stream.on('data', (chunk: Buffer | Uint8Array) => {
+      entryBytes += chunk.byteLength;
+      if (entryBytes > remaining) {
+        fail(new Error('Isi arsip terlalu besar setelah diekstrak'));
+      }
+    });
+    stream.on('error', (err: unknown) => {
+      fail(err instanceof Error ? err : new Error('Gagal mengekstrak arsip'));
+    });
+    stream.on('end', () => {
+      if (settled) return;
+      settled = true;
+      resolve(entryBytes);
+    });
+  });
+}
+
+async function loadSafeZip(
+  bytes: Uint8Array,
+  maxUncompressedBytes: number = MAX_ZIP_UNCOMPRESSED_BYTES,
+): Promise<JSZip> {
   const zip = await JSZip.loadAsync(bytes);
   const entries = Object.values(zip.files).filter((entry) => !entry.dir);
   if (entries.length > MAX_ZIP_ENTRIES) {
     throw new Error(`Arsip berisi lebih dari ${MAX_ZIP_ENTRIES} berkas`);
   }
 
-  const totalUncompressed = entries.reduce((sum, entry) => sum + readUncompressedSize(entry), 0);
-  if (totalUncompressed > MAX_ZIP_UNCOMPRESSED_BYTES) {
+  let totalUncompressed = entries.reduce((sum, entry) => sum + readUncompressedSize(entry), 0);
+  if (totalUncompressed > maxUncompressedBytes) {
     throw new Error('Isi arsip terlalu besar setelah diekstrak');
+  }
+
+  let actualTotal = 0;
+  for (const entry of entries) {
+    const remaining = maxUncompressedBytes - actualTotal;
+    actualTotal += await measureEntryBytes(entry, remaining);
   }
 
   return zip;
@@ -255,13 +297,27 @@ export async function parseContextLocally(
       errorMessage: null,
     };
   } catch (error: unknown) {
-    const message =
-      error instanceof Error ? error.message : 'Gagal membaca isi berkas';
+    const rawMessage = error instanceof Error ? error.message : '';
+    const isSafeValidationError =
+      rawMessage.startsWith('Arsip berisi lebih dari') ||
+      rawMessage.startsWith('Isi arsip terlalu besar') ||
+      rawMessage.startsWith('PDF melebihi batas');
+    if (!isSafeValidationError && error instanceof Error) {
+      console.error(
+        JSON.stringify({
+          scope: 'contexts_parser',
+          sourceType: input.sourceType,
+          message: error.message.slice(0, 200),
+        }),
+      );
+    }
     return {
       aiStatus: 'failed',
       extractedJson: null,
       confidence: null,
-      errorMessage: message,
+      errorMessage: isSafeValidationError
+        ? rawMessage
+        : 'Gagal membaca isi berkas. Pastikan berkas tidak rusak dan sesuai format.',
     };
   }
 }

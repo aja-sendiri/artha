@@ -8,7 +8,8 @@ Domain invariants for **Artha**, a Human-in-the-Loop (HITL) AI operations copilo
 
 Schema: [0001_initial_schema.sql](../backend/src/db/migrations/0001_initial_schema.sql). Logic: [approvals.service.ts](../backend/src/modules/approvals/approvals.service.ts).
 
-- Supported `action_type` values: `record_purchase`, `record_sale`, `stock_adjustment`, `purchase_order_draft`, `invoice_draft`, `followup_message`.
+- Supported `action_type` values: `record_purchase`, `record_sale`, `stock_adjustment`, `purchase_order_draft`, `invoice_draft`, `followup_message`, `google_sheet_create`, `google_sheet_append_rows`, `google_sheet_update_range`, `google_doc_create`, `google_doc_edit_text`.
+- Google Workspace actions (`google_sheet_*`, `google_doc_*`) are strictly **manual-only HITL**: they are omitted from `chat_session_policies` and `workspace_action_policies` constraints, rejected with `400` if `permission_scope` is `'session'` or `'always'`, and never auto-approved in `auto` or `allow` mode. Edits target the user's original Google file (`external_file_id`) using `valueInputOption=RAW` for Sheets and `writeControl.requiredRevisionId` for Docs.
 - The agent cannot create a contact draft whose email would be empty: `purchase_order_draft` needs `name` and `qty` on every `payload.items` entry, `invoice_draft` needs such items or `total_amount`, and `followup_message` needs `payload.message`.
 - An approved email `followup_message` becomes `failed` when its contact has no valid email address; add the address, then retry. Orders and invoices are still recorded, and only their email is skipped. The chat card and approval detail warn about a missing address before approval.
 - Supported `status` values: `pending_review`, `approved`, `executing`, `rejected`, `executed`, `failed`.

@@ -72,7 +72,7 @@ export function ScheduledTaskRunsSheet({
               aria-label="Muat ulang riwayat"
               className="size-11 cursor-pointer text-muted-foreground hover:text-foreground disabled:cursor-not-allowed sm:size-9"
             >
-              <RefreshCwIcon className={`size-4 ${isLoading ? 'animate-spin' : ''}`} />
+              <RefreshCwIcon className={`size-4 ${isLoading ? 'animate-spin motion-reduce:animate-none' : ''}`} />
             </Button>
             <Button
               type="button"
@@ -99,11 +99,11 @@ export function ScheduledTaskRunsSheet({
               {[0, 1, 2].map((index) => (
                 <div key={index} className="rounded-lg border border-border p-3.5">
                   <div className="flex items-center justify-between gap-2">
-                    <Skeleton className="h-3.5 w-32" />
-                    <Skeleton className="h-5 w-16 rounded-full" />
+                    <Skeleton className="h-3.5 w-32 motion-reduce:animate-none" />
+                    <Skeleton className="h-5 w-16 rounded-full motion-reduce:animate-none" />
                   </div>
-                  <Skeleton className="mt-2.5 h-4 w-full" />
-                  <Skeleton className="mt-1.5 h-4 w-2/3" />
+                  <Skeleton className="mt-2.5 h-4 w-full motion-reduce:animate-none" />
+                  <Skeleton className="mt-1.5 h-4 w-2/3 motion-reduce:animate-none" />
                 </div>
               ))}
             </div>

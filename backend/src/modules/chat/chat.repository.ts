@@ -11,6 +11,7 @@ import type {
   EnqueueMessageResult,
 } from './chat.dto.js';
 import { attachContextFilesToMessages } from './chat-attachments.helper.js';
+import { listDraftStatusesByIdsFromSupabase } from './chat-draft-status.helper.js';
 import { rewindConversationInTransaction } from './chat-rewind.transactions.js';
 import {
   AGENT_RUN_COLUMNS,
@@ -294,6 +295,15 @@ export const defaultChatRepository: ChatRepository = {
       throw new AppException(500, 'Database rows for tool_calls failed validation.');
     }
     return parsed.data;
+  },
+
+  async listDraftStatusesByIds(draftIds, userId, workspaceId) {
+    return listDraftStatusesByIdsFromSupabase(
+      getSupabaseAdmin(),
+      draftIds,
+      userId,
+      workspaceId,
+    );
   },
 
   async cancelRun(runId, userId, workspaceId) {

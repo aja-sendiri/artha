@@ -4,10 +4,13 @@ import { AppException } from '../../../exceptions/app-exception.js';
 import { buildContactEmail } from '../../../jobs/handlers/send-email.content.js';
 import type { JobQueue } from '../../../jobs/job-queue.dto.js';
 import { validateStockActionPayload } from '../../approvals/approvals-payload.js';
-import type {
-  ActionDraftRowDto,
-  ApprovalsRepository,
-  AuditLogInputDto,
+import {
+  isGoogleCalendarActionType,
+  isGoogleWorkspaceActionType,
+  isManualOnlyExternalActionType,
+  type ActionDraftRowDto,
+  type ApprovalsRepository,
+  type AuditLogInputDto,
 } from '../../approvals/approvals.dto.js';
 import { approvalActionTypeSchema } from '../../approvals/approvals.request.js';
 import type { ActionPolicyRepository, AgentMode } from '../chat-policies.dto.js';
@@ -86,6 +89,20 @@ export function createActionDraftTool(context: DraftToolContext) {
       }
 
       const data = parsed.data;
+      if (isGoogleWorkspaceActionType(data.action_type)) {
+        return {
+          ok: false,
+          error:
+            'Gunakan tool khusus draft_google_sheet_* atau draft_google_doc_* untuk draf Google Workspace.',
+        };
+      }
+      if (isGoogleCalendarActionType(data.action_type)) {
+        return {
+          ok: false,
+          error:
+            'Gunakan tool khusus draft_google_calendar_event_create atau draft_google_calendar_event_update untuk draf Google Calendar.',
+        };
+      }
       const sanitizedPayload = sanitizeDraftPayload(data.payload);
       const toolCallId =
         options.toolCallId.trim() === '' ? 'default' : options.toolCallId.trim();
@@ -140,22 +157,21 @@ export function createActionDraftTool(context: DraftToolContext) {
       }
 
       if (stockValidation.items.length > 0 && context.productsRepo !== undefined) {
+        const productsRepo = context.productsRepo;
         const uniqueProductIds = Array.from(
           new Set(stockValidation.items.map((item) => item.product_id)),
         );
-        for (const productId of uniqueProductIds) {
-          const exists = await context.productsRepo.existsForUser(
-            productId,
-            context.userId,
-            context.workspaceId,
-          );
-          if (!exists) {
-            return {
-              ok: false,
-              error:
-                'Produk yang dirujuk tidak ditemukan pada workspace aktif. Periksa master produk lewat read_products atau minta pengguna mendaftarkan produk terlebih dahulu.',
-            };
-          }
+        const results = await Promise.all(
+          uniqueProductIds.map((productId) =>
+            productsRepo.existsForUser(productId, context.userId, context.workspaceId),
+          ),
+        );
+        if (results.some((exists) => !exists)) {
+          return {
+            ok: false,
+            error:
+              'Produk yang dirujuk tidak ditemukan pada workspace aktif. Periksa master produk lewat read_products atau minta pengguna mendaftarkan produk terlebih dahulu.',
+          };
         }
       }
 
@@ -192,7 +208,7 @@ export function createActionDraftTool(context: DraftToolContext) {
       }
 
       const pendingDrafts = await context.approvalsRepo.list(
-        { status: 'pending_review' },
+        { status: 'pending_review', action_type: data.action_type, limit: 200 },
         context.userId,
         context.workspaceId,
       );
@@ -245,7 +261,7 @@ export function createActionDraftTool(context: DraftToolContext) {
       }
 
       let shouldAutoApprove = false;
-      if (duplicateWarning === null) {
+      if (duplicateWarning === null && !isManualOnlyExternalActionType(data.action_type)) {
         if (mode === 'allow') {
           shouldAutoApprove = true;
         } else if (mode === 'auto' && context.policyRepo !== undefined) {

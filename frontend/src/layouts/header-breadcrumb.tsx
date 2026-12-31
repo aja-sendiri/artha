@@ -16,11 +16,16 @@ import type { HeaderBreadcrumbDetail } from '@/layouts/header-breadcrumb-context
 export interface HeaderBreadcrumbProps {
   readonly pageTitle: string;
   readonly detail: HeaderBreadcrumbDetail | null;
+  readonly workspaceName?: string | null | undefined;
 }
 
 const MAX_TITLE_LENGTH = 100;
 
-export function HeaderBreadcrumb({ pageTitle, detail }: HeaderBreadcrumbProps) {
+export function HeaderBreadcrumb({
+  pageTitle,
+  detail,
+  workspaceName = null,
+}: HeaderBreadcrumbProps) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
   const [saving, setSaving] = useState(false);
@@ -95,9 +100,24 @@ export function HeaderBreadcrumb({ pageTitle, detail }: HeaderBreadcrumbProps) {
     }
   };
 
+  const normalizedWorkspaceName =
+    workspaceName !== null && workspaceName.trim() !== '' ? workspaceName.trim() : null;
+
   return (
     <Breadcrumb className="min-w-0">
       <BreadcrumbList className="flex-nowrap">
+        {normalizedWorkspaceName !== null ? (
+          <>
+            <BreadcrumbItem className="hidden min-w-0 sm:inline-flex">
+              <BreadcrumbLink asChild>
+                <Link to="/" className="max-w-[12rem] truncate">
+                  {normalizedWorkspaceName}
+                </Link>
+              </BreadcrumbLink>
+            </BreadcrumbItem>
+            <BreadcrumbSeparator className="hidden sm:inline-flex" />
+          </>
+        ) : null}
         {detail !== null ? (
           <>
             <BreadcrumbItem className="shrink-0">

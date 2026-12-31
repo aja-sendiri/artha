@@ -2,10 +2,13 @@ import { describe, expect, test } from 'bun:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router';
+import { TooltipProvider } from '@/components/ui/tooltip';
 import { buildDecisionBody } from '@/features/approvals/api/decideApproval';
 import { ChatAskUserCard } from '@/features/chat/components/chat-ask-user-card';
 import { ChatDraftCard } from '@/features/chat/components/chat-draft-card';
+import { ChatMessageItem } from '@/features/chat/components/chat-message-item';
 import { ChatModeSelector } from '@/features/chat/components/chat-mode-selector';
+import { ChatThreadMobile } from '@/features/chat/components/chat-thread-mobile';
 import {
   MAX_CONVERSATION_TITLE_CHARS,
   PENDING_NEW_CONVERSATION_ID,
@@ -21,6 +24,10 @@ import { executeChatSend } from '@/features/chat/hooks/useChatSend';
 import { extractAskUserFromMetadata, type ChatMessageResource } from '@/features/chat/types/schema';
 import { AGENT_MODE_OPTIONS, formatFileSize } from '@/features/chat/utils/chat-commands';
 import { resolveFullChatTitle } from '@/features/chat/utils/chat-formatters';
+import {
+  buildMessagePartsFromComposerValue,
+  parseMessageDisplayParts,
+} from '@/features/chat/utils/chat-message-parts';
 
 const SAMPLE_DRAFT_ID = '44444444-4444-4444-8444-444444444444';
 
@@ -161,6 +168,47 @@ describe('chat integration contracts, modes, and cards', () => {
     );
     expect(rejectedDraftHtml).toContain('Ditolak');
     expect(rejectedDraftHtml).toContain('data-variant="destructive"');
+
+    const unresolvedDraftHtml = renderToStaticMarkup(
+      createElement(
+        MemoryRouter,
+        null,
+        createElement(ChatDraftCard, {
+          draft: {
+            draftId: SAMPLE_DRAFT_ID,
+            actionType: 'followup_message',
+            title: 'Email uji coba ke Marpell',
+            summary: 'Kirim email uji coba',
+            status: 'pending_review',
+            statusResolved: false,
+          },
+        }),
+      ),
+    );
+    expect(unresolvedDraftHtml).not.toContain('Izinkan sekali');
+    expect(unresolvedDraftHtml).not.toContain('Menunggu persetujuan');
+
+    const hydratedApprovedDraftHtml = renderToStaticMarkup(
+      createElement(
+        MemoryRouter,
+        null,
+        createElement(ChatDraftCard, {
+          draft: {
+            draftId: SAMPLE_DRAFT_ID,
+            actionType: 'followup_message',
+            title: 'Email uji coba ke Marpell',
+            summary: 'Kirim email uji coba',
+            status: 'approved',
+            statusResolved: true,
+          },
+        }),
+      ),
+    );
+    expect(hydratedApprovedDraftHtml).toContain('Disetujui');
+    expect(hydratedApprovedDraftHtml).not.toContain('Izinkan sekali');
+    expect(hydratedApprovedDraftHtml).not.toContain('Tolak');
+    expect(hydratedApprovedDraftHtml).toContain('Pesan Tindak Lanjut · Kirim email uji coba');
+    expect((hydratedApprovedDraftHtml.match(/data-slot="badge"/g) ?? []).length).toBe(1);
 
     const askHtml = renderToStaticMarkup(
       createElement(ChatAskUserCard, {
@@ -466,5 +514,138 @@ describe('chat integration contracts, modes, and cards', () => {
 
     await runScenario(() => undefined, 'c-fresh');
     expect(inserted).toEqual(['c-fresh']);
+  });
+
+  test('ChatThreadMobile renders completed assistant replies with fade-in and no raw streaming', () => {
+    const messages: readonly ChatMessageResource[] = [
+      {
+        id: '11111111-1111-4111-8111-111111111111',
+        conversation_id: '22222222-2222-4222-8222-222222222222',
+        role: 'user',
+        content: 'Halo Artha',
+        parts: [{ type: 'text', text: 'Halo Artha' }],
+        metadata: {},
+        created_at: '2026-12-30T10:00:00.000Z',
+      },
+      {
+        id: '44444444-4444-4444-8444-444444444444',
+        conversation_id: '22222222-2222-4222-8222-222222222222',
+        role: 'assistant',
+        content: 'Halo! Ada yang bisa dibantu?',
+        parts: [{ type: 'text', text: 'Halo! Ada yang bisa dibantu?' }],
+        metadata: {},
+        created_at: '2026-12-30T10:00:05.000Z',
+      },
+    ];
+    const html = renderToStaticMarkup(
+      createElement(
+        TooltipProvider,
+        null,
+        createElement(ChatThreadMobile, {
+          workspaceId: '33333333-3333-4333-8333-333333333333',
+          messages,
+          loading: false,
+          error: null,
+          onRetry: () => {},
+          onRetryStream: () => {},
+          runStatus: 'completed',
+          traceSteps: [],
+          latestDrafts: [],
+          streamError: null,
+          onDraftDecision: () => {},
+        }),
+      ),
+    );
+    expect(html).toContain('Halo! Ada yang bisa dibantu?');
+    expect(html).toContain('chat-message-fade-in');
+  });
+
+  test('preserves /, @, and # pills in user message bubbles with neutral surface classes', () => {
+    const skillId = '55555555-5555-4555-8555-555555555555';
+    const fileId = '66666666-6666-4666-8666-666666666666';
+    const contactId = '77777777-7777-4777-8777-777777777777';
+    const parts = buildMessagePartsFromComposerValue([
+      { type: 'text', text: '  ' },
+      {
+        type: 'token',
+        trigger: '/',
+        item: {
+          id: skillId,
+          label: 'rekap-harian',
+          data: {
+            id: skillId,
+            slug: 'rekap-harian',
+            name: 'Rekap Harian',
+            icon: 'sparkles',
+            is_builtin: true,
+          },
+        },
+      },
+      { type: 'text', text: ' baca ' },
+      {
+        type: 'token',
+        trigger: '@',
+        item: {
+          id: fileId,
+          label: 'nota.xlsx',
+          data: {
+            id: fileId,
+            file_name: 'nota.xlsx',
+            mime_type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            source_type: 'xlsx',
+            size_bytes: 2048,
+          },
+        },
+      },
+      { type: 'text', text: ' kirim ke ' },
+      {
+        type: 'token',
+        trigger: '#',
+        item: {
+          id: `contact:${contactId}`,
+          label: 'Marpell',
+          data: {
+            kind: 'contact',
+            id: contactId,
+            name: 'Marpell',
+            subtitle: 'Pelanggan',
+          },
+        },
+      },
+      { type: 'text', text: '  ' },
+    ]);
+
+    expect(parts.map((part) => (part.type === 'token' ? `${part.trigger}${part.label}` : part.text))).toEqual([
+      '/rekap-harian',
+      ' baca ',
+      '@nota.xlsx',
+      ' kirim ke ',
+      '#Marpell',
+    ]);
+    expect(parseMessageDisplayParts([{ type: 'text', text: 'plain only' }])).toBeNull();
+
+    const html = renderToStaticMarkup(
+      createElement(
+        TooltipProvider,
+        null,
+        createElement(ChatMessageItem, {
+          message: {
+            id: '88888888-8888-4888-8888-888888888888',
+            conversation_id: '22222222-2222-4222-8222-222222222222',
+            role: 'user',
+            content: '/rekap-harian baca nota.xlsx kirim ke Marpell',
+            parts,
+            metadata: {},
+            created_at: '2026-12-30T10:00:00.000Z',
+          },
+        }),
+      ),
+    );
+    expect(html).toContain('bg-chat-user-bubble');
+    expect(html).toContain('text-foreground');
+    expect(html).toContain('/rekap-harian');
+    expect(html).toContain('nota.xlsx');
+    expect(html).toContain('Marpell');
+    expect(html).toContain('rounded-full');
   });
 });

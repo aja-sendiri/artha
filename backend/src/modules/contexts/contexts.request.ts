@@ -187,7 +187,10 @@ export function inferSourceType(fileName: string, mimeType: string): ContextSour
     return 'image';
   }
 
-  if (lowerMime.startsWith('text/') || /\.(txt|md|log)$/i.test(lowerName)) {
+  if (
+    (lowerMime === '' || lowerMime.startsWith('text/')) &&
+    /\.(txt|md|log)$/i.test(lowerName)
+  ) {
     return 'chat_text';
   }
 

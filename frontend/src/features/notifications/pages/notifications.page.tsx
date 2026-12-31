@@ -1,8 +1,10 @@
-import { useEffect, useLayoutEffect, useRef } from 'react';
-import { useNavigate, useSearchParams } from 'react-router';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router';
+import { useOptimisticSearchParams } from 'nuqs/adapters/react-router/v8';
 import { BellIcon, CheckCheckIcon, RefreshCwIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { DataTabs, type DataTabItem } from '@/components/custom/data-tabs';
+import { ListItemCard, ListStack } from '@/components/custom/list-item-card';
 import { PageHeader } from '@/components/custom/page-header';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -15,6 +17,7 @@ import {
   EmptyTitle,
 } from '@/components/ui/empty';
 import { Skeleton } from '@/components/ui/skeleton';
+import { NotificationDetailSheet } from '@/features/notifications/components/notification-detail-sheet';
 import { NotificationItemCard } from '@/features/notifications/components/notification-item-card';
 import { NotificationPagination } from '@/features/notifications/components/notification-pagination';
 import { isNotificationsPageOutOfRange } from '@/features/notifications/hooks/notifications-url-state';
@@ -36,7 +39,7 @@ const SKELETON_ITEMS = [0, 1, 2, 3] as const;
 
 export function NotificationsPage({ notifications }: NotificationsPageProps) {
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
+  const searchParams = useOptimisticSearchParams();
   const highlightedId = normalizeUuidParam(searchParams.get('highlight'));
   const scrolledHighlightRef = useRef<string | null>(null);
   const {
@@ -51,10 +54,14 @@ export function NotificationsPage({ notifications }: NotificationsPageProps) {
   const { filter, page, limit, offset, setFilter, setLimit, setPage } =
     useNotificationsUrlState();
   const previousWorkspaceIdRef = useRef<string | null>(activeWorkspaceId);
+  const [selectedNotification, setSelectedNotification] = useState<NotificationItem | null>(null);
 
   useLayoutEffect(() => {
     const previousWorkspaceId = previousWorkspaceIdRef.current;
     previousWorkspaceIdRef.current = activeWorkspaceId;
+    if (previousWorkspaceId !== activeWorkspaceId) {
+      setSelectedNotification(null);
+    }
     if (
       previousWorkspaceId !== null &&
       activeWorkspaceId !== null &&
@@ -128,7 +135,9 @@ export function NotificationsPage({ notifications }: NotificationsPageProps) {
     const path = resolveNotificationPath(item);
     if (path !== null) {
       void navigate(path);
+      return;
     }
+    setSelectedNotification(item.is_read ? item : { ...item, is_read: true });
   }
 
   function handleMarkAllRead(): void {
@@ -140,7 +149,7 @@ export function NotificationsPage({ notifications }: NotificationsPageProps) {
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex min-w-0 flex-1 flex-col gap-6">
       <PageHeader
         title="Notifikasi"
         description="Riwayat status draf persetujuan dan email terkirim."
@@ -183,19 +192,20 @@ export function NotificationsPage({ notifications }: NotificationsPageProps) {
         }
       >
         {feed.status === 'loading' ? (
-          <div
-            aria-busy="true"
-            aria-label="Memuat daftar notifikasi"
-            className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card"
-          >
+          <ListStack aria-busy="true" aria-label="Memuat daftar notifikasi">
             {SKELETON_ITEMS.map((index) => (
-              <div key={index} className="flex flex-col gap-2 px-4 py-3.5">
+              <ListItemCard
+                as="div"
+                interactive={false}
+                key={index}
+                className="flex flex-col gap-2 px-4 py-3.5"
+              >
                 <Skeleton className="h-4 w-1/3 rounded-sm motion-reduce:animate-none" />
                 <Skeleton className="h-3.5 w-4/5 rounded-sm motion-reduce:animate-none" />
                 <Skeleton className="h-3 w-24 rounded-sm motion-reduce:animate-none" />
-              </div>
+              </ListItemCard>
             ))}
-          </div>
+          </ListStack>
         ) : feed.status === 'error' ? (
           <Alert variant="destructive">
             <AlertTitle>Gagal memuat notifikasi</AlertTitle>
@@ -214,7 +224,7 @@ export function NotificationsPage({ notifications }: NotificationsPageProps) {
             </AlertDescription>
           </Alert>
         ) : outOfRange ? (
-          <Empty className="border border-dashed border-border bg-card">
+          <Empty className="min-h-64 rounded-xl border border-dashed border-border bg-card py-12">
             <EmptyHeader>
               <EmptyMedia variant="icon">
                 <BellIcon />
@@ -236,7 +246,7 @@ export function NotificationsPage({ notifications }: NotificationsPageProps) {
             </EmptyContent>
           </Empty>
         ) : feed.items.length === 0 ? (
-          <Empty className="border border-dashed border-border bg-card">
+          <Empty className="min-h-64 rounded-xl border border-dashed border-border bg-card py-12">
             <EmptyHeader>
               <EmptyMedia variant="icon">
                 <BellIcon />
@@ -256,11 +266,11 @@ export function NotificationsPage({ notifications }: NotificationsPageProps) {
               <EmptyContent>
                 <Button
                   type="button"
-                  variant="default"
+                  variant="outline"
                   onClick={() => setFilter('all')}
-                  className="relative h-8 cursor-pointer px-3 text-xs before:absolute before:inset-x-0 before:-inset-y-1.5 sm:h-9 sm:px-2.5 sm:text-sm sm:before:hidden"
+                  className="min-h-11 cursor-pointer sm:min-h-9"
                 >
-                  Lihat semua notifikasi
+                  Reset filter
                 </Button>
               </EmptyContent>
             ) : null}
@@ -270,7 +280,7 @@ export function NotificationsPage({ notifications }: NotificationsPageProps) {
             {groupNotificationsByDay(feed.items).map((group) => (
               <section key={group.label} className="flex flex-col gap-2">
                 <h2 className="text-sm font-semibold text-foreground">{group.label}</h2>
-                <div className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
+                <ListStack>
                   {group.items.map((item) => (
                     <NotificationItemCard
                       key={item.id}
@@ -281,7 +291,7 @@ export function NotificationsPage({ notifications }: NotificationsPageProps) {
                       onMarkRead={handleMarkRead}
                     />
                   ))}
-                </div>
+                </ListStack>
               </section>
             ))}
             <NotificationPagination
@@ -295,6 +305,20 @@ export function NotificationsPage({ notifications }: NotificationsPageProps) {
           </div>
         )}
       </DataTabs>
+
+      <NotificationDetailSheet
+        item={selectedNotification}
+        isMarking={selectedNotification !== null && markingId === selectedNotification.id}
+        onOpenChange={(open) => {
+          if (!open) setSelectedNotification(null);
+        }}
+        onMarkRead={(id) => {
+          handleMarkRead(id);
+          setSelectedNotification((current) =>
+            current !== null && current.id === id ? { ...current, is_read: true } : current,
+          );
+        }}
+      />
     </div>
   );
 }

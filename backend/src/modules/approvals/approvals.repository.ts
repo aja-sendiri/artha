@@ -1,3 +1,4 @@
+import { notifyPendingApprovalViaTelegram } from '../../jobs/handlers/telegram-approval-notifier.js';
 import { AppException } from '../../exceptions/app-exception.js';
 import { isUniqueViolation } from '../../lib/db-helpers.js';
 import { getSupabaseAdmin } from '../../lib/supabase.js';
@@ -22,13 +23,13 @@ import {
   listApprovalsWithMetaFromSupabase,
 } from './approvals.queries.js';
 import {
+  PENDING_REVIEW_TITLE,
   decideApprovalWithOutbox,
+  deleteDraftWithNotifications,
   retryFailedApprovalWithOutbox,
 } from './approvals.transactions.js';
 
 export { throwSanitizedApprovalsDbError } from './approvals.mapper.js';
-
-const PENDING_REVIEW_TITLE = 'Draf menunggu persetujuan';
 
 export const supabaseApprovalsRepository: ApprovalsRepository = {
   async list(
@@ -55,6 +56,10 @@ export const supabaseApprovalsRepository: ApprovalsRepository = {
       if (orFilter !== null) {
         builder = builder.or(orFilter);
       }
+    }
+    if (query.limit !== undefined && Number.isFinite(query.limit)) {
+      const bounded = Math.min(Math.max(1, Math.trunc(query.limit)), 200);
+      builder = builder.limit(bounded);
     }
 
     const { data, error } = await builder;
@@ -216,6 +221,7 @@ export const supabaseApprovalsRepository: ApprovalsRepository = {
     if (error !== null) {
       console.error('Failed to write pending review notification:', error.message);
     }
+    void notifyPendingApprovalViaTelegram(draft);
   },
 
   async updatePendingContent(
@@ -275,32 +281,7 @@ export const supabaseApprovalsRepository: ApprovalsRepository = {
   retryFailedWithOutbox: retryFailedApprovalWithOutbox,
 
   async deleteById(id, userId, workspaceId) {
-    const supabase = getSupabaseAdmin();
-    const { error: notificationError } = await supabase
-      .from('notifications')
-      .delete()
-      .eq('action_draft_id', id)
-      .eq('title', PENDING_REVIEW_TITLE)
-      .eq('user_id', userId)
-      .eq('workspace_id', workspaceId);
-    if (notificationError !== null) {
-      throwSanitizedApprovalsDbError('deleteById', notificationError);
-    }
-
-    const { data, error } = await supabase
-      .from('action_drafts')
-      .delete()
-      .eq('id', id)
-      .eq('user_id', userId)
-      .eq('workspace_id', workspaceId)
-      .select('title')
-      .maybeSingle();
-
-    if (error !== null) {
-      throwSanitizedApprovalsDbError('deleteById', error);
-    }
-
-    return data === null ? null : { title: String(data.title) };
+    return deleteDraftWithNotifications(id, userId, workspaceId);
   },
 
   async recordAuditLog(entry: AuditLogInputDto): Promise<void> {

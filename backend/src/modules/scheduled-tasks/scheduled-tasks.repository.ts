@@ -1,4 +1,6 @@
 import { AppException } from '../../exceptions/app-exception.js';
+import { getJobSqlClient } from '../../jobs/job-queue.js';
+import { createBunSqlExecutor } from '../../jobs/postgres-job-queue.js';
 import { isUniqueViolation } from '../../lib/db-helpers.js';
 import { getSupabaseAdmin } from '../../lib/supabase.js';
 import {
@@ -75,19 +77,24 @@ async function hydrateTasksSkills(tasks: ScheduledTaskRecord[]): Promise<Schedul
 
 async function syncTaskSkills(taskId: string, skillIds: readonly string[]): Promise<void> {
   const uniqueIds = Array.from(new Set(skillIds));
-  const { error: deleteError } = await getSupabaseAdmin()
-    .from('scheduled_task_skills')
-    .delete()
-    .eq('task_id', taskId);
-
-  if (deleteError !== null) failQuery('clear scheduled task skills', deleteError.message);
-  if (uniqueIds.length === 0) return;
-
-  const { error: insertError } = await getSupabaseAdmin()
-    .from('scheduled_task_skills')
-    .insert(uniqueIds.map((skillId) => ({ task_id: taskId, skill_id: skillId })));
-
-  if (insertError !== null) failQuery('insert scheduled task skills', insertError.message);
+  const sql = getJobSqlClient();
+  try {
+    await sql.begin(async (tx) => {
+      const txExec = createBunSqlExecutor(tx);
+      await txExec.query(`delete from public.scheduled_task_skills where task_id = $1`, [taskId]);
+      if (uniqueIds.length === 0) return;
+      const placeholders = uniqueIds.map((_, index) => `($1, $${index + 2})`).join(', ');
+      await txExec.query(
+        `insert into public.scheduled_task_skills (task_id, skill_id) values ${placeholders}`,
+        [taskId, ...uniqueIds],
+      );
+    });
+  } catch (error: unknown) {
+    failQuery(
+      'sync scheduled task skills',
+      error instanceof Error ? error.message : 'unknown error',
+    );
+  }
 }
 
 export function createSupabaseScheduledTasksRepository(): ScheduledTasksRepository {

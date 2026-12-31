@@ -1,11 +1,9 @@
 import { CheckIcon, ChevronRightIcon } from 'lucide-react';
+import { ListItemCard } from '@/components/custom/list-item-card';
 import { Button } from '@/components/ui/button';
 import { NotificationKindIcon } from '@/features/notifications/components/notification-kind-icon';
 import type { NotificationItem } from '@/features/notifications/types/schema';
-import {
-  formatNotificationRelativeTime,
-  resolveNotificationPath,
-} from '@/features/notifications/utils/notification-formatters';
+import { formatNotificationRelativeTime } from '@/features/notifications/utils/notification-formatters';
 import { cn } from '@/lib/utils';
 
 export interface NotificationItemCardProps {
@@ -23,26 +21,17 @@ export function NotificationItemCard({
   onOpen,
   onMarkRead,
 }: NotificationItemCardProps) {
-  const hasTarget = resolveNotificationPath(item) !== null;
-  const isInteractive = hasTarget || !item.is_read;
-
   return (
-    <article
+    <ListItemCard
       id={`notification-${item.id}`}
       data-highlighted={isHighlighted ? 'true' : undefined}
       className={cn(
-        'relative flex min-h-16 scroll-mt-24 items-start gap-3 border-l-[3px] px-4 py-3.5 transition-colors duration-150 first:rounded-tl-[calc(var(--radius-xl)-1px)] last:rounded-bl-[calc(var(--radius-xl)-1px)] motion-reduce:transition-none',
+        'flex min-h-16 scroll-mt-24 items-start gap-3 border-l-[3px] px-4 py-3.5',
         isHighlighted
-          ? 'border-l-primary bg-accent dark:bg-accent/55'
+          ? 'border-l-primary bg-accent hover:bg-accent active:bg-primary/15 dark:bg-accent/55 dark:hover:bg-accent/70'
           : item.is_read
-            ? 'border-l-transparent bg-card'
-            : 'border-l-primary bg-accent/55 dark:bg-accent/35',
-        isInteractive &&
-          (isHighlighted
-            ? 'hover:bg-accent active:bg-primary/15 dark:hover:bg-accent/70'
-            : item.is_read
-              ? 'hover:bg-muted/40 active:bg-muted/65'
-              : 'hover:bg-accent/90 active:bg-accent dark:hover:bg-accent/55'),
+            ? 'border-l-transparent bg-card hover:bg-muted/40 active:bg-muted/65'
+            : 'border-l-primary bg-accent/55 hover:bg-accent/90 active:bg-accent dark:bg-accent/35 dark:hover:bg-accent/55',
       )}
     >
       <NotificationKindIcon item={item} />
@@ -55,18 +44,14 @@ export function NotificationItemCard({
               item.is_read ? 'font-medium' : 'font-semibold',
             )}
           >
-            {isInteractive ? (
-              <button
-                type="button"
-                onClick={() => onOpen(item)}
-                className="cursor-pointer text-left outline-none after:absolute after:inset-0 after:content-[''] focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset"
-              >
-                {item.title}
-                {!item.is_read ? <span className="sr-only"> (belum dibaca)</span> : null}
-              </button>
-            ) : (
-              item.title
-            )}
+            <button
+              type="button"
+              onClick={() => onOpen(item)}
+              className="cursor-pointer text-left outline-none transition-colors duration-150 group-hover:text-primary after:absolute after:inset-0 after:content-[''] focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset motion-reduce:transition-none"
+            >
+              {item.title}
+              {!item.is_read ? <span className="sr-only"> (belum dibaca)</span> : null}
+            </button>
           </h3>
           <time
             dateTime={item.created_at}
@@ -80,7 +65,7 @@ export function NotificationItemCard({
             {formatNotificationRelativeTime(item.created_at)}
           </time>
         </div>
-        <p className="text-sm break-words text-muted-foreground">{item.body}</p>
+        <p className="line-clamp-2 text-sm break-words text-muted-foreground">{item.body}</p>
       </div>
 
       {!item.is_read ? (
@@ -97,12 +82,10 @@ export function NotificationItemCard({
           <CheckIcon />
         </Button>
       ) : null}
-      {hasTarget ? (
-        <ChevronRightIcon
-          aria-hidden="true"
-          className="size-4 shrink-0 self-center text-muted-foreground"
-        />
-      ) : null}
-    </article>
+      <ChevronRightIcon
+        aria-hidden="true"
+        className="size-4 shrink-0 self-center text-muted-foreground transition-[color,transform] duration-150 group-hover:translate-x-0.5 group-hover:text-primary motion-reduce:transition-none"
+      />
+    </ListItemCard>
   );
 }

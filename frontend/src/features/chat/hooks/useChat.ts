@@ -15,7 +15,6 @@ import { useChatComposer } from './useChatComposer';
 import { useChatConversationDetail } from './useChatConversationDetail';
 import { useChatConversations } from './useChatConversations';
 import { useChatLastConversationSync } from './useChatLastConversationSync';
-import { useChatPolicies } from './useChatPolicies';
 import { useChatRewind } from './useChatRewind';
 import { useChatSend } from './useChatSend';
 import { useChatStream } from './useChatStream';
@@ -31,7 +30,6 @@ export function useChat({
 }: UseChatOptions): UseChatResult {
   const urlState = useChatUrlState();
   const conversationsState = useChatConversations(activeWorkspaceId);
-  const policiesState = useChatPolicies(activeWorkspaceId);
   const {
     isRestoring: isRestoringLastConversation,
     persistLastConversation,
@@ -58,7 +56,6 @@ export function useChat({
     React.Dispatch<React.SetStateAction<ConversationResource | null>>
   >(() => undefined);
 
-  const { refresh: refreshPolicies } = policiesState;
   const { upsertItem, updateTitle } = conversationsState;
 
   useEffect(() => {
@@ -68,10 +65,9 @@ export function useChat({
   const handleRunFinished = useCallback(
     (conversationId: string) => {
       onDraftCreated?.();
-      void refreshPolicies();
       refreshConversationRef.current(conversationId);
     },
-    [onDraftCreated, refreshPolicies],
+    [onDraftCreated],
   );
 
   const handleConversationUpdated = useCallback(
@@ -90,7 +86,7 @@ export function useChat({
     onDraftCreated,
     onConversationUpdated: handleConversationUpdated,
   });
-  const { loadRunSnapshot, resetStream, startStream } = stream;
+  const { hydrateRunSnapshot, loadRunSnapshot, resetStream, startStream } = stream;
 
   const detail = useChatConversationDetail({
     activeWorkspaceId,
@@ -98,9 +94,20 @@ export function useChat({
     onLoadedConversation: upsertItem,
     onModeResolved: setMode,
     onNotFound: handleConversationNotFound,
-    onLoadedRun: (run, signal) => {
-      if (run !== null) void loadRunSnapshot(run, signal);
-      else resetStream();
+    onLoadedRun: (loadedDetail, signal) => {
+      if (loadedDetail.latest_run === null) {
+        resetStream();
+        return;
+      }
+      if (loadedDetail.latest_run_tool_calls !== undefined) {
+        hydrateRunSnapshot(
+          loadedDetail.latest_run,
+          loadedDetail.latest_run_tool_calls,
+          loadedDetail.latest_run_reasoning_steps ?? [],
+        );
+        return;
+      }
+      return loadRunSnapshot(loadedDetail.latest_run, signal);
     },
   });
 
@@ -216,6 +223,7 @@ export function useChat({
     setHistorySheetOpen(false);
     detail.setActiveConversation(null);
     detail.setMessages([]);
+    detail.setDraftStatuses(undefined);
     detail.setDetailError(null);
     clearConversationId(false);
   }, [
@@ -243,8 +251,11 @@ export function useChat({
   );
 
   const latestDrafts = useMemo(
-    () => extractDraftSummaries(stream.traceSteps),
-    [stream.traceSteps],
+    () =>
+      extractDraftSummaries(stream.traceSteps, detail.draftStatuses, {
+        isActiveRun: stream.isStreaming,
+      }),
+    [detail.draftStatuses, stream.isStreaming, stream.traceSteps],
   );
 
   const askUserState = useChatAskUser({
@@ -279,8 +290,7 @@ export function useChat({
 
   const notifyDraftDecision = useCallback(() => {
     onDraftCreated?.();
-    void refreshPolicies();
-  }, [onDraftCreated, refreshPolicies]);
+  }, [onDraftCreated]);
 
   const rewind = useChatRewind({
     activeWorkspaceId,
@@ -293,7 +303,6 @@ export function useChat({
   return {
     activeWorkspaceId,
     conversationsState,
-    policiesState,
     activeConversation: detail.activeConversation,
     activeConversationId: urlState.conversationId,
     messages: detail.messages,
@@ -307,6 +316,7 @@ export function useChat({
     hasRunStarted: stream.hasRunStarted,
     traceSteps: stream.traceSteps,
     reasoningSteps: stream.reasoningSteps,
+    streamingText: stream.streamingText,
     latestDrafts,
     activeAskUser: askUserState.activeAskUser,
     activeAskUserKey: askUserState.activeAskUserKey,

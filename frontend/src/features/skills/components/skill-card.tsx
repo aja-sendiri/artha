@@ -1,3 +1,4 @@
+import { ListItemCard } from '@/components/custom/list-item-card';
 import { Switch } from '@/components/ui/switch';
 import { SkillIcon } from '@/features/skills/components/skill-icon';
 import type { SkillResource } from '@/features/skills/types/schema';
@@ -17,9 +18,9 @@ export function SkillCard({
   onToggleEnabled,
 }: SkillCardProps) {
   return (
-    <article
+    <ListItemCard
       className={cn(
-        'group relative flex h-full flex-col gap-3 rounded-xl border border-border bg-card p-5 transition-colors duration-150 ease-in-out hover:border-border hover:bg-muted/35 motion-reduce:transition-none',
+        'flex h-full flex-col gap-3 p-5',
         !skill.is_enabled && 'bg-card/70',
       )}
     >
@@ -39,7 +40,7 @@ export function SkillCard({
                 <button
                   type="button"
                   onClick={() => onSelect(skill)}
-                  className="cursor-pointer text-left outline-none after:absolute after:inset-0 after:content-[''] focus-visible:after:rounded-xl focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset"
+                  className="cursor-pointer text-left outline-none transition-colors duration-150 group-hover:text-primary after:absolute after:inset-0 after:content-[''] focus-visible:after:rounded-xl focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset motion-reduce:transition-none"
                 >
                   {skill.name}
                 </button>
@@ -51,21 +52,19 @@ export function SkillCard({
           </div>
         </div>
 
-        {!skill.is_builtin ? (
-          <div className="relative z-10 flex shrink-0 items-center pt-1">
-            <Switch
-              checked={skill.is_enabled}
-              disabled={isToggling}
-              aria-label={
-                skill.is_enabled
-                  ? `Nonaktifkan skill ${skill.name}`
-                  : `Aktifkan skill ${skill.name}`
-              }
-              onCheckedChange={(checked) => onToggleEnabled(skill, checked)}
-              className="disabled:cursor-not-allowed"
-            />
-          </div>
-        ) : null}
+        <div className="relative z-10 flex shrink-0 items-center pt-1">
+          <Switch
+            checked={skill.is_enabled}
+            disabled={isToggling}
+            aria-label={
+              skill.is_enabled
+                ? `Nonaktifkan skill ${skill.name}`
+                : `Aktifkan skill ${skill.name}`
+            }
+            onCheckedChange={(checked) => onToggleEnabled(skill, checked)}
+            className="disabled:cursor-not-allowed"
+          />
+        </div>
       </div>
 
       <p
@@ -76,6 +75,6 @@ export function SkillCard({
       >
         {skill.description !== '' ? skill.description : 'Tanpa deskripsi singkat.'}
       </p>
-    </article>
+    </ListItemCard>
   );
 }

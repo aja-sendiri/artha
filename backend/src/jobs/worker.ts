@@ -8,89 +8,29 @@ import { supabaseContextsRepository } from '../modules/contexts/contexts.reposit
 import { createReadImageJobHandler } from './handlers/read-image.js';
 import { createSendEmailJobHandler } from './handlers/send-email.js';
 import { createSyncGmailJobHandler } from './handlers/sync-gmail.js';
-import { createSupabaseSyncGmailRepository } from './handlers/sync-gmail.repository.js';
+import { createSyncGoogleFileJobHandler } from './handlers/sync-google-file.js';
 import {
   createScheduledTaskRunJobHandler,
   startScheduledTasksScheduler,
 } from './handlers/scheduled-task-run.js';
 import { createSupabaseScheduledTaskRunRepository } from './handlers/scheduled-task-run.repository.js';
-import type { JobQueue } from './job-queue.dto.js';
 import { closeJobQueue, getJobQueue } from './job-queue.js';
-import { sanitizeJobError } from './postgres-job-queue.js';
 import { startReadImageScheduler } from './read-image-scheduler.js';
 import {
   createWorkerRunner,
   type JobHandlerRegistry,
 } from './worker-runner.js';
 
-export const GMAIL_SYNC_INTERVAL_MS = 10 * 60 * 1000;
-
 export function createDefaultHandlers(): JobHandlerRegistry {
   return {
-    agent_run: createAgentRunJobHandler(),
+    agent_run: createAgentRunJobHandler({ jobQueue: getJobQueue() }),
     execute_approved_action: createExecuteApprovalJobHandler(),
     send_email: createSendEmailJobHandler(),
     sync_gmail: createSyncGmailJobHandler(),
+    sync_google_file: createSyncGoogleFileJobHandler(),
     scheduled_task_run: createScheduledTaskRunJobHandler(),
     read_image: createReadImageJobHandler(),
     bug_report_sync: createBugReportSyncJobHandler(),
-  };
-}
-
-export interface GmailSyncScheduler {
-  stop(): void;
-}
-
-export function startGmailSyncScheduler(options: {
-  readonly queue: JobQueue;
-  readonly listEligibleUsers: (
-    staleBeforeIso: string,
-  ) => Promise<readonly { readonly user_id: string; readonly attachment_workspace_id: string | null }[]>;
-  readonly intervalMs?: number | undefined;
-}): GmailSyncScheduler {
-  const intervalMs = options.intervalMs ?? GMAIL_SYNC_INTERVAL_MS;
-  let stopped = false;
-  let running = false;
-
-  const runTick = async (): Promise<void> => {
-    if (stopped || running || options.queue.enqueueSyncGmail === undefined) {
-      return;
-    }
-    running = true;
-    try {
-      const staleBeforeIso = new Date(Date.now() - intervalMs).toISOString();
-      const users = await options.listEligibleUsers(staleBeforeIso);
-      for (const user of users) {
-        if (stopped) break;
-        await options.queue.enqueueSyncGmail({
-          user_id: user.user_id,
-          workspace_id: user.attachment_workspace_id,
-        });
-      }
-    } catch (error: unknown) {
-      console.error(
-        JSON.stringify({
-          timestamp: new Date().toISOString(),
-          level: 'error',
-          event: 'gmail_sync_scheduler_error',
-          error: sanitizeJobError(error),
-        }),
-      );
-    } finally {
-      running = false;
-    }
-  };
-
-  const timer = setInterval(() => {
-    void runTick();
-  }, intervalMs);
-  timer.unref?.();
-
-  return {
-    stop(): void {
-      stopped = true;
-      clearInterval(timer);
-    },
   };
 }
 
@@ -107,12 +47,6 @@ export function startWorkerProcess(
     pollIntervalMs: env.workerPollIntervalMs,
     leaseSeconds: env.workerLeaseSeconds,
     concurrency: env.workerConcurrency,
-  });
-
-  const syncGmailRepo = createSupabaseSyncGmailRepository();
-  const gmailScheduler = startGmailSyncScheduler({
-    queue,
-    listEligibleUsers: (staleBeforeIso) => syncGmailRepo.listEligibleUsers(staleBeforeIso),
   });
 
   const scheduledTaskRunRepo = createSupabaseScheduledTaskRunRepository();
@@ -132,7 +66,6 @@ export function startWorkerProcess(
       return;
     }
     shuttingDown = true;
-    gmailScheduler.stop();
     scheduledTasksScheduler.stop();
     bugReportReconcileScheduler.stop();
     imageScheduler?.stop();

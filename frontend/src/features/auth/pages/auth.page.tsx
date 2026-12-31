@@ -213,7 +213,14 @@ export function AuthPage() {
                     to="/terms"
                     className="rounded-xs font-medium text-primary underline underline-offset-4 hover:text-primary/80 focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
                   >
-                    Syarat dan kebijakan
+                    Syarat & Ketentuan
+                  </Link>{' '}
+                  dan{' '}
+                  <Link
+                    to="/privacy"
+                    className="rounded-xs font-medium text-primary underline underline-offset-4 hover:text-primary/80 focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
+                  >
+                    Kebijakan Privasi
                   </Link>{' '}
                   kami.
                 </p>

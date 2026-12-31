@@ -1,4 +1,5 @@
 import { WrenchIcon } from 'lucide-react';
+import { ListItemCard, ListStack } from '@/components/custom/list-item-card';
 import { Button } from '@/components/ui/button';
 import {
   Empty,
@@ -13,18 +14,23 @@ import { Skeleton } from '@/components/ui/skeleton';
 export function SkillsLoadingSkeleton() {
   return (
     <div aria-busy="true" aria-label="Memuat daftar skill">
-      <div className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card md:hidden">
+      <ListStack className="md:hidden">
         {[0, 1, 2, 3].map((index) => (
-          <div key={index} className="flex min-h-16 items-center gap-3 px-4 py-3.5">
+          <ListItemCard
+            as="div"
+            interactive={false}
+            key={index}
+            className="flex min-h-16 items-center gap-3 px-4 py-3.5"
+          >
             <Skeleton className="size-10 shrink-0 rounded-lg motion-reduce:animate-none" />
             <div className="flex flex-1 flex-col gap-2">
               <Skeleton className="h-4 w-2/5 rounded-sm motion-reduce:animate-none" />
               <Skeleton className="h-3 w-3/4 rounded-sm motion-reduce:animate-none" />
             </div>
             <Skeleton className="h-6 w-10 shrink-0 rounded-full motion-reduce:animate-none" />
-          </div>
+          </ListItemCard>
         ))}
-      </div>
+      </ListStack>
       <div className="hidden grid-cols-2 gap-4 md:grid lg:grid-cols-3">
         {[0, 1, 2, 3, 4, 5].map((index) => (
           <div
@@ -57,7 +63,7 @@ export function SkillsEmptyState({
   onResetFilters,
 }: SkillsEmptyStateProps) {
   return (
-    <Empty className="rounded-xl border border-dashed border-border bg-card py-12">
+    <Empty className="min-h-64 rounded-xl border border-dashed border-border bg-card py-12">
       <EmptyHeader>
         <EmptyMedia variant="icon">
           <WrenchIcon className="size-5" aria-hidden="true" />
