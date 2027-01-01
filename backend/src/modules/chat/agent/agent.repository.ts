@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { AppException } from '../../../exceptions/app-exception.js';
 import { isUniqueViolation } from '../../../lib/db-helpers.js';
 import { getSupabaseAdmin } from '../../../lib/supabase.js';
+import { attachContextFilesToMessages } from '../chat-attachments.helper.js';
 import {
   AGENT_RUN_COLUMNS,
   EVENT_COLUMNS,
@@ -215,7 +216,12 @@ export function createSupabaseAgentRunRepository(): AgentRunRepository {
         throw new AppException(500, 'Database rows for chat_messages failed validation.');
       }
 
-      return [...parsed.data].reverse();
+      return attachContextFilesToMessages(
+        supabase,
+        userId,
+        workspaceId,
+        [...parsed.data].reverse(),
+      );
     },
 
     async saveAssistantMessage(input) {

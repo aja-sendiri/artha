@@ -37,7 +37,7 @@ export interface EnvConfig {
   readonly bugReportDailyLimit: number;
 }
 
-const DEFAULT_AI_MAX_STEPS = 6;
+const DEFAULT_AI_MAX_STEPS = 8;
 const MIN_AI_MAX_STEPS = 1;
 const MAX_AI_MAX_STEPS = 12;
 

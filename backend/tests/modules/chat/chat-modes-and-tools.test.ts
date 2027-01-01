@@ -897,7 +897,7 @@ describe('SSE observer mismatch fixes and draft modes', () => {
       step_number: 1,
       finish_reason: 'stop',
       tool_call_count: 0,
-      reasoning: 'Gunakan [redacted] dan Bearer [redacted] Cek stok',
+      reasoning: 'Gunakan [redacted] dan Bearer [redacted]\nCek stok',
     });
     expect(buildStepCompletedPayload(2, 'stop', 0, '   ')).toEqual({
       step_number: 2,

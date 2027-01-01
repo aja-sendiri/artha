@@ -53,7 +53,7 @@ describe('env config and AI provider adapter', () => {
     expect(config.aiBaseUrl).toBe('');
     expect(config.aiApiKey).toBe('');
     expect(config.aiModel).toBe('');
-    expect(config.aiMaxSteps).toBe(6);
+    expect(config.aiMaxSteps).toBe(8);
     expect(config.workerPollIntervalMs).toBe(1000);
     expect(config.workerLeaseSeconds).toBe(120);
     expect(config.workerConcurrency).toBe(2);
