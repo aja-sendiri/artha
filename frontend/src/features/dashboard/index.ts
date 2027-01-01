@@ -1,1 +1,1 @@
-export { DashboardPage } from './pages/dashboard.page';
+export { DashboardPage } from '@/features/dashboard/pages/dashboard.page';

@@ -4,7 +4,7 @@ import {
   type ChatDraftSummary,
   type ChatTraceStep,
   type ToolCallResource,
-} from '../types/schema';
+} from '@/features/chat/types/schema';
 
 interface ToolLabelEntry {
   readonly running: string;

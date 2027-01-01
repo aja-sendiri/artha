@@ -16,7 +16,7 @@ Start from [CODEBASE.md](CODEBASE.md), then load only the docs relevant to the c
 - Frontend feature, UI component, styling, or React performance: [docs/frontend.md](docs/frontend.md)
 - SQL migration, RLS policy, grants, Storage, or Realtime: [docs/database.md](docs/database.md)
 - HITL workflow, `action_drafts` lifecycle, synthetic data, or 4 agentic criteria: [docs/domain.md](docs/domain.md)
-- AI, streaming, queue, or document parsing (`ai`, `@ai-sdk/groq`, `@ai-sdk/react`, `bullmq`, `ioredis`, `unpdf`, `exceljs`, `jszip`): [docs/research/agent-stack-best-practices.md](docs/research/agent-stack-best-practices.md)
+- AI, streaming, queue, or document parsing (`ai`, `@ai-sdk/groq`, `unpdf`, `exceljs`, `jszip`): [docs/research/agent-stack-best-practices.md](docs/research/agent-stack-best-practices.md)
 - Divergence resolution, library API verification, or pre-launch audit: [docs/quality.md](docs/quality.md)
 - Competition rules, deliverables, AI/third-party attribution log, or code freeze: [docs/competition.md](docs/competition.md)
 
@@ -26,7 +26,7 @@ Verify live facts directly from `backend/package.json`, `frontend/package.json`,
 
 - **Modularity & SRP:** Keep every file focused on one cohesive responsibility. Extract helpers, hooks, sub-components, or sub-modules before a file becomes monolithic. Reuse existing generators (`cd backend && bun run make:modules`, `cd frontend && bun run make:module`) and shared helpers (`helpers/response.ts`, `lib/api-client.ts`).
 - **File size & decomposition:** Keep hand-written source files at a soft target of `<= 350` lines (review and plan splits above `350`) and a hard cap of `500` lines, enforced by `cd backend && bun run check:file-size` (also run during `typecheck` and `build`). Exempt test files (`tests/**`), generated/vendored UI primitives (`frontend/src/components/ui/**`), SQL migrations (`backend/src/db/migrations/**`), and lockfiles. When a backend module outgrows its 6-file layout, extract cohesive role-named files (`<name>.repository.ts`, `<name>.schemas.ts`, `<name>.transactions.ts`, or local helpers) rather than placing runtime DB adapters in `*.dto.ts`.
-- **Verify library APIs first:** Read installed types/source in `node_modules/` and official docs for the exact version in `package.json` before implementing against evolving libraries (`ai` v7, `hono` v5, `react-router` v8, `tailwindcss` v4, `zod` v4, `bullmq` v6).
+- **Verify library APIs first:** Read installed types/source in `node_modules/` and official docs for the exact version in `package.json` before implementing against evolving libraries (`ai` v7, `hono` v5, `react-router` v8, `tailwindcss` v4, `zod` v4).
 - **Consistency precedence:** Follow repo docs > tooling configs > dominant code pattern > user decision > general best practices (see [docs/quality.md](docs/quality.md)).
 - **Backend essentials:** Follow the 6-file module layout (`route`, `controller`, `service`, `request`, `dto`, `resource`), return `{ success, message, data }` via `helpers/response.ts`, throw `AppException` with Hono `ContentfulStatusCode`, use `.js` extensions on relative imports (`nodenext`), and inject repository interfaces into services for `bun test`.
 - **Frontend essentials:** Follow feature-sliced layout under `src/features/<name>/`, use `@/` imports across `frontend/src/`, route backend requests through `apiRequest<T>()` with runtime validation, and remember `features:sync` only prunes deleted feature folders (matching sidebar `entry.id` to `src/features/<id>/`).

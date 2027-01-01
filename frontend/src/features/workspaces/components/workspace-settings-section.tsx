@@ -10,11 +10,11 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useWorkspaceSettings } from '../hooks/useWorkspaceSettings';
-import { canDeleteWorkspace } from '../workspaces.types';
-import { CreateWorkspaceDialog } from './create-workspace-dialog';
-import { EditWorkspaceDialog } from './edit-workspace-dialog';
-import { WorkspaceSettingsRow } from './workspace-settings-row';
+import { useWorkspaceSettings } from '@/features/workspaces/hooks/useWorkspaceSettings';
+import { canDeleteWorkspace } from '@/features/workspaces/types/workspaces.types';
+import { CreateWorkspaceDialog } from '@/features/workspaces/components/create-workspace-dialog';
+import { EditWorkspaceDialog } from '@/features/workspaces/components/edit-workspace-dialog';
+import { WorkspaceSettingsRow } from '@/features/workspaces/components/workspace-settings-row';
 
 export function WorkspaceSettingsSection() {
   const {

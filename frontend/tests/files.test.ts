@@ -15,7 +15,13 @@ import {
   isSafeDownloadUrl,
 } from '@/features/files/api/getContextDownloadUrl';
 import { FilesBanners } from '@/features/files/components/files-banners';
+import { parseContentDispositionFileName } from '@/features/files/api/googleWorkspaceFiles';
 import { FilesList } from '@/features/files/components/files-list';
+import {
+  buildGoogleDriveEditPrompt,
+  buildUnifiedFilesView,
+  getGoogleDriveFallbackDownloadName,
+} from '@/features/files/utils/unified-files';
 import { FilesPagination } from '@/features/files/components/files-pagination';
 import { FilesToolbar } from '@/features/files/components/files-toolbar';
 import {
@@ -269,7 +275,10 @@ describe('files UI components SSR rendering', () => {
   test('renders FilesList with disabled download for text-only files and zero native select', () => {
     const html = renderToStaticMarkup(
       createElement(FilesList, {
-        items: [SAMPLE_FILE, TEXT_ONLY_FILE],
+        items: [
+          { kind: 'context', file: SAMPLE_FILE },
+          { kind: 'context', file: TEXT_ONLY_FILE },
+        ],
         downloadingId: null,
         deletingId: null,
         onSelect: () => {},
@@ -296,7 +305,7 @@ describe('files UI components SSR rendering', () => {
   test('keeps failed hint out of compact rows and hides pagination when one page is enough', () => {
     const html = renderToStaticMarkup(
       createElement(FilesList, {
-        items: [{ ...SAMPLE_FILE, ai_status: 'failed' }],
+        items: [{ kind: 'context', file: { ...SAMPLE_FILE, ai_status: 'failed' } }],
         downloadingId: null,
         deletingId: null,
         onSelect: () => {},
@@ -316,6 +325,90 @@ describe('files UI components SSR rendering', () => {
         }),
       ),
     ).toBe('');
+  });
+
+  test('unifies Google Drive files inside FilesList and deduplicates synced snapshots', () => {
+    const pendingDrive = {
+      id: 'drive-pending',
+      workspace_id: 'ws-1',
+      context_file_id: null,
+      external_file_id: 'ext-1',
+      file_name: 'Panduan Arsitektur AI Router',
+      mime_type: 'application/vnd.google-apps.document',
+      web_view_link: 'https://docs.google.com/document/d/ext-1',
+      remote_modified_at: '2026-12-31T17:17:00.000Z',
+      sync_status: 'pending' as const,
+      last_synced_at: null,
+      last_sync_error: null,
+      created_at: '2026-12-31T17:17:00.000Z',
+      updated_at: '2026-12-31T17:17:00.000Z',
+    };
+    const syncedDrive = {
+      ...pendingDrive,
+      id: 'drive-synced',
+      context_file_id: SAMPLE_FILE.id,
+      file_name: 'Rekap Penjualan Q4',
+      mime_type: 'application/vnd.google-apps.spreadsheet',
+      sync_status: 'synced' as const,
+      last_synced_at: '2026-12-31T17:18:00.000Z',
+    };
+
+    const pendingView = buildUnifiedFilesView({
+      contextItems: [],
+      contextTotal: 0,
+      driveFiles: [pendingDrive],
+      type: 'all',
+      status: 'all',
+      q: '',
+      page: 1,
+    });
+    expect(pendingView.displayTotal).toBe(1);
+    expect(pendingView.rows).toHaveLength(1);
+    expect(pendingView.rows[0]?.kind).toBe('drive');
+
+    const syncedView = buildUnifiedFilesView({
+      contextItems: [SAMPLE_FILE, TEXT_ONLY_FILE],
+      contextTotal: 2,
+      driveFiles: [syncedDrive],
+      type: 'all',
+      status: 'all',
+      q: '',
+      page: 1,
+    });
+    expect(syncedView.displayTotal).toBe(2);
+    expect(syncedView.rows).toHaveLength(2);
+    expect(syncedView.rows.filter((row) => row.kind === 'drive')).toHaveLength(1);
+    expect(syncedView.rows.filter((row) => row.kind === 'context')).toHaveLength(1);
+
+    const html = renderToStaticMarkup(
+      createElement(FilesList, {
+        items: pendingView.rows,
+        downloadingId: null,
+        deletingId: null,
+        onSelect: () => {},
+        onDownload: () => {},
+        onRequestDelete: () => {},
+        onSelectDrive: () => {},
+        onSyncDrive: () => {},
+        onRequestUnlinkDrive: () => {},
+      }),
+    );
+    expect(html).toContain('Panduan Arsitektur AI Router');
+    expect(html).toContain('Google Docs');
+    expect(html).toContain('Menyinkronkan');
+    expect(html).toContain('Unduh (.docx)');
+    expect(html).toContain('Sinkronkan');
+    expect(html).toContain('Lepas tautan');
+    expect(getGoogleDriveFallbackDownloadName(pendingDrive)).toBe(
+      'Panduan Arsitektur AI Router.docx',
+    );
+    expect(getGoogleDriveFallbackDownloadName(syncedDrive)).toBe('Rekap Penjualan Q4.xlsx');
+    expect(buildGoogleDriveEditPrompt(pendingDrive)).toContain('ext-1');
+    expect(
+      parseContentDispositionFileName(
+        `attachment; filename="Panduan.docx"; filename*=UTF-8''Panduan%20AI.docx`,
+      ),
+    ).toBe('Panduan AI.docx');
   });
 
   test('renders FilesBanners with mobile 44px close buttons and fixed drop overlay', () => {

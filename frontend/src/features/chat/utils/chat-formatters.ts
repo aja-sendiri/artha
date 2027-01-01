@@ -2,8 +2,8 @@ import { getDateGroupLabel, getDateGroupSortTime, getLocalDayKey } from '@/lib/d
 import {
   CHAT_AUTO_TITLE_MAX_LENGTH,
   CHAT_AUTO_TITLE_MAX_WORDS,
-} from './chat-commands';
-import type { ChatMessageResource, ConversationResource } from '../types/schema';
+} from '@/features/chat/utils/chat-commands';
+import type { ChatMessageResource, ConversationResource } from '@/features/chat/types/schema';
 
 export { getDateGroupLabel };
 

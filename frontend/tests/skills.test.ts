@@ -130,7 +130,7 @@ describe('Bricka slash skill token extraction', () => {
       },
       {
         type: 'token',
-        trigger: '@',
+        trigger: '#',
         item: {
           id: FILE_1,
           label: 'stok.xlsx',

@@ -1,4 +1,4 @@
-import type { AgentMode } from '../types/schema';
+import type { AgentMode } from '@/features/chat/types/schema';
 
 export const CHAT_MAX_MESSAGE_LENGTH = 4000;
 export const CHAT_AUTO_TITLE_MAX_LENGTH = 200;

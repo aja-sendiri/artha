@@ -1,5 +1,5 @@
-export { ChatPage, type ChatPageProps } from './pages/chat.page';
-export { useChat, type UseChatOptions, type UseChatResult } from './hooks/useChat';
+export { ChatPage, type ChatPageProps } from '@/features/chat/pages/chat.page';
+export { useChat, type UseChatOptions, type UseChatResult } from '@/features/chat/hooks/useChat';
 export {
   agentRunResourceSchema,
   agentRunStatusSchema,
@@ -24,4 +24,4 @@ export {
   type RunDetailResource,
   type RunEventSsePayload,
   type ToolCallResource,
-} from './types/schema';
+} from '@/features/chat/types/schema';

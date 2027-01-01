@@ -1,4 +1,4 @@
-export { ScheduledTasksPage } from './pages/scheduled-tasks.page';
+export { ScheduledTasksPage } from '@/features/scheduled-tasks/pages/scheduled-tasks.page';
 export {
   scheduledTaskResourceSchema,
   scheduledTasksListResourceSchema,
@@ -11,4 +11,4 @@ export {
   type ScheduledTaskStatus,
   type ScheduleType,
   type UpdateScheduledTaskPayload,
-} from './types/schema';
+} from '@/features/scheduled-tasks/types/schema';

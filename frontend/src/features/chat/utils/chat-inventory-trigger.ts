@@ -97,7 +97,7 @@ export function createInventoryMentionTrigger(params: {
   const contactsLoader = params.loadContacts ?? getContacts;
 
   return {
-    char: '#',
+    char: '@',
     label: 'Stok & Kontak',
     debounce: 150,
     emptyMessage: 'Belum ada produk atau kontak di workspace ini.',
@@ -172,7 +172,7 @@ export function createInventoryMentionTrigger(params: {
 }
 
 export function extractEntityMentionIdsFromValue(value: ComposerValue): EntityMentionIds {
-  const tokens = getTokens(value, '#');
+  const tokens = getTokens(value, '@');
   const productSet = new Set<string>();
   const contactSet = new Set<string>();
   for (const token of tokens) {

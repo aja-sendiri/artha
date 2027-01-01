@@ -9,7 +9,7 @@ import {
   type ConversationResource,
   type RunEventSsePayload,
   type RunReasoningStep,
-} from '../types/schema';
+} from '@/features/chat/types/schema';
 
 export const CHAT_RAIL_STORAGE_KEY = 'artha.chat.rail.open';
 

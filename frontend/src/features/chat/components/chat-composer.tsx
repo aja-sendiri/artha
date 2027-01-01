@@ -6,12 +6,12 @@ import type {
 } from '@mirayavandiepen/bricka';
 import { ChatComposerPrimitive } from '@/components/custom/chat-composer-primitive';
 import { cn } from '@/lib/utils';
-import type { AgentMode } from '../types/schema';
+import type { AgentMode } from '@/features/chat/types/schema';
 import {
   CHAT_ACCEPTED_FILE_TYPES,
   CHAT_MAX_MESSAGE_LENGTH,
-} from '../utils/chat-commands';
-import { ChatModeSelector } from './chat-mode-selector';
+} from '@/features/chat/utils/chat-commands';
+import { ChatModeSelector } from '@/features/chat/components/chat-mode-selector';
 
 export interface ChatComposerProps {
   readonly value: ComposerValue;
@@ -75,10 +75,10 @@ export function ChatComposer({
         ) : null}
         <ChatComposerPrimitive
           maxLength={CHAT_MAX_MESSAGE_LENGTH}
-          placeholder="@ file, / skills, # stok & kontak"
+          placeholder="@ stok dan kontak, / skills, # files"
           disabled={disabled || isCancelling}
           isStreaming={isStreaming || isSubmitting}
-          stopDisabled={isCancelling || !isStreaming}
+          stopDisabled={isCancelling}
           submitDisabled={isOverLimit || isSubmitting}
           value={value}
           onValueChange={onValueChange}

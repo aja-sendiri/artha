@@ -1,4 +1,4 @@
-import { ALLOWED_PAGE_LIMITS, DEFAULT_PAGE } from './parsers';
+import { ALLOWED_PAGE_LIMITS, DEFAULT_PAGE } from '@/lib/url-state/parsers';
 
 export const STANDARD_PAGE_LIMITS = ALLOWED_PAGE_LIMITS;
 export const DEFAULT_PAGINATION_MAX_OFFSET = 10_000;

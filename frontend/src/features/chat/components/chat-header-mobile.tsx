@@ -7,9 +7,9 @@ import {
   type AgentRunStatus,
   type ChatMessageResource,
   type ConversationResource,
-} from '../types/schema';
-import { resolveFullChatTitle } from '../utils/chat-formatters';
-import { ChatSessionTitle } from './chat-session-title';
+} from '@/features/chat/types/schema';
+import { resolveFullChatTitle } from '@/features/chat/utils/chat-formatters';
+import { ChatSessionTitle } from '@/features/chat/components/chat-session-title';
 
 export interface ChatHeaderMobileProps {
   readonly activeConversation: ConversationResource | null;

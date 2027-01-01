@@ -160,7 +160,7 @@ describe('chat composer # trigger (Stok & Kontak)', () => {
     const value: ComposerValue = [
       {
         type: 'token',
-        trigger: '#',
+        trigger: '@',
         item: {
           id: 'product:dup-1',
           label: 'P1',
@@ -169,7 +169,7 @@ describe('chat composer # trigger (Stok & Kontak)', () => {
       },
       ...prodIds.map((id, idx) => ({
         type: 'token' as const,
-        trigger: '#',
+        trigger: '@',
         item: {
           id: `product:${id}`,
           label: `P${idx + 1}`,
@@ -178,7 +178,7 @@ describe('chat composer # trigger (Stok & Kontak)', () => {
       })),
       {
         type: 'token',
-        trigger: '#',
+        trigger: '@',
         item: {
           id: 'invalid',
           label: 'Invalid',
@@ -187,7 +187,7 @@ describe('chat composer # trigger (Stok & Kontak)', () => {
       },
       {
         type: 'token',
-        trigger: '#',
+        trigger: '@',
         item: {
           id: `contact:${CONTACT_1.id}`,
           label: CONTACT_1.name,
@@ -196,7 +196,7 @@ describe('chat composer # trigger (Stok & Kontak)', () => {
       },
       {
         type: 'token',
-        trigger: '#',
+        trigger: '@',
         item: {
           id: `contact:${CONTACT_1.id}-dup`,
           label: CONTACT_1.name,
@@ -205,7 +205,7 @@ describe('chat composer # trigger (Stok & Kontak)', () => {
       },
       {
         type: 'token',
-        trigger: '@',
+        trigger: '#',
         item: {
           id: 'file-token',
           label: 'stok.xlsx',

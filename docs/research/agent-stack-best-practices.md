@@ -1,18 +1,18 @@
 # Agent Stack Best Practices (Primary-Source Research)
 
-Scope: Exact installed agent, streaming, queue, and document-parsing dependencies on `main` of **Artha** (`backend/package.json` and `frontend/package.json`).
+Scope: Active agent, streaming, and document-parsing dependencies on `main` of **Artha** (`backend/package.json` and `frontend/package.json`), plus historical research notes for removed packages (`@ai-sdk/react`, `bullmq`, `ioredis`).
 
-Verified installed versions:
+Verified versions (`package.json` status):
 
-| Layer | Package | Version (`package.json` / installed) |
+| Layer | Package | Version (`package.json` / status) |
 | --- | --- | --- |
-| Backend LLM Core | `ai` | `^7.1.16` / `7.1.16` |
-| Backend Provider | `@ai-sdk/groq` | `^4.0.100` / `4.0.100` |
-| Frontend AI UI | `@ai-sdk/react` | `^4.0.212` / `4.0.212` (pulls `ai@7.1.16`) |
-| Queue & Redis | `bullmq`, `ioredis` | `^6.9.0` / `6.9.0`, `^6.2.0` / `6.2.0` |
-| HTTP & Streaming | `hono` | `^5.0.3` / `5.0.3` |
-| Document Parsing | `unpdf`, `exceljs`, `jszip` | `^3.1.0` / `3.1.0`, `^4.4.0` / `4.4.0`, `^3.10.2` / `3.10.2` |
-| Validation | `zod` | `^4.6.7` / `4.6.7` |
+| Backend LLM Core | `ai` | `^7.1.16` / installed |
+| Backend Provider | `@ai-sdk/groq` | `^4.0.100` / installed |
+| Frontend AI UI | `@ai-sdk/react` | Removed from `frontend/package.json` (historical research: `^4.0.212`; chat uses custom replayable SSE) |
+| Queue & Redis | `bullmq`, `ioredis` | Removed from `backend/package.json` (historical research: `^6.9.0`, `^6.2.0`; jobs use Postgres `job_queue`) |
+| HTTP & Streaming | `hono` | `^5.0.3` / installed |
+| Document Parsing | `unpdf`, `exceljs`, `jszip` | `^3.1.0` / installed, `^4.4.0` / installed, `^3.10.2` / installed |
+| Validation | `zod` | `^4.6.7` / installed |
 
 Primary sources checked:
 - Installed package source and TypeScript declarations under `backend/node_modules/` and `frontend/node_modules/` (exact API truth for installed versions).
@@ -67,7 +67,9 @@ Directly verified in `backend/node_modules/@ai-sdk/groq/dist/index.d.ts`:
 
 ---
 
-## 2. `@ai-sdk/react@4.0.212`
+## 2. `@ai-sdk/react@4.0.212` *(Historical Research - Removed)*
+
+> Note: `@ai-sdk/react` has been removed from `frontend/package.json`. Artha's `/chat` feature now streams over custom replayable SSE. This section is kept for historical reference.
 
 - **External Hono backend + Bearer auth via `DefaultChatTransport`**: Hook-level `headers`/`body`/`credentials` on `useChat` are replaced by transport configuration. Pass `transport: new DefaultChatTransport({ api, headers })` where `headers` is `Resolvable<Record<string, string> | Headers>` (supports an async function to fetch the latest Supabase access token on every request). You can also pass per-call headers via `sendMessage(..., { headers })`. Sources: `frontend/node_modules/@ai-sdk/react/dist/index.d.ts:100-130`, `backend/node_modules/ai/dist/parse-partial-json-Dg_Gq8xp.d.ts:6131-6204`, `ai-sdk.dev`.
 - **Example**:
@@ -111,7 +113,9 @@ Directly verified in `backend/node_modules/@ai-sdk/groq/dist/index.d.ts`:
 
 ---
 
-## 3. `bullmq@6.9.0` + `ioredis@6.2.0`
+## 3. `bullmq@6.9.0` + `ioredis@6.2.0` *(Historical Research - Removed)*
+
+> Note: `bullmq` and `ioredis` have been removed from `backend/package.json`. Artha now runs background jobs via the Postgres `job_queue` table and Bun worker (`backend/src/jobs/worker.ts`). This section is kept for historical reference.
 
 - **Runtime & peer dependencies**: `bullmq@6.9.0` `peerDependencies` accept `ioredis: >=5.0.0`, `redis: >=5.0.0`, `pg: >=8.0.0`, `bullmq-otel: >=2.0.0`. BullMQ also includes a native Bun Redis adapter (`backend/node_modules/bullmq/dist/esm/classes/bun-redis-client.js`), though Artha currently installs `ioredis@6.2.0`. Sources: `backend/node_modules/bullmq/package.json`, `github.com/taskforcesh/bullmq`, `docs.bullmq.io`.
 - **`ioredis@6.2.0` breaking defaults to know**:
@@ -189,6 +193,6 @@ Directly verified in `backend/node_modules/exceljs/package.json`, `lib/xlsx/xlsx
 
 1. **Standardize on AI SDK v7 APIs from day one**: Use `instructions` (not `system`), `isStepCount` (not `stepCountIs`), `toUIMessageStream` + `createUIMessageStreamResponse` (not deprecated `result.toUIMessageStreamResponse()`), `Output.object` (not `generateObject`), and `toolApproval` (not inline `needsApproval`).
 2. **Never mix `Output.object` and function `tools` in a single `@ai-sdk/groq` call**: `@ai-sdk/groq@4.0.100` declares `structuredOutput.withFunctionTools: false`, and `llama-3.1-8b-instant` has `jsonSchema: false`. Split agent reasoning/tool gathering and structured extraction into separate calls, and verify JSON Schema support per configured Groq model.
-3. **Separate inline chat approvals from durable HITL approvals**: Use `toolApproval` + `experimental_toolApprovalSecret` + `addToolApprovalResponse` only for ephemeral chat turns. For financial mutations and auditable workflows, have tools return draft payloads without side effects, persist a `pending_approval` row in the `approvals` module, and execute only via an idempotent BullMQ Job 2 after atomic DB approval.
-4. **Run BullMQ workers as a separate persistent process with strict Redis hygiene**: Keep `Queue.add` inside the Hono API, run `Worker` outside serverless/FaaS with `maxRetriesPerRequest: null`, Redis `maxmemory-policy noeviction`, `removeOnComplete`/`removeOnFail` caps, `jobId`/`deduplication` plus DB idempotency checks, `error` listeners, and `SIGTERM`/`SIGINT` -> `worker.close()` graceful shutdown. Verify `ioredis@6.2.0` RESP3 default (or pin `protocol: 2`) on the target Redis service.
+3. **Separate inline chat approvals from durable HITL approvals**: Use `toolApproval` + `experimental_toolApprovalSecret` + `addToolApprovalResponse` only for ephemeral chat turns. For financial mutations and auditable workflows, have tools return draft payloads without side effects, persist a `pending_review` row in the `approvals` module, and execute only via an idempotent Postgres `job_queue` job after atomic DB approval (historical research originally evaluated BullMQ).
+4. **Run queue workers as a separate persistent process** *(historical BullMQ/Redis note)*: Artha currently uses Postgres `job_queue` with `bun run worker` rather than BullMQ/Redis; the Redis hygiene guidelines in Section 3 apply only if Redis/BullMQ is reintroduced.
 5. **Treat every uploaded PDF and XLSX as hostile before passing to an LLM**: Never pass user URLs to `unpdf`, set `maxImageSize`, cap `pages`, avoid unguarded `extractAttachments`, destroy `getDocumentProxy` handles, pre-scan `.xlsx` archives with `JSZip` AND count actual inflated bytes (never trusting header sizes alone), and isolate parsing with hard timeouts and OS-level memory limits.

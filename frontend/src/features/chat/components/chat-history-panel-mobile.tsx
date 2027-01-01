@@ -8,17 +8,17 @@ import {
   InputGroupInput,
 } from '@/components/ui/input-group';
 import { cn } from '@/lib/utils';
-import { useChatHistorySearch } from '../hooks/useChatHistorySearch';
-import type { ConversationResource } from '../types/schema';
+import { useChatHistorySearch } from '@/features/chat/hooks/useChatHistorySearch';
+import type { ConversationResource } from '@/features/chat/types/schema';
 import {
   getConversationDisplayTitle,
   groupConversationsByDate,
-} from '../utils/chat-formatters';
+} from '@/features/chat/utils/chat-formatters';
 import {
   ChatErrorAlert,
   ChatHistoryEmpty,
   ChatHistorySkeleton,
-} from './chat-states';
+} from '@/features/chat/components/chat-states';
 
 export interface ChatHistoryPanelMobileProps {
   readonly conversations: readonly ConversationResource[];

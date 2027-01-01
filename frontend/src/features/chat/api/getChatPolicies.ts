@@ -2,7 +2,7 @@ import { apiRequest } from '@/lib/api-client';
 import {
   isWorkspacePoliciesList,
   type WorkspacePoliciesList,
-} from '../types/schema';
+} from '@/features/chat/types/schema';
 
 export interface GetChatPoliciesParams {
   readonly workspaceId?: string | null;

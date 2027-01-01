@@ -8,7 +8,7 @@ import type {
   ApprovalTab,
   ApprovalsMeta,
 } from '@/features/approvals/types/schema';
-import { applyDraftTransitionToSnapshot } from './approval-actions';
+import { applyDraftTransitionToSnapshot } from '@/features/approvals/hooks/approval-actions';
 import {
   buildApprovalsQueryKey,
   resolveApprovalTabCounts,
@@ -17,12 +17,12 @@ import {
   shouldApplyApprovalsResponse,
   type ApprovalsViewStatus,
   type ScopedApprovalsSnapshot,
-} from './approvals-state';
-import { useApprovalDecision, type ApprovalDecision, type PendingDecision } from './useApprovalDecision';
-import { useApprovalRetry } from './useApprovalRetry';
-import { useApprovalsRealtime } from './useApprovalsRealtime';
-import { type ApprovalsListQueryInput, type ApprovalsUrlLimit } from './approvals-url-state';
-import { useApprovalsQueryState } from './useApprovalsQueryState';
+} from '@/features/approvals/hooks/approvals-state';
+import { useApprovalDecision, type ApprovalDecision, type PendingDecision } from '@/features/approvals/hooks/useApprovalDecision';
+import { useApprovalRetry } from '@/features/approvals/hooks/useApprovalRetry';
+import { useApprovalsRealtime } from '@/features/approvals/hooks/useApprovalsRealtime';
+import { type ApprovalsListQueryInput, type ApprovalsUrlLimit } from '@/features/approvals/hooks/approvals-url-state';
+import { useApprovalsQueryState } from '@/features/approvals/hooks/useApprovalsQueryState';
 
 export type { ApprovalsViewStatus, ApprovalDecision, PendingDecision };
 export type ApprovalTabCounts = ApprovalStatusCounts;

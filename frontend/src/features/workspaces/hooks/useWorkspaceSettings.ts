@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 import { ApiError } from '@/lib/api-client';
-import { useWorkspace } from '../workspace-context-value';
+import { useWorkspace } from '@/features/workspaces/hooks/workspace-context-value';
 import {
   DEFAULT_WORKSPACE_ICON,
   hasWorkspaceEditChanges,
@@ -9,7 +9,7 @@ import {
   type UpdateWorkspacePayload,
   type Workspace,
   type WorkspaceIcon,
-} from '../workspaces.types';
+} from '@/features/workspaces/types/workspaces.types';
 
 function resolveActionError(error: unknown, fallback: string): string {
   if (error instanceof ApiError && error.message.trim() !== '') {

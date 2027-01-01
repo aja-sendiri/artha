@@ -121,6 +121,7 @@ describe('FileTypeIcon and file mention trigger rendering', () => {
   test('createFileMentionTrigger renderItem and renderToken show FileTypeIcon without @ prefix', async () => {
     const trigger = createFileMentionTrigger({
       getWorkspaceId: () => 'ws-1',
+      loadDriveFiles: async () => [],
       loadFiles: async () => ({
         items: [
           makeFile({
@@ -164,6 +165,75 @@ describe('FileTypeIcon and file mention trigger rendering', () => {
     expect(imgTokenHtml).toContain('size-3 shrink-0');
     expect(imgTokenHtml).toContain('nota.png');
     expect(imgTokenHtml).not.toContain('@nota.png');
+  });
+
+  test('createFileMentionTrigger maps linked Google Docs to .docx and Sheets to .xlsx', async () => {
+    const docContextId = '77777777-7777-4777-8777-777777777777';
+    const sheetContextId = '88888888-8888-4888-8888-888888888888';
+    const trigger = createFileMentionTrigger({
+      getWorkspaceId: () => 'ws-1',
+      loadFiles: async () => ({
+        items: [
+          makeFile({
+            id: docContextId,
+            file_name: 'Panduan Arsitektur AI Router.md',
+            source_type: 'chat_text',
+            mime_type: 'text/markdown',
+          }),
+          makeFile({
+            id: sheetContextId,
+            file_name: 'Rekap Penjualan Q4.xlsx',
+            source_type: 'xlsx',
+            mime_type:
+              'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+          }),
+        ],
+      }),
+      loadDriveFiles: async () => [
+        {
+          id: 'drive-doc',
+          workspace_id: 'ws-1',
+          context_file_id: docContextId,
+          external_file_id: 'ext-doc',
+          file_name: 'Panduan Arsitektur AI Router',
+          mime_type: 'application/vnd.google-apps.document',
+          web_view_link: 'https://docs.google.com/document/d/ext-doc',
+          remote_modified_at: null,
+          sync_status: 'synced',
+          last_synced_at: '2026-12-31T17:18:00.000Z',
+          last_sync_error: null,
+          created_at: '2026-12-31T17:17:00.000Z',
+          updated_at: '2026-12-31T17:18:00.000Z',
+        },
+        {
+          id: 'drive-sheet',
+          workspace_id: 'ws-1',
+          context_file_id: sheetContextId,
+          external_file_id: 'ext-sheet',
+          file_name: 'Rekap Penjualan Q4',
+          mime_type: 'application/vnd.google-apps.spreadsheet',
+          web_view_link: 'https://docs.google.com/spreadsheets/d/ext-sheet',
+          remote_modified_at: null,
+          sync_status: 'synced',
+          last_synced_at: '2026-12-31T17:18:00.000Z',
+          last_sync_error: null,
+          created_at: '2026-12-31T17:17:00.000Z',
+          updated_at: '2026-12-31T17:18:00.000Z',
+        },
+      ],
+    });
+
+    const loaded =
+      typeof trigger.items === 'function'
+        ? await trigger.items({ query: '', signal: new AbortController().signal })
+        : [];
+    expect(loaded).toHaveLength(2);
+    expect(loaded[0]?.label).toBe('Panduan Arsitektur AI Router.docx');
+    expect(loaded[0]?.type).toBe('google-doc');
+    expect(loaded[0]?.description).toContain('Google Docs');
+    expect(loaded[1]?.label).toBe('Rekap Penjualan Q4.xlsx');
+    expect(loaded[1]?.type).toBe('google-sheet');
+    expect(loaded[1]?.description).toContain('Google Sheets');
   });
 
   test('ChatMessageItem uses FileTypeIcon on user attachment chips', () => {

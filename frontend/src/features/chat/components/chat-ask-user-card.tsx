@@ -2,8 +2,8 @@ import { useCallback, useEffect, useRef, useState, type FormEvent, type Keyboard
 import { ChevronDownIcon, SkipForwardIcon, XIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import type { AskUserPayload } from '../types/schema';
-import { AskUserFreeTextRow, AskUserOptionRow } from './chat-ask-user-rows';
+import type { AskUserPayload } from '@/features/chat/types/schema';
+import { AskUserFreeTextRow, AskUserOptionRow } from '@/features/chat/components/chat-ask-user-rows';
 import {
   clampAskUserActiveIndex,
   isEditableElement,
@@ -11,7 +11,7 @@ import {
   isInteractiveControl,
   resolveAskUserShortcutAction,
   runGuardedAskUserSubmit,
-} from './chat-ask-user-shortcuts';
+} from '@/features/chat/components/chat-ask-user-shortcuts';
 
 export interface ChatAskUserCardProps {
   readonly askUser: AskUserPayload;

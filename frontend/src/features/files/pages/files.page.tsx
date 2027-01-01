@@ -1,6 +1,6 @@
 import { useCallback, useLayoutEffect, useRef, useState, type ChangeEvent } from 'react';
 import { FolderIcon, RefreshCwIcon, UploadIcon } from 'lucide-react';
-import { toast } from 'sonner';
+import { useNavigate } from 'react-router';
 import googleDriveIcon from '@/assets/integrations/google-drive.svg';
 import { ConfirmActionDialog } from '@/components/custom/confirm-action-dialog';
 import { DataTabs, type DataTabItem } from '@/components/custom/data-tabs';
@@ -22,11 +22,6 @@ import { useChatFileDrop } from '@/features/chat/hooks/useChatFileDrop';
 import type { ContextFileResource } from '@/features/chat/types/schema';
 import { CHAT_ACCEPTED_FILE_TYPES } from '@/features/chat/utils/chat-commands';
 import {
-  syncGoogleDriveFile,
-  unlinkGoogleDriveFile,
-  type GoogleDriveFileResource,
-} from '@/features/files/api/googleWorkspaceFiles';
-import {
   FileDetailSheet,
   type SelectedFileDetail,
 } from '@/features/files/components/file-detail-sheet';
@@ -34,7 +29,6 @@ import { FilesBanners } from '@/features/files/components/files-banners';
 import { FilesList } from '@/features/files/components/files-list';
 import { FilesPagination } from '@/features/files/components/files-pagination';
 import { FilesToolbar } from '@/features/files/components/files-toolbar';
-import { GoogleDriveFilesSection } from '@/features/files/components/google-drive-files-section';
 import {
   isFilesPageOutOfRange,
   type FilesTypeFilter,
@@ -42,10 +36,14 @@ import {
 import { useFileActions } from '@/features/files/hooks/useFileActions';
 import { useFilesFeed } from '@/features/files/hooks/useFilesFeed';
 import { useFilesUrlState } from '@/features/files/hooks/useFilesUrlState';
+import { useGoogleDriveFileActions } from '@/features/files/hooks/useGoogleDriveFileActions';
 import { useGoogleDriveFiles } from '@/features/files/hooks/useGoogleDriveFiles';
 import { useGoogleDrivePicker } from '@/features/files/hooks/useGoogleDrivePicker';
+import {
+  buildGoogleDriveEditPrompt,
+  buildUnifiedFilesView,
+} from '@/features/files/utils/unified-files';
 import { useWorkspace } from '@/features/workspaces';
-import { ApiError } from '@/lib/api-client';
 
 const SKELETON_ROWS = [0, 1, 2, 3] as const;
 
@@ -59,14 +57,12 @@ const TYPE_TAB_ITEMS: readonly DataTabItem<FilesTypeFilter>[] = [
 ];
 
 export function FilesPage() {
+  const navigate = useNavigate();
   const { activeWorkspaceId } = useWorkspace();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const previousWorkspaceIdRef = useRef<string | null>(activeWorkspaceId);
   const [selectedDetail, setSelectedDetail] = useState<SelectedFileDetail | null>(null);
   const [pendingDelete, setPendingDelete] = useState<ContextFileResource | null>(null);
-  const [pendingUnlink, setPendingUnlink] = useState<GoogleDriveFileResource | null>(null);
-  const [syncingDriveId, setSyncingDriveId] = useState<string | null>(null);
-  const [unlinkingDriveId, setUnlinkingDriveId] = useState<string | null>(null);
 
   const {
     q,
@@ -89,10 +85,7 @@ export function FilesPage() {
     previousWorkspaceIdRef.current = activeWorkspaceId;
     if (previousWorkspaceId !== activeWorkspaceId) {
       setPendingDelete(null);
-      setPendingUnlink(null);
       setSelectedDetail(null);
-      setSyncingDriveId(null);
-      setUnlinkingDriveId(null);
     }
     if (
       previousWorkspaceId !== null &&
@@ -106,12 +99,19 @@ export function FilesPage() {
 
   const feed = useFilesFeed({ activeWorkspaceId, type, status, q, limit, offset });
   const actions = useFileActions({ activeWorkspaceId, onMutated: feed.refresh });
-  const drive = useGoogleDriveFiles(activeWorkspaceId);
+  const drive = useGoogleDriveFiles(activeWorkspaceId, {
+    onSyncSettled: feed.refresh,
+  });
 
   const handleDriveMutated = useCallback(() => {
     drive.reload();
     feed.refresh();
   }, [drive, feed]);
+
+  const driveActions = useGoogleDriveFileActions({
+    activeWorkspaceId,
+    onMutated: handleDriveMutated,
+  });
 
   const drivePicker = useGoogleDrivePicker({
     workspaceId: activeWorkspaceId,
@@ -148,67 +148,43 @@ export function FilesPage() {
     });
   }
 
-  async function handleSyncDrive(file: GoogleDriveFileResource): Promise<void> {
-    if (activeWorkspaceId === null) return;
-    const originWorkspaceId = activeWorkspaceId;
-    setSyncingDriveId(file.id);
-    try {
-      await syncGoogleDriveFile(originWorkspaceId, file.id);
-      if (previousWorkspaceIdRef.current !== originWorkspaceId) return;
-      toast.success('Sinkronisasi dijadwalkan', { description: file.file_name });
-      handleDriveMutated();
-    } catch (err: unknown) {
-      if (previousWorkspaceIdRef.current !== originWorkspaceId) return;
-      toast.error(err instanceof ApiError ? err.message : 'Gagal menyinkronkan file.');
-    } finally {
-      if (previousWorkspaceIdRef.current === originWorkspaceId) {
-        setSyncingDriveId(null);
-      }
-    }
-  }
-
-  async function handleConfirmUnlink(): Promise<void> {
-    if (pendingUnlink === null || activeWorkspaceId === null) return;
-    const originWorkspaceId = activeWorkspaceId;
-    const target = pendingUnlink;
-    setPendingUnlink(null);
-    setUnlinkingDriveId(target.id);
-    try {
-      await unlinkGoogleDriveFile(originWorkspaceId, target.id);
-      if (previousWorkspaceIdRef.current !== originWorkspaceId) return;
-      toast.success('Tautan dilepas', {
-        description: `File "${target.file_name}" tetap aman di Google Drive.`,
-      });
-      handleDriveMutated();
-    } catch (err: unknown) {
-      if (previousWorkspaceIdRef.current !== originWorkspaceId) return;
-      toast.error(err instanceof ApiError ? err.message : 'Gagal melepas tautan file.');
-    } finally {
-      if (previousWorkspaceIdRef.current === originWorkspaceId) {
-        setUnlinkingDriveId(null);
-      }
-    }
-  }
-
+  const unifiedView = buildUnifiedFilesView({
+    contextItems: feed.items,
+    contextTotal: feed.total,
+    driveFiles: drive.files,
+    type,
+    status,
+    q,
+    page,
+  });
+  const activeSelectedDetail: SelectedFileDetail | null =
+    selectedDetail?.kind === 'drive'
+      ? {
+          kind: 'drive',
+          file:
+            drive.files.find((item) => item.id === selectedDetail.file.id) ??
+            selectedDetail.file,
+        }
+      : selectedDetail;
   const outOfRange =
-    feed.status === 'ready' && isFilesPageOutOfRange(feed.total, page, limit);
+    feed.status === 'ready' && isFilesPageOutOfRange(unifiedView.displayTotal, page, limit);
   const tabs: readonly DataTabItem<FilesTypeFilter>[] = TYPE_TAB_ITEMS.map((item) =>
-    item.value === type && feed.status === 'ready' ? { ...item, count: feed.total } : item,
+    item.value === type && feed.status === 'ready'
+      ? { ...item, count: unifiedView.displayTotal }
+      : item,
   );
   const selectedIsBusy =
-    selectedDetail?.kind === 'context'
-      ? actions.downloadingId === selectedDetail.file.id ||
-        actions.deletingId === selectedDetail.file.id
-      : selectedDetail?.kind === 'drive'
-        ? syncingDriveId === selectedDetail.file.id ||
-          unlinkingDriveId === selectedDetail.file.id
+    activeSelectedDetail?.kind === 'context'
+      ? actions.downloadingId === activeSelectedDetail.file.id ||
+        actions.deletingId === activeSelectedDetail.file.id
+      : activeSelectedDetail?.kind === 'drive'
+        ? driveActions.downloadingDriveId === activeSelectedDetail.file.id ||
+          driveActions.syncingDriveId === activeSelectedDetail.file.id ||
+          driveActions.unlinkingDriveId === activeSelectedDetail.file.id
         : false;
 
   return (
-    <div
-      className="relative flex min-w-0 flex-1 flex-col gap-6"
-      {...dragHandlers}
-    >
+    <div className="relative flex min-w-0 flex-1 flex-col gap-6" {...dragHandlers}>
       <ChatFileDropOverlay fixed visible={isDraggingFiles} label="Lepas file untuk mengunggah" />
       <input
         ref={fileInputRef}
@@ -248,14 +224,6 @@ export function FilesPage() {
         }
       />
 
-      <GoogleDriveFilesSection
-        workspaceId={activeWorkspaceId}
-        files={drive.files}
-        error={drive.error}
-        onRetry={drive.reload}
-        onSelect={(file) => setSelectedDetail({ kind: 'drive', file })}
-      />
-
       <FilesBanners
         isUploading={actions.isUploading}
         uploadingCount={actions.uploadingCount}
@@ -264,6 +232,24 @@ export function FilesPage() {
         onClearActionError={actions.clearActionError}
         onClearDuplicateWarnings={actions.clearDuplicateWarnings}
       />
+
+      {drive.error !== null ? (
+        <Alert
+          variant="destructive"
+          className="flex flex-wrap items-center justify-between gap-3"
+        >
+          <AlertDescription>{drive.error}</AlertDescription>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={drive.reload}
+            className="min-h-11 cursor-pointer sm:min-h-8"
+          >
+            Coba lagi
+          </Button>
+        </Alert>
+      ) : null}
 
       <DataTabs value={type} onValueChange={setType} tabs={tabs}>
         <div className="flex min-w-0 flex-1 flex-col gap-4">
@@ -335,7 +321,7 @@ export function FilesPage() {
                 </Button>
               </EmptyContent>
             </Empty>
-          ) : feed.items.length === 0 ? (
+          ) : unifiedView.rows.length === 0 ? (
             <Empty className="min-h-64 rounded-xl border border-dashed border-border bg-card py-12">
               <EmptyHeader>
                 <EmptyMedia variant="icon">
@@ -376,17 +362,28 @@ export function FilesPage() {
           ) : (
             <div className="flex min-w-0 flex-col gap-4">
               <FilesList
-                items={feed.items}
+                items={unifiedView.rows}
                 downloadingId={actions.downloadingId}
                 deletingId={actions.deletingId}
+                downloadingDriveId={driveActions.downloadingDriveId}
+                syncingDriveId={driveActions.syncingDriveId}
+                unlinkingDriveId={driveActions.unlinkingDriveId}
                 onSelect={(file) => setSelectedDetail({ kind: 'context', file })}
                 onDownload={(file) => {
                   void actions.downloadFile(file);
                 }}
                 onRequestDelete={setPendingDelete}
+                onSelectDrive={(file) => setSelectedDetail({ kind: 'drive', file })}
+                onDownloadDrive={(file) => {
+                  void driveActions.downloadDriveFile(file);
+                }}
+                onSyncDrive={(file) => {
+                  void driveActions.syncDriveFile(file);
+                }}
+                onRequestUnlinkDrive={driveActions.setPendingUnlink}
               />
               <FilesPagination
-                total={feed.total}
+                total={unifiedView.displayTotal}
                 page={page}
                 limit={limit}
                 isBusy={feed.isRefreshing}
@@ -399,10 +396,15 @@ export function FilesPage() {
       </DataTabs>
 
       <FileDetailSheet
-        selected={selectedDetail}
+        selected={activeSelectedDetail}
         isBusy={selectedIsBusy}
+        isDownloadingDrive={
+          activeSelectedDetail?.kind === 'drive' &&
+          driveActions.downloadingDriveId === activeSelectedDetail.file.id
+        }
         isSyncing={
-          selectedDetail?.kind === 'drive' && syncingDriveId === selectedDetail.file.id
+          activeSelectedDetail?.kind === 'drive' &&
+          driveActions.syncingDriveId === activeSelectedDetail.file.id
         }
         onOpenChange={(open) => {
           if (!open) setSelectedDetail(null);
@@ -411,14 +413,22 @@ export function FilesPage() {
           void actions.downloadFile(file);
         }}
         onRequestDelete={setPendingDelete}
+        onDownloadDrive={(file) => {
+          void driveActions.downloadDriveFile(file);
+        }}
+        onEditDriveWithAi={(file) => {
+          navigate('/chat', {
+            state: { prefillPrompt: buildGoogleDriveEditPrompt(file) },
+          });
+        }}
         onSyncDrive={(file) => {
-          void handleSyncDrive(file);
+          void driveActions.syncDriveFile(file);
         }}
         onRelinkDrive={() => {
           setSelectedDetail(null);
           void drivePicker.openPicker();
         }}
-        onRequestUnlinkDrive={setPendingUnlink}
+        onRequestUnlinkDrive={driveActions.setPendingUnlink}
       />
 
       <ConfirmActionDialog
@@ -439,20 +449,20 @@ export function FilesPage() {
       />
 
       <ConfirmActionDialog
-        open={pendingUnlink !== null}
+        open={driveActions.pendingUnlink !== null}
         onOpenChange={(open) => {
-          if (!open) setPendingUnlink(null);
+          if (!open) driveActions.setPendingUnlink(null);
         }}
         title="Lepas tautan file Google Drive?"
         description={
-          pendingUnlink !== null
-            ? `Tautan "${pendingUnlink.file_name}" akan dilepas dari workspace ini. File asli di Google Drive tidak dihapus.`
+          driveActions.pendingUnlink !== null
+            ? `Tautan "${driveActions.pendingUnlink.file_name}" akan dilepas dari workspace ini. File asli di Google Drive tidak dihapus.`
             : ''
         }
         confirmLabel="Lepas tautan"
         cancelLabel="Batal"
         variant="destructive"
-        onConfirm={() => void handleConfirmUnlink()}
+        onConfirm={() => void driveActions.confirmUnlinkDriveFile()}
       />
     </div>
   );

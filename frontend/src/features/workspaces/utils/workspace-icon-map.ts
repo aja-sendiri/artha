@@ -17,7 +17,7 @@ import {
   DEFAULT_WORKSPACE_ICON,
   isWorkspaceIcon,
   type WorkspaceIcon,
-} from './workspaces.types';
+} from '@/features/workspaces/types/workspaces.types';
 
 export const WORKSPACE_ICON_MAP: Record<WorkspaceIcon, LucideIcon> = {
   store: StoreIcon,

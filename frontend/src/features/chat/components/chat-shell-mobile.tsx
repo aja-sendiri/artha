@@ -7,17 +7,17 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet';
 import { cn } from '@/lib/utils';
-import type { UseChatResult } from '../hooks/useChat';
-import { useChatComposerFeatures } from '../hooks/useChatComposerFeatures';
-import { useChatFileDrop } from '../hooks/useChatFileDrop';
-import { ChatAskUserCard } from './chat-ask-user-card';
-import { ChatComposerMobile } from './chat-composer-mobile';
-import { ChatFileDropOverlay } from './chat-file-drop-overlay';
-import { ChatHeaderMobile } from './chat-header-mobile';
-import { ChatHistoryPanelMobile } from './chat-history-panel-mobile';
-import { ChatErrorAlert } from './chat-states';
-import { ChatThreadMobile } from './chat-thread-mobile';
-import { ChatWelcomeMobile } from './chat-welcome-mobile';
+import type { UseChatResult } from '@/features/chat/hooks/useChat';
+import { useChatComposerFeatures } from '@/features/chat/hooks/useChatComposerFeatures';
+import { useChatFileDrop } from '@/features/chat/hooks/useChatFileDrop';
+import { ChatAskUserCard } from '@/features/chat/components/chat-ask-user-card';
+import { ChatComposerMobile } from '@/features/chat/components/chat-composer-mobile';
+import { ChatFileDropOverlay } from '@/features/chat/components/chat-file-drop-overlay';
+import { ChatHeaderMobile } from '@/features/chat/components/chat-header-mobile';
+import { ChatHistoryPanelMobile } from '@/features/chat/components/chat-history-panel-mobile';
+import { ChatErrorAlert } from '@/features/chat/components/chat-states';
+import { ChatThreadMobile } from '@/features/chat/components/chat-thread-mobile';
+import { ChatWelcomeMobile } from '@/features/chat/components/chat-welcome-mobile';
 
 export interface ChatShellMobileProps {
   readonly chat: UseChatResult;

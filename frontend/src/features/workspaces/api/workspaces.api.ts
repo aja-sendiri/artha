@@ -10,7 +10,7 @@ import {
   type Workspace,
   type WorkspaceIcon,
   type WorkspacesListResponse,
-} from './workspaces.types';
+} from '@/features/workspaces/types/workspaces.types';
 
 export async function fetchAccountBusinessName(signal?: AbortSignal): Promise<string | null> {
   const profile = await apiRequest('/api/auth/me', isAccountBusinessProfile, {

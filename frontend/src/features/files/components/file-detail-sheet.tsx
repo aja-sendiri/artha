@@ -1,6 +1,7 @@
 import {
   DownloadIcon,
   ExternalLinkIcon,
+  MessageSquareTextIcon,
   RefreshCwIcon,
   Trash2Icon,
   UnlinkIcon,
@@ -38,6 +39,7 @@ import {
   getFileStatusBadgeConfig,
   isFileDownloadable,
 } from '@/features/files/utils/files-formatters';
+import { getGoogleDriveDownloadExtension } from '@/features/files/utils/unified-files';
 
 const GOOGLE_SHEET_MIME = 'application/vnd.google-apps.spreadsheet';
 
@@ -59,10 +61,13 @@ export type SelectedFileDetail =
 export interface FileDetailSheetProps {
   readonly selected: SelectedFileDetail | null;
   readonly isBusy: boolean;
+  readonly isDownloadingDrive?: boolean;
   readonly isSyncing: boolean;
   readonly onOpenChange: (open: boolean) => void;
   readonly onDownload: (file: ContextFileResource) => void;
   readonly onRequestDelete: (file: ContextFileResource) => void;
+  readonly onDownloadDrive?: (file: GoogleDriveFileResource) => void;
+  readonly onEditDriveWithAi?: (file: GoogleDriveFileResource) => void;
   readonly onSyncDrive: (file: GoogleDriveFileResource) => void;
   readonly onRelinkDrive: () => void;
   readonly onRequestUnlinkDrive: (file: GoogleDriveFileResource) => void;
@@ -71,10 +76,13 @@ export interface FileDetailSheetProps {
 export function FileDetailSheet({
   selected,
   isBusy,
+  isDownloadingDrive = false,
   isSyncing,
   onOpenChange,
   onDownload,
   onRequestDelete,
+  onDownloadDrive,
+  onEditDriveWithAi,
   onSyncDrive,
   onRelinkDrive,
   onRequestUnlinkDrive,
@@ -97,7 +105,13 @@ export function FileDetailSheet({
           <DriveFileSheetBody
             file={selected.file}
             isBusy={isBusy}
+            isDownloading={isDownloadingDrive}
             isSyncing={isSyncing}
+            onDownload={onDownloadDrive}
+            onEditWithAi={(file) => {
+              onOpenChange(false);
+              onEditDriveWithAi?.(file);
+            }}
             onSync={onSyncDrive}
             onRelink={onRelinkDrive}
             onRequestUnlink={(file) => {
@@ -197,20 +211,27 @@ function ContextFileSheetBody({
 function DriveFileSheetBody({
   file,
   isBusy,
+  isDownloading,
   isSyncing,
+  onDownload,
+  onEditWithAi,
   onSync,
   onRelink,
   onRequestUnlink,
 }: {
   readonly file: GoogleDriveFileResource;
   readonly isBusy: boolean;
+  readonly isDownloading: boolean;
   readonly isSyncing: boolean;
+  readonly onDownload?: ((file: GoogleDriveFileResource) => void) | undefined;
+  readonly onEditWithAi?: ((file: GoogleDriveFileResource) => void) | undefined;
   readonly onSync: (file: GoogleDriveFileResource) => void;
   readonly onRelink: () => void;
   readonly onRequestUnlink: (file: GoogleDriveFileResource) => void;
 }) {
   const isSheet = file.mime_type === GOOGLE_SHEET_MIME;
   const badge = DRIVE_SYNC_BADGE[file.sync_status];
+  const downloadExt = getGoogleDriveDownloadExtension(file);
   const needsRelink =
     file.sync_status === 'access_revoked' || file.sync_status === 'not_found';
 
@@ -243,6 +264,26 @@ function DriveFileSheetBody({
             <AlertTitle>Status sinkronisasi</AlertTitle>
             <AlertDescription>{file.last_sync_error}</AlertDescription>
           </Alert>
+        ) : null}
+
+        <Alert>
+          <AlertTitle>Edit langsung lewat Artha AI</AlertTitle>
+          <AlertDescription>
+            Artha dapat membaca dan mengusulkan perubahan langsung ke file asli di Google Drive
+            melalui persetujuan Anda di Chat AI. Unduhan diekspor sebagai {downloadExt}, sedangkan
+            salinan internal untuk AI tetap disimpan dalam format ringan.
+          </AlertDescription>
+        </Alert>
+
+        {!needsRelink && onEditWithAi !== undefined ? (
+          <Button
+            type="button"
+            onClick={() => onEditWithAi(file)}
+            className="min-h-11 w-full cursor-pointer sm:min-h-9"
+          >
+            <MessageSquareTextIcon data-icon="inline-start" />
+            Edit dengan Artha AI
+          </Button>
         ) : null}
 
         <DetailGrid>
@@ -280,13 +321,29 @@ function DriveFileSheetBody({
       </div>
 
       <SheetFooter className="border-t border-border bg-background pb-[max(1rem,env(safe-area-inset-bottom))]">
-        <div className="grid grid-cols-2 gap-2 sm:flex sm:justify-end">
+        <div className="flex flex-wrap gap-2 sm:justify-end">
+          {!needsRelink && onDownload !== undefined ? (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={isBusy}
+              onClick={() => onDownload(file)}
+              className="min-h-11 flex-1 cursor-pointer disabled:cursor-not-allowed sm:min-h-9 sm:flex-none"
+            >
+              {isDownloading ? (
+                <Spinner className="size-3.5" />
+              ) : (
+                <DownloadIcon data-icon="inline-start" />
+              )}
+              Unduh {downloadExt}
+            </Button>
+          ) : null}
           {needsRelink ? (
             <Button
               type="button"
               variant="outline"
               onClick={onRelink}
-              className="min-h-11 cursor-pointer sm:min-h-9"
+              className="min-h-11 flex-1 cursor-pointer sm:min-h-9 sm:flex-none"
             >
               Pilih ulang
             </Button>
@@ -296,7 +353,7 @@ function DriveFileSheetBody({
               variant="outline"
               disabled={isBusy}
               onClick={() => onSync(file)}
-              className="min-h-11 cursor-pointer disabled:cursor-not-allowed sm:min-h-9"
+              className="min-h-11 flex-1 cursor-pointer disabled:cursor-not-allowed sm:min-h-9 sm:flex-none"
             >
               {isSyncing ? (
                 <Spinner className="size-3.5" />
@@ -311,7 +368,7 @@ function DriveFileSheetBody({
             variant="destructive"
             disabled={isBusy}
             onClick={() => onRequestUnlink(file)}
-            className="min-h-11 cursor-pointer disabled:cursor-not-allowed sm:min-h-9"
+            className="min-h-11 w-full cursor-pointer disabled:cursor-not-allowed sm:min-h-9 sm:w-auto"
           >
             <UnlinkIcon data-icon="inline-start" />
             Lepas tautan

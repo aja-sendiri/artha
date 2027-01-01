@@ -2,7 +2,7 @@ import { apiRequest } from '@/lib/api-client';
 import {
   isConversationDetailResource,
   type ConversationDetailResource,
-} from '../types/schema';
+} from '@/features/chat/types/schema';
 
 export interface GetConversationByIdParams {
   readonly id: string;

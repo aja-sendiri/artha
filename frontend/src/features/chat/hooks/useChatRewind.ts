@@ -1,11 +1,11 @@
 import { useCallback, useState } from 'react';
 import { isEmpty, type ComposerValue } from '@mirayavandiepen/bricka';
 import { toast } from 'sonner';
-import { rewindConversation } from '../api/rewindConversation';
-import type { ChatMessageResource } from '../types/schema';
-import { undoMessagesFromId } from './chat-state';
-import type { UseChatComposerResult } from './useChatComposer';
-import type { UseChatConversationDetailResult } from './useChatConversationDetail';
+import { rewindConversation } from '@/features/chat/api/rewindConversation';
+import type { ChatMessageResource } from '@/features/chat/types/schema';
+import { undoMessagesFromId } from '@/features/chat/hooks/chat-state';
+import type { UseChatComposerResult } from '@/features/chat/hooks/useChatComposer';
+import type { UseChatConversationDetailResult } from '@/features/chat/hooks/useChatConversationDetail';
 
 export interface UseChatRewindOptions {
   readonly activeWorkspaceId: string | null;

@@ -11,7 +11,7 @@ import {
   DEFAULT_SEARCH_DEBOUNCE_MS,
   withPageReset,
   type SortOrder,
-} from './parsers';
+} from '@/lib/url-state/parsers';
 
 type ListQueryKeysMap = UseQueryStatesKeysMap & {
   readonly q: UseQueryStatesKeysMap[string];

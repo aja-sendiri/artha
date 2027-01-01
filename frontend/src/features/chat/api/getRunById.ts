@@ -2,7 +2,7 @@ import { apiRequest } from '@/lib/api-client';
 import {
   isRunDetailResource,
   type RunDetailResource,
-} from '../types/schema';
+} from '@/features/chat/types/schema';
 
 export interface GetRunByIdParams {
   readonly runId: string;

@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { clampPage, resolveClampedPageToSync } from './pagination';
+import { clampPage, resolveClampedPageToSync } from '@/lib/url-state/pagination';
 
 export interface UseSyncClampedPageOptions {
   readonly page: number;

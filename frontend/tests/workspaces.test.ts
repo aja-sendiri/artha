@@ -9,7 +9,7 @@ import {
   computeAfterDeleteWorkspaces,
   shouldApplyWorkspaceLoadResult,
   shouldApplyWorkspaceMutation,
-} from '../src/features/workspaces/workspace-guards';
+} from '@/features/workspaces/utils/workspace-guards';
 import {
   DEFAULT_WORKSPACE_ICON,
   DEFAULT_WORKSPACE_NAME,
@@ -29,16 +29,16 @@ import {
   writeStoredWorkspaceId,
   type StorageLike,
   type Workspace,
-} from '../src/features/workspaces/workspaces.types';
+} from '@/features/workspaces/types/workspaces.types';
 import {
   createWorkspaceRequest,
   fetchAccountBusinessName,
   updateWorkspaceRequest,
-} from '../src/features/workspaces/workspaces.api';
+} from '@/features/workspaces/api/workspaces.api';
 import {
   getWorkspaceIconLabel,
   resolveWorkspaceIcon,
-} from '../src/features/workspaces/workspace-icon-map';
+} from '@/features/workspaces/utils/workspace-icon-map';
 import { CoffeeIcon, StoreIcon } from 'lucide-react';
 
 const USER_A = '11111111-1111-4111-8111-111111111111';

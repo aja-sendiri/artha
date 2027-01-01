@@ -1,5 +1,5 @@
 import type { ActionDraft, ApprovalStatus } from '@/features/approvals/types/schema';
-import type { ScopedApprovalsSnapshot } from './approvals-state';
+import type { ScopedApprovalsSnapshot } from '@/features/approvals/hooks/approvals-state';
 
 export function resolveShouldClearRejectReason(succeeded: boolean): boolean {
   return succeeded;

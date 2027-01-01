@@ -11,7 +11,7 @@ import {
   type FilesStatusFilter,
   type FilesTypeFilter,
   type FilesUrlLimit,
-} from './files-url-state';
+} from '@/features/files/hooks/files-url-state';
 
 export interface UseFilesUrlStateResult {
   readonly q: string;

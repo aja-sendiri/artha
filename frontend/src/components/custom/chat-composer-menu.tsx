@@ -150,7 +150,11 @@ export function AnimatedComposerMenu() {
                 aria-disabled={item.disabled || undefined}
                 data-active={isActive || undefined}
                 data-type={item.type}
-                className="bricka-option"
+                className={
+                  item.disabled
+                    ? 'bricka-option cursor-not-allowed'
+                    : 'bricka-option cursor-pointer'
+                }
                 onPointerMove={() => {
                   if (!closing) {
                     setActive(index);

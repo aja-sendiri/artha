@@ -36,9 +36,9 @@ import {
 } from '@/features/approvals/utils/approval-formatters';
 import { getMissingEmailWarning } from '@/features/approvals/utils/approval-detail-helpers';
 import { canEditApprovalDraft } from '@/features/approvals/utils/approval-edit';
-import { ApprovalDetailContext } from './approval-detail-context';
-import { ApprovalEditForm } from './approval-edit-form';
-import { ApprovalPayloadPreview } from './approval-payload-preview';
+import { ApprovalDetailContext } from '@/features/approvals/components/approval-detail-context';
+import { ApprovalEditForm } from '@/features/approvals/components/approval-edit-form';
+import { ApprovalPayloadPreview } from '@/features/approvals/components/approval-payload-preview';
 
 export interface ApprovalDetailSheetProps {
   readonly open: boolean;

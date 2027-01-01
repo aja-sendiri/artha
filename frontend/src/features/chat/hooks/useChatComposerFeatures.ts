@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef } from 'react';
 import type { AutocompleteOptions, Trigger } from '@mirayavandiepen/bricka';
-import { fetchChatAutocomplete } from '../api/fetchChatAutocomplete';
+import { fetchChatAutocomplete } from '@/features/chat/api/fetchChatAutocomplete';
 import {
   createFileMentionTrigger,
   createSlashCommandTrigger,
-} from '../utils/chat-composer-triggers';
-import { createInventoryMentionTrigger } from '../utils/chat-inventory-trigger';
+} from '@/features/chat/utils/chat-composer-triggers';
+import { createInventoryMentionTrigger } from '@/features/chat/utils/chat-inventory-trigger';
 
 export const CHAT_AUTOCOMPLETE_IDLE_DELAY_MS = 15_000;
 

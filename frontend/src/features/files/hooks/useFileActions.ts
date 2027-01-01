@@ -4,8 +4,8 @@ import { uploadContextFile } from '@/features/chat/api/uploadContextFile';
 import type { ContextFileResource } from '@/features/chat/types/schema';
 import { validateChatUploadFile } from '@/features/chat/utils/chat-commands';
 import { ApiError } from '@/lib/api-client';
-import { deleteContextFile } from '../api/deleteContextFile';
-import { getContextDownloadUrl, isSafeDownloadUrl } from '../api/getContextDownloadUrl';
+import { deleteContextFile } from '@/features/files/api/deleteContextFile';
+import { getContextDownloadUrl, isSafeDownloadUrl } from '@/features/files/api/getContextDownloadUrl';
 
 export interface UseFileActionsOptions {
   readonly activeWorkspaceId: string | null;

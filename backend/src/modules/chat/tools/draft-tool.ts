@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { AppException } from '../../../exceptions/app-exception.js';
 import { buildContactEmail } from '../../../jobs/handlers/send-email.content.js';
 import type { JobQueue } from '../../../jobs/job-queue.dto.js';
-import { validateStockActionPayload } from '../../approvals/approvals-payload.js';
+import { validateStockActionPayload } from '../../approvals/approvals.payload.js';
 import {
   isGoogleCalendarActionType,
   isGoogleWorkspaceActionType,

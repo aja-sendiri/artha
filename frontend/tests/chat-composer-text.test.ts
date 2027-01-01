@@ -1,10 +1,13 @@
 import { afterEach, describe, expect, test } from 'bun:test';
+import { createElement } from 'react';
 import type { ComposerValue } from '@mirayavandiepen/bricka';
+import { User } from 'lucide-react';
 import {
   buildComposerTextStorageKey,
   readComposerText,
   writeComposerText,
 } from '@/features/chat/utils/chat-preferences-storage';
+import { extractEntityMentionIdsFromValue } from '@/features/chat/utils/chat-inventory-trigger';
 
 const originalWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
 
@@ -59,5 +62,43 @@ describe('chat composer text storage', () => {
     }
     expect(buildComposerTextStorageKey(null, 'ws-1')).toBeNull();
     expect(readComposerText(null)).toEqual([]);
+  });
+
+  test('preserves contact mention tokens with React icons across storage round-trips', () => {
+    installStorage();
+    const key = buildComposerTextStorageKey('user-1', 'ws-1');
+    const contactId = '11111111-1111-4111-8111-111111111111';
+    const value: ComposerValue = [
+      { type: 'text', text: 'Okedeh, coba kirim ' },
+      {
+        type: 'token',
+        trigger: '@',
+        item: {
+          id: `contact:${contactId}`,
+          label: 'Marpell',
+          type: 'contact',
+          description: 'Pelanggan · marpell@example.com',
+          keywords: ['Marpell', 'Pelanggan', 'kontak'],
+          text: 'Marpell',
+          icon: createElement(User, { className: 'size-3.5' }),
+          data: {
+            kind: 'contact',
+            id: contactId,
+            name: 'Marpell',
+            subtitle: 'Pelanggan · marpell@example.com',
+          },
+        },
+      },
+      { type: 'text', text: ' email ke  dan notify soal' },
+    ];
+
+    writeComposerText(key, value);
+    const restored = readComposerText(key);
+    expect(restored).toHaveLength(3);
+    expect(restored[1]?.type).toBe('token');
+    expect(extractEntityMentionIdsFromValue(restored)).toEqual({
+      productIds: [],
+      contactIds: [contactId],
+    });
   });
 });

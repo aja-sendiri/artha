@@ -2,7 +2,7 @@ import { apiRequest } from '@/lib/api-client';
 import {
   isChatAutocompleteResource,
   type ChatAutocompleteResource,
-} from '../types/schema';
+} from '@/features/chat/types/schema';
 
 export interface FetchChatAutocompleteParams {
   readonly text: string;

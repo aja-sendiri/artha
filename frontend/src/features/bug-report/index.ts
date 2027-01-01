@@ -1,11 +1,11 @@
-export { BugReportPage } from './pages/bug-report.page';
-export { BugReportForm, type BugReportFormProps } from './components/bug-report-form';
-export { BugReportListFilter, type BugReportListFilterProps } from './components/bug-report-list-filter';
+export { BugReportPage } from '@/features/bug-report/pages/bug-report.page';
+export { BugReportForm, type BugReportFormProps } from '@/features/bug-report/components/bug-report-form';
+export { BugReportListFilter, type BugReportListFilterProps } from '@/features/bug-report/components/bug-report-list-filter';
 export {
   BUG_REPORT_STATUS_FILTER_OPTIONS,
   filterBugReports,
   type BugReportStatusFilter,
-} from './utils/bug-report-filters';
+} from '@/features/bug-report/utils/bug-report-filters';
 export {
   BugReportList,
   BugReportsEmptyState,
@@ -14,8 +14,8 @@ export {
   type BugReportListProps,
   type BugReportsEmptyStateProps,
   type BugReportsErrorAlertProps,
-} from './components/bug-reports-list-states';
-export { listBugReports, createBugReport, retryBugReport } from './api/bug-reports-api';
+} from '@/features/bug-report/components/bug-reports-list-states';
+export { listBugReports, createBugReport, retryBugReport } from '@/features/bug-report/api/bug-reports-api';
 export {
   BUG_CATEGORY_OPTIONS,
   BUG_DESCRIPTION_MAX,
@@ -40,7 +40,7 @@ export {
   type BugReportStatus,
   type BugReportsListResource,
   type CreateBugReportPayload,
-} from './types/schema';
+} from '@/features/bug-report/types/schema';
 export {
   formatBugReportDate,
   getBugReportCategoryLabel,
@@ -49,4 +49,4 @@ export {
   isBugReportInProgress,
   type BugReportBadgeVariant,
   type BugReportStatusMeta,
-} from './utils/bug-report-formatters';
+} from '@/features/bug-report/utils/bug-report-formatters';

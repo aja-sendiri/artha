@@ -36,6 +36,12 @@ import {
   formatFileSize,
   formatFriendlyFileType,
 } from '@/features/chat/utils/chat-commands';
+import {
+  createComposerUndoState,
+  recordComposerUndoSnapshot,
+  stepComposerRedo,
+  stepComposerUndo,
+} from '@/features/chat/utils/composer-undo-history';
 import { cn } from '@/lib/utils';
 
 export interface ChatComposerPrimitiveProps {
@@ -89,7 +95,34 @@ export function ChatComposerPrimitive({
 }: ChatComposerPrimitiveProps) {
   const composerRef = useRef<ComposerApi | null>(null);
   const rootRef = useRef<HTMLDivElement | null>(null);
+  const latestValueRef = useRef(value);
+  const hasUserInputRef = useRef(false);
+  const undoStateRef = useRef(createComposerUndoState(value));
+  const [rehydrated, setRehydrated] = useState<{
+    readonly source: ComposerValue;
+    readonly clone: ComposerValue;
+  } | null>(null);
   const [hasEditorLineBreak, setHasEditorLineBreak] = useState(false);
+
+  useEffect(() => {
+    latestValueRef.current = value;
+    undoStateRef.current = recordComposerUndoSnapshot(
+      undoStateRef.current,
+      value,
+      Date.now(),
+    );
+  }, [value]);
+
+  useEffect(() => {
+    const current = latestValueRef.current;
+    if (hasUserInputRef.current || !current.some((segment) => segment.type === 'token')) {
+      return;
+    }
+    setRehydrated({ source: current, clone: current.slice() });
+  }, []);
+
+  const hydratedValue =
+    rehydrated !== null && rehydrated.source === value ? rehydrated.clone : value;
   const [ghostState, setGhostState] = useState<{
     readonly visible: boolean;
     readonly hasAlternatives: boolean;
@@ -136,19 +169,64 @@ export function ChatComposerPrimitive({
     composerRef.current?.openFilePicker();
   }, [disabled, isStreaming]);
 
-  const handleKeyDown = useCallback((event: KeyboardEvent<HTMLDivElement>) => {
-    const isImeActive =
-      event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229;
-    if (isImeActive && event.key === 'Enter') {
-      event.stopPropagation();
-    }
-  }, []);
+  const handleKeyDown = useCallback(
+    (event: KeyboardEvent<HTMLDivElement>) => {
+      const isImeActive =
+        event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229;
+      if (isImeActive && event.key === 'Enter') {
+        event.stopPropagation();
+        return;
+      }
+      if (isImeActive || event.altKey) {
+        return;
+      }
+      const lowerKey = event.key.toLowerCase();
+      const isTriggerShortcut =
+        event.ctrlKey && !event.metaKey && !event.shiftKey && event.code === 'Space';
+      if (isTriggerShortcut) {
+        const target = event.target;
+        if (target instanceof HTMLElement && target.classList.contains('bricka-input')) {
+          event.preventDefault();
+          event.stopPropagation();
+          target.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+        return;
+      }
+      const isUndo = (event.metaKey || event.ctrlKey) && !event.shiftKey && lowerKey === 'z';
+      const isRedo =
+        ((event.metaKey || event.ctrlKey) && event.shiftKey && lowerKey === 'z') ||
+        (event.ctrlKey && !event.metaKey && !event.shiftKey && lowerKey === 'y');
+      if (isUndo) {
+        event.preventDefault();
+        event.stopPropagation();
+        const result = stepComposerUndo(undoStateRef.current);
+        undoStateRef.current = result.state;
+        if (result.value !== null) {
+          hasUserInputRef.current = true;
+          onValueChange(result.value);
+        }
+        return;
+      }
+      if (isRedo) {
+        event.preventDefault();
+        event.stopPropagation();
+        const result = stepComposerRedo(undoStateRef.current);
+        undoStateRef.current = result.state;
+        if (result.value !== null) {
+          hasUserInputRef.current = true;
+          onValueChange(result.value);
+        }
+      }
+    },
+    [onValueChange],
+  );
 
   const handleContainerInput = useCallback((event: FormEvent<HTMLDivElement>) => {
     const target = event.target;
     if (!(target instanceof HTMLElement) || !target.classList.contains('bricka-input')) {
       return;
     }
+    hasUserInputRef.current = true;
     const hasBlockOrMultiLine =
       target.querySelectorAll('div, p').length > 0 ||
       target.querySelectorAll('br').length > 1 ||
@@ -193,7 +271,7 @@ export function ChatComposerPrimitive({
 
       <Composer
         ref={composerRef}
-        value={value}
+        value={hydratedValue}
         onValueChange={onValueChange}
         attachments={attachments}
         onAttachmentsChange={onAttachmentsChange}
@@ -269,7 +347,7 @@ export function ChatComposerPrimitive({
           onKeyDown={handleKeyDown}
           aria-label={placeholder}
           className={cn(
-            'min-h-11! px-3! py-2.5! text-left text-base leading-5! text-foreground caret-primary outline-none md:text-sm',
+            'min-h-11! px-3! py-2.5! text-left text-base leading-7! text-foreground caret-primary outline-none md:text-sm',
             inputClassName,
           )}
         />

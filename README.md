@@ -7,9 +7,9 @@ Proyek ini dikembangkan untuk cabang *Software Development* **Tech League 2026**
 ## Fitur Utama (*Key Features*)
 
 - **Chat AI (agen):** agen memecah permintaan menjadi beberapa langkah, membaca produk, kontak, riwayat persetujuan, berkas, dan email lewat *tool calling*, bertanya balik saat data kurang, lalu menyusun draf aksi. Jawaban dikirim secara *streaming*.
-- **Persetujuan (*Human-in-the-Loop*):** pengguna meninjau, mengedit, menyetujui, atau menolak draf, serta menghapus draf berstatus menunggu atau ditolak. Sebelas jenis aksi didukung: pencatatan pembelian, pencatatan penjualan, penyesuaian stok, *purchase order*, tagihan, pesan tindak lanjut, serta 5 aksi Google Workspace (buat Google Sheets, tambah baris, ubah rentang, buat Google Docs, dan edit teks Google Docs).
-- **Empat mode izin agen:** Rencana (tanpa draf), Manual (bawaan, setiap draf menunggu persetujuan), Otomatis (menyetujui jenis aksi non-Google Workspace yang sudah diizinkan pengguna, dapat dicabut di Pengaturan > Workspace), dan Izinkan (menyetujui draf non-Google Workspace yang tidak terdeteksi duplikat). Aksi Google Workspace selalu meminta persetujuan manual.
-- **Eksekusi setelah persetujuan:** *worker* mencatat transaksi, mengubah stok, mengirim email, atau menjalankan aksi Google Workspace, dengan percobaan ulang dan pencegahan eksekusi ganda.
+- **Persetujuan (*Human-in-the-Loop*):** pengguna meninjau, mengedit, menyetujui, atau menolak draf, serta menghapus draf berstatus menunggu atau ditolak. Tiga belas jenis aksi didukung: 6 aksi inti (pencatatan pembelian, pencatatan penjualan, penyesuaian stok, *purchase order*, tagihan, pesan tindak lanjut), 5 aksi Google Workspace (buat Google Sheets, tambah baris, ubah rentang, buat Google Docs, dan edit teks Google Docs), serta 2 aksi Google Calendar (buat *event* Google Calendar dan ubah *event* Google Calendar).
+- **Empat mode izin agen:** Rencana (tanpa draf), Manual (bawaan, setiap draf menunggu persetujuan), Otomatis (menyetujui jenis aksi non-Google Workspace dan non-Google Calendar yang sudah diizinkan pengguna, dapat dicabut di Pengaturan > Workspace), dan Izinkan (menyetujui draf non-Google Workspace dan non-Google Calendar yang tidak terdeteksi duplikat). Aksi Google Workspace dan Google Calendar selalu meminta persetujuan manual.
+- **Eksekusi setelah persetujuan:** *worker* mencatat transaksi, mengubah stok, mengirim email, atau menjalankan aksi Google Workspace dan Google Calendar, dengan percobaan ulang dan pencegahan eksekusi ganda.
 - **Otomasi:** jadwalkan tugas agen berkala (`scheduled-tasks`) yang tetap menghasilkan draf untuk ditinjau.
 - **Stok & Kontak:** tambah dan edit produk, stok, harga, pemasok, dan pelanggan yang dibaca agen. Setiap perubahan stok tercatat.
 - **Files:** unggah PDF, XLSX, CSV, ZIP, teks, dan gambar dengan pemeriksaan isi serta batas ukuran, atau tautkan berkas lewat *Google Picker*. Foto nota dibaca oleh model AI bila `AI_VISION_MODEL` diisi.
@@ -32,7 +32,7 @@ Versi eksak seluruh dependensi mengacu pada [backend/package.json](backend/packa
 - ***Frontend*:** React, React Router, Vite+ (`vite-plus`, *bundler* & *lint-only* Oxlint), Tailwind CSS v4, `shadcn/ui` (`radix-ui`), `lucide-react`, `sonner`, `nuqs`, Zod, `bun test`
 - **Basis Data, *Auth* & *Storage*:** Supabase (Postgres, Auth, Storage, Realtime)
 - **AI & dokumen:** Vercel AI SDK (`ai`) dengan penyedia *OpenAI-compatible*, Google, atau Groq; `unpdf`, `exceljs`, `jszip`
-- **Antrean kerja (*queue*):** tabel `job_queue` di Postgres dan *worker* Bun. `bullmq` dan `ioredis` terpasang tetapi tidak dipakai.
+- **Antrean kerja (*queue*):** tabel `job_queue` di Postgres dan *worker* Bun.
 - **Email:** Gmail API dan `nodemailer`
 
 ## Prasyarat Sistem (*System Prerequisites*)

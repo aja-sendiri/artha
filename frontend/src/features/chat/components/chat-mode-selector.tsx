@@ -5,8 +5,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import type { AgentMode } from '../types/schema';
-import { AGENT_MODE_OPTIONS } from '../utils/chat-commands';
+import type { AgentMode } from '@/features/chat/types/schema';
+import { AGENT_MODE_OPTIONS } from '@/features/chat/utils/chat-commands';
 
 export interface ChatModeSelectorProps {
   readonly mode: AgentMode;

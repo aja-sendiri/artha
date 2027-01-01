@@ -22,27 +22,72 @@ import {
 } from '@/components/ui/tooltip';
 import { DEFAULT_SKILL_ICON, SkillIcon } from '@/features/skills';
 import { cn } from '@/lib/utils';
-import { isOptimisticMessage } from '../hooks/chat-state';
-import { useChatMessageActions } from '../hooks/useChatMessageActions';
-import type { ChatMessageResource } from '../types/schema';
-import { formatFileSize } from '../utils/chat-commands';
+import { isOptimisticMessage } from '@/features/chat/hooks/chat-state';
+import { useChatMessageActions } from '@/features/chat/hooks/useChatMessageActions';
+import type { ChatMessageResource } from '@/features/chat/types/schema';
+import { formatFileSize } from '@/features/chat/utils/chat-commands';
 import {
   formatFullMessageDateTime,
   formatRelativeMessageTime,
-} from '../utils/chat-formatters';
+} from '@/features/chat/utils/chat-formatters';
 import {
   parseMessageDisplayParts,
   type MessageTokenPart,
-} from '../utils/chat-message-parts';
-import { FileTypeIcon } from './file-type-icon';
+} from '@/features/chat/utils/chat-message-parts';
+import googleDocsIcon from '@/assets/integrations/google-docs.svg';
+import googleSheetsIcon from '@/assets/integrations/google-sheets.svg';
+import { FileTypeIcon } from '@/features/chat/components/file-type-icon';
+import { resolveFileTokenType } from '@/features/chat/utils/file-token-meta';
+
+function FileChipIcon({
+  fileName,
+  mimeType,
+  sourceType,
+  className,
+}: {
+  readonly fileName: string;
+  readonly mimeType: string | null;
+  readonly sourceType: MessageTokenPart['source_type'] | null;
+  readonly className: string;
+}) {
+  const fileTokenType = resolveFileTokenType({ fileName, mimeType, sourceType });
+  if (fileTokenType === 'google-doc') {
+    return (
+      <img
+        src={googleDocsIcon}
+        alt=""
+        aria-hidden="true"
+        className={cn(className, 'shrink-0 object-contain')}
+      />
+    );
+  }
+  if (fileTokenType === 'google-sheet') {
+    return (
+      <img
+        src={googleSheetsIcon}
+        alt=""
+        aria-hidden="true"
+        className={cn(className, 'shrink-0 object-contain')}
+      />
+    );
+  }
+  return (
+    <FileTypeIcon
+      fileName={fileName}
+      mimeType={mimeType}
+      sourceType={sourceType}
+      className={cn(className, 'shrink-0')}
+    />
+  );
+}
 
 const TOKEN_PILL_CLASS =
-  'inline-flex max-w-full items-center gap-1 rounded-full border border-primary/25 bg-accent px-2 py-0.5 align-[-1px] text-[0.875em] font-medium leading-tight text-accent-foreground dark:border-primary/35';
+  'bricka-token inline-flex max-w-full items-center gap-1 rounded-full border px-2 py-0.5 align-[-1px] text-[0.875em] font-medium leading-tight';
 
 function UserMessageTokenPill({ token }: { readonly token: MessageTokenPart }) {
   if (token.trigger === '/') {
     return (
-      <span className={TOKEN_PILL_CLASS}>
+      <span className={TOKEN_PILL_CLASS} data-trigger="/" data-type="skill">
         <SkillIcon
           name={token.icon ?? DEFAULT_SKILL_ICON}
           className="size-3 shrink-0"
@@ -51,22 +96,40 @@ function UserMessageTokenPill({ token }: { readonly token: MessageTokenPart }) {
       </span>
     );
   }
-  if (token.trigger === '@') {
+  const isLegacyEntityToken =
+    token.kind !== undefined ||
+    token.id.startsWith('contact:') ||
+    token.id.startsWith('product:');
+  const isFileToken =
+    token.file_name !== undefined ||
+    token.source_type !== undefined ||
+    (token.trigger === '#' && !isLegacyEntityToken);
+  if (isFileToken) {
+    const fileTokenType = resolveFileTokenType({
+      fileName: token.file_name ?? token.label,
+      mimeType: token.mime_type ?? null,
+      sourceType: token.source_type ?? null,
+    });
     return (
-      <span className={TOKEN_PILL_CLASS}>
-        <FileTypeIcon
+      <span className={TOKEN_PILL_CLASS} data-trigger="#" data-type={fileTokenType}>
+        <FileChipIcon
           fileName={token.file_name ?? token.label}
           mimeType={token.mime_type ?? null}
           sourceType={token.source_type ?? null}
-          className="size-3 shrink-0"
+          className="size-3"
         />
         <span className="truncate">{token.label}</span>
       </span>
     );
   }
-  const Icon = token.kind === 'contact' ? UserIcon : PackageIcon;
+  const isContact = token.kind === 'contact' || token.id.startsWith('contact:');
+  const Icon = isContact ? UserIcon : PackageIcon;
   return (
-    <span className={TOKEN_PILL_CLASS}>
+    <span
+      className={TOKEN_PILL_CLASS}
+      data-trigger="@"
+      data-type={isContact ? 'contact' : 'product'}
+    >
       <Icon className="size-3 shrink-0" aria-hidden="true" />
       <span className="truncate">{token.label}</span>
     </span>
@@ -118,7 +181,7 @@ export const ChatMessageItem = memo(function ChatMessageItem({
                   className="min-w-0 flex-nowrap gap-2.5 bg-card has-data-[slot=attachment-media]:py-2 has-data-[slot=attachment-media]:pl-2 has-data-[slot=attachment-media]:pr-3.5"
                 >
                   <AttachmentMedia variant="icon">
-                    <FileTypeIcon
+                    <FileChipIcon
                       fileName={file.file_name}
                       mimeType={file.mime_type}
                       sourceType={file.source_type}

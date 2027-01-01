@@ -30,6 +30,7 @@ function createInMemoryRepo(
   const uploadedScreenshots: Array<{ path: string; mimeType: string; bytes: Uint8Array }> = [];
   const removedScreenshots: string[] = [];
   const signedUrlPaths: string[] = [];
+  const baseTime = Date.now();
   let seq = 1;
 
   return {
@@ -76,7 +77,7 @@ function createInMemoryRepo(
       ) {
         throw Object.assign(new Error('duplicate key value violates unique constraint'), { code: '23505' });
       }
-      const now = new Date(Date.now() - 60_000 + seq).toISOString();
+      const now = new Date(baseTime + seq * 1000).toISOString();
       const row: BugReportRecord = {
         id: `70000000-0000-4000-8000-00000000000${seq}`,
         user_id: userId,

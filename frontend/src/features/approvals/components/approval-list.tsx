@@ -16,18 +16,18 @@ import {
   type ApprovalsUrlLimit,
 } from '@/features/approvals/hooks/approvals-url-state';
 import type { ActionDraft, ApprovalTab } from '@/features/approvals/types/schema';
-import { ApprovalCard } from './approval-card';
+import { ApprovalCard } from '@/features/approvals/components/approval-card';
 import {
   ApprovalListEmpty,
   ApprovalListError,
   ApprovalListLoading,
   ApprovalListOutOfRange,
-} from './approval-list-states';
-import { ApprovalPagination } from './approval-pagination';
+} from '@/features/approvals/components/approval-list-states';
+import { ApprovalPagination } from '@/features/approvals/components/approval-pagination';
 import {
   ApprovalToolbar,
   type ApprovalActionTypeFilter,
-} from './approval-toolbar';
+} from '@/features/approvals/components/approval-toolbar';
 
 export interface ApprovalListProps {
   readonly status: ApprovalsViewStatus;

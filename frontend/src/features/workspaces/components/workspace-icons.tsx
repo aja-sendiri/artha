@@ -3,8 +3,8 @@ import {
   WORKSPACE_ICON_LABEL_MAP,
   WORKSPACE_ICON_MAP,
   normalizeWorkspaceIcon,
-} from './workspace-icon-map';
-import { WORKSPACE_ICONS, type WorkspaceIcon } from './workspaces.types';
+} from '@/features/workspaces/utils/workspace-icon-map';
+import { WORKSPACE_ICONS, type WorkspaceIcon } from '@/features/workspaces/types/workspaces.types';
 
 export interface WorkspaceIconBadgeProps {
   readonly icon: string | null | undefined;

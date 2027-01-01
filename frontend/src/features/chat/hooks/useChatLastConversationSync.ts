@@ -7,7 +7,7 @@ import { normalizeUuidParam } from '@/lib/url-state';
 import {
   readCachedLastConversation,
   writeCachedLastConversation,
-} from '../utils/chat-preferences-storage';
+} from '@/features/chat/utils/chat-preferences-storage';
 import {
   cleanupPendingLastConversationRestore,
   runLastConversationRestore,
@@ -15,7 +15,7 @@ import {
   type RestoreAttemptRefs,
   type RestoreLastConversationDeps,
   type StartRestoreEffectParams,
-} from './chat-last-conversation-restore';
+} from '@/features/chat/hooks/chat-last-conversation-restore';
 
 export {
   cleanupPendingLastConversationRestore,

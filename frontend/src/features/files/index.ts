@@ -1,1 +1,1 @@
-export { FilesPage } from './pages/files.page';
+export { FilesPage } from '@/features/files/pages/files.page';

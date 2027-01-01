@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { isNotFoundPreferenceError } from '@/lib/preferences-api';
-import { getConversationById } from '../api/getConversationById';
+import { getConversationById } from '@/features/chat/api/getConversationById';
 import type {
   AgentMode,
   ChatDraftStatusSnapshot,
   ChatMessageResource,
   ConversationDetailResource,
   ConversationResource,
-} from '../types/schema';
+} from '@/features/chat/types/schema';
 
 export interface UseChatConversationDetailOptions {
   readonly activeWorkspaceId: string | null;

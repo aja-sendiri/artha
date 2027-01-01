@@ -14,14 +14,14 @@ import {
   resolveCanonicalActionLabel,
   resolveDraftRiskLevel,
 } from '@/features/approvals/utils/approval-formatters';
-import { ApprovalCardMobile } from './approval-card-mobile';
+import { ApprovalCardMobile } from '@/features/approvals/components/approval-card-mobile';
 import {
   renderApprovalStatusBadge,
   resolveCardNotice,
   type ApprovalCardProps,
-} from './approval-card-shared';
+} from '@/features/approvals/components/approval-card-shared';
 
-export type { ApprovalCardProps } from './approval-card-shared';
+export type { ApprovalCardProps } from '@/features/approvals/components/approval-card-shared';
 
 export function ApprovalCard({
   draft,

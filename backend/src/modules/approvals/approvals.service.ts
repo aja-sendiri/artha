@@ -1,8 +1,8 @@
 import { AppException } from '../../exceptions/app-exception.js';
 import type { JobQueue } from '../../jobs/job-queue.dto.js';
 import { isEmptyRichHtml, sanitizeEmailHtml } from '../../lib/email-rich-html.js';
-import { applyDraftEdit } from './approvals-edit.js';
-import { validateStockActionPayload } from './approvals-payload.js';
+import { applyDraftEdit } from './approvals.edit.js';
+import { validateStockActionPayload } from './approvals.payload.js';
 import {
   isGoogleCalendarActionType,
   isGoogleWorkspaceActionType,

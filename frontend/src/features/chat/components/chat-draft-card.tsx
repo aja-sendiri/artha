@@ -27,8 +27,8 @@ import { APPROVALS_FALLBACK_POLL_MS } from '@/features/approvals/hooks/useApprov
 import { isManualOnlyExternalActionType } from '@/features/approvals/types/schema';
 import { getMissingEmailWarning } from '@/features/approvals/utils/approval-detail-helpers';
 import { ApiError } from '@/lib/api-client';
-import type { ChatDraftSummary } from '../types/schema';
-import { formatActionTypeLabel } from '../utils/chat-part-mapper';
+import type { ChatDraftSummary } from '@/features/chat/types/schema';
+import { formatActionTypeLabel } from '@/features/chat/utils/chat-part-mapper';
 
 export interface ChatDraftCardProps {
   readonly draft: ChatDraftSummary;
