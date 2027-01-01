@@ -244,6 +244,29 @@ describe('extractTaskPlanFromEvents', () => {
         summary: null,
         items: [{ id: '\u0000\u200B', title: 'Blank id', status: 'pending' }],
       }),
+      makeEvent(13, 'plan_updated', {
+        step_number: 2,
+        summary: null,
+        items: [{ id: 'STEP_1', title: 'Uppercase id', status: 'pending' }],
+      }),
+      makeEvent(14, 'plan_updated', {
+        step_number: 2,
+        summary: null,
+        items: [{ id: 'step 1', title: 'Space in id', status: 'pending' }],
+      }),
+      makeEvent(15, 'plan_updated', {
+        step_number: 2,
+        summary: null,
+        items: [{ id: 'step\u0000_1', title: 'Control in id', status: 'pending' }],
+      }),
+      makeEvent(16, 'plan_updated', {
+        step_number: 2,
+        summary: null,
+        items: [
+          { id: 'dup', title: 'Pertama', status: 'pending' },
+          { id: 'dup', title: 'Kedua', status: 'completed' },
+        ],
+      }),
     ];
 
     expect(extractTaskPlanFromEvents([valid, ...malformedCases])).toEqual({
@@ -261,7 +284,7 @@ describe('extractTaskPlanFromEvents', () => {
         summary: 'Cek\u202E https://secret.example/x?token=abc',
         items: [
           {
-            id: 'step\u0000_1',
+            id: 'step_1',
             title: 'Gunakan Bearer eyJhbGciOiJIUzI1NiJ9.abcdefg12345',
             status: 'blocked',
             note: 'Kunci sk-1234567890abcdef tidak valid',

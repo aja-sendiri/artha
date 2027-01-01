@@ -11,6 +11,7 @@ import type {
 const REASONING_MAX_CHARS = 1000;
 const CONTROL_AND_BIDI_PATTERN =
   /[\u0000-\u001F\u007F-\u009F\u061C\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g;
+const TASK_PLAN_ID_PATTERN = /^[a-z0-9_-]{1,40}$/;
 
 const TASK_PLAN_STATUSES = [
   'pending',
@@ -20,7 +21,7 @@ const TASK_PLAN_STATUSES = [
 ] as const;
 
 const taskPlanItemSchema = z.object({
-  id: z.string().min(1).max(40),
+  id: z.string().regex(TASK_PLAN_ID_PATTERN),
   title: z.string().min(1).max(140),
   status: z.enum(TASK_PLAN_STATUSES),
   note: z.string().max(240).nullable().optional(),
@@ -58,22 +59,27 @@ function parseTaskPlanPayload(
       ? null
       : cleanTaskPlanText(parsed.data.summary, 200);
 
+  const seenIds = new Set<string>();
   const items: TaskPlanItem[] = [];
   for (const rawItem of parsed.data.items) {
-    const id = cleanTaskPlanText(rawItem.id, 40);
+    if (seenIds.has(rawItem.id)) {
+      return null;
+    }
+    seenIds.add(rawItem.id);
+
     const title = cleanTaskPlanText(rawItem.title, 140);
-    if (id === null || title === null) {
+    if (title === null) {
       return null;
     }
 
     if (rawItem.note === undefined) {
-      items.push({ id, title, status: rawItem.status });
+      items.push({ id: rawItem.id, title, status: rawItem.status });
       continue;
     }
 
     const note =
       rawItem.note === null ? null : cleanTaskPlanText(rawItem.note, 240);
-    items.push({ id, title, status: rawItem.status, note });
+    items.push({ id: rawItem.id, title, status: rawItem.status, note });
   }
 
   return {
