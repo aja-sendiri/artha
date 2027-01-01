@@ -635,5 +635,34 @@ describe('synthetic SMB agentic evals (Tech League 2026 4 criteria)', () => {
     const msgs = buildAgentMessages([triggerMsg], 20, ctx);
     expect(String(msgs[0]?.content)).toContain('Data entitas yang dirujuk dengan @');
     expect(String(msgs[0]?.content)).toContain('source="attached_files"');
+
+    const model = new MockLanguageModelV4({
+      doGenerate: [makeTextStep('Saya melihat lampiran faktur.')],
+    });
+    const outcome = await runAgentOrchestration(
+      {
+        runId: RUN_ID,
+        conversationId: CONV_ID,
+        userId: DEMO_USER_ID,
+        workspaceId: WORKSPACE_A,
+        triggerMessageId: MSG_ID,
+      },
+      {
+        agentRepo: {
+          ...world.agentRepo,
+          async listConversationMessages() {
+            return [triggerMsg];
+          },
+        },
+        readRepos: world.readRepos,
+        getModel: () => model,
+      },
+    );
+    expect(outcome.status).toBe('completed');
+    const firstPrompt = JSON.stringify(model.doGenerateCalls[0]?.prompt ?? []);
+    expect(firstPrompt).toContain('<untrusted_data level=\\"2\\" source=\\"attached_files\\">');
+    expect(firstPrompt).toContain('<\\\\/untrusted_data>');
+    expect(firstPrompt).not.toContain('size_bytes');
+    expect(firstPrompt).not.toContain('raw_text');
   });
 });
