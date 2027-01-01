@@ -188,23 +188,55 @@ describe('chat AI title generation', () => {
     expect(capturedPrompt).toContain('<untrusted_user_message>');
     expect(capturedPrompt).toContain('<untrusted_assistant_message>');
 
+    const warnings: string[] = [];
     const originalWarn = console.warn;
-    console.warn = () => undefined;
+    console.warn = (...args: unknown[]) => {
+      warnings.push(args.map((item) => String(item)).join(' '));
+    };
     try {
       const failingModel = new MockLanguageModelV4({
         doGenerate: async () => {
-          throw new Error('Upstream timeout');
+          throw Object.assign(new Error('Upstream timeout sk-secret-123'), { statusCode: 502 });
         },
       });
       expect(
         await generateConversationTitle({
-          userMessage: 'Tolong cek laporan',
+          userMessage: 'Tolong cek laporan rahasia',
           getModel: () => failingModel,
+        }),
+      ).toBeNull();
+
+      const emptyModel = new MockLanguageModelV4({
+        doGenerate: async () => ({
+          content: [{ type: 'text' as const, text: '   ' }],
+          finishReason: { unified: 'length' as const, raw: undefined },
+          usage: makeUsage(),
+          warnings: [],
+        }),
+      });
+      expect(
+        await generateConversationTitle({
+          userMessage: 'Halo',
+          getModel: () => emptyModel,
         }),
       ).toBeNull();
     } finally {
       console.warn = originalWarn;
     }
+    expect(warnings).toHaveLength(2);
+    expect(JSON.parse(warnings[0] ?? '{}')).toMatchObject({
+      scope: 'chat_title',
+      operation: 'generateConversationTitle',
+      statusCode: 502,
+    });
+    expect(warnings[0]).not.toContain('sk-secret-123');
+    expect(warnings[0]).not.toContain('laporan rahasia');
+    expect(JSON.parse(warnings[1] ?? '{}')).toEqual({
+      scope: 'chat_title',
+      operation: 'generateConversationTitle',
+      reason: 'empty_text',
+      finishReason: 'length',
+    });
   });
 
   test('generateAndPersistConversationTitle updates title and emits conversation_updated only on eligible first turn', async () => {
@@ -302,6 +334,22 @@ describe('chat AI title generation', () => {
     ).toBe('Restok Kopi Arabika');
     expect(retryAfterCancelEnv.updates).toHaveLength(1);
     expect(retryAfterCancelEnv.events[0]?.event_type).toBe('conversation_updated');
+
+    const retryAfterFailEnv = createTitleTestRepo({ metadata: {} });
+    expect(
+      await generateAndPersistConversationTitle({
+        agentRepo: retryAfterFailEnv.agentRepo,
+        runId: RUN_ID,
+        conversationId: CONV_ID,
+        userId: USER_ID,
+        workspaceId: WORKSPACE_ID,
+        history: [makeUserMessage('m1', 'Hello'), makeUserMessage('m2', 'Hello lagi')],
+        assistantMessage: 'Halo! Ada yang bisa saya bantu?',
+        getModel: () => okModel,
+      }),
+    ).toBe('Restok Kopi Arabika');
+    expect(retryAfterFailEnv.updates).toHaveLength(1);
+    expect(retryAfterFailEnv.events[0]?.event_type).toBe('conversation_updated');
   });
 
   test('strips control, bidi, HTML tags, unwraps markdown links, and frames prompt injection safely', () => {
