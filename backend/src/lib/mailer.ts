@@ -154,5 +154,7 @@ async function sendFromArtha(email: OutgoingEmail): Promise<string> {
   return sendFromGmailSmtp(email);
 }
 
+export const sendDeveloperEmail: SendEmail = (email) => sendFromGmailSmtp(email);
+
 export const sendEmail: SendEmail = (email) =>
   email.gmail === undefined ? sendFromArtha(email) : sendFromConnectedGmail(email, email.gmail);

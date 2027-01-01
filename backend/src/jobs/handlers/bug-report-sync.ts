@@ -7,7 +7,7 @@ import {
   GithubIssueError,
   type CreateGithubIssue,
 } from '../../lib/github-issues.js';
-import { sendEmail, type SendEmail } from '../../lib/mailer.js';
+import { sendDeveloperEmail, type SendEmail } from '../../lib/mailer.js';
 import { sanitizeJobError } from '../postgres-job-queue.js';
 import type { JobHandler } from '../worker-runner.js';
 import type {
@@ -172,7 +172,7 @@ export function createBugReportSyncJobHandler(
 ): JobHandler {
   const repo = deps.repo ?? createPostgresBugReportSyncRepository();
   const createIssue = deps.createIssue ?? createGithubIssue;
-  const send = deps.send ?? sendEmail;
+  const send = deps.send ?? sendDeveloperEmail;
   const token = deps.token ?? env.githubToken;
   const repository = deps.repository ?? env.githubBugRepository;
   const notifyEmail = deps.notifyEmail ?? env.bugReportNotifyEmail;

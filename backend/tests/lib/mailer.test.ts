@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
-import { sendFromResend } from '../../src/lib/mailer.js';
+import { env } from '../../src/config/env.js';
+import { sendDeveloperEmail, sendFromResend } from '../../src/lib/mailer.js';
 
 describe('sendFromResend', () => {
   test('posts expected headers and payload with Idempotency-Key and returns message id', async () => {
@@ -62,5 +63,30 @@ describe('sendFromResend', () => {
         },
       ),
     ).rejects.toThrow('Resend API failed with status 403.');
+  });
+});
+
+describe('sendDeveloperEmail', () => {
+  test('uses the shared Gmail SMTP account instead of Resend for developer notifications', async () => {
+    const original = {
+      resendApiKey: env.resendApiKey,
+      gmailUser: env.gmailUser,
+      gmailAppPassword: env.gmailAppPassword,
+    };
+    Object.assign(env, { resendApiKey: 're_test_key', gmailUser: '', gmailAppPassword: '' });
+    try {
+      await expect(
+        sendDeveloperEmail({
+          to: 'dev@example.com',
+          fromName: 'Artha',
+          subject: 'Laporan bug',
+          text: 'Halo',
+          html: '<p>Halo</p>',
+          messageKey: 'dev-1',
+        }),
+      ).rejects.toThrow('Layanan email belum dikonfigurasi di server.');
+    } finally {
+      Object.assign(env, original);
+    }
   });
 });
