@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { TooltipProvider } from '@/components/ui/tooltip';
+import { ChatHeaderMobile } from '@/features/chat/components/chat-header-mobile';
 import { ChatSessionTitle } from '@/features/chat/components/chat-session-title';
 import { ChatErrorAlert } from '@/features/chat/components/chat-states';
 import { ChatThread } from '@/features/chat/components/chat-thread';
@@ -153,5 +154,42 @@ describe('chat error alert styling and fade-in transition classes', () => {
 
     expect(html).toContain('navbar-title-enter');
     expect(html).toContain('Evaluasi stok kopi');
+  });
+
+  test('ChatHeaderMobile applies navbar-title-enter to loaded title and skeleton when loading', () => {
+    const loadedHtml = renderToStaticMarkup(
+      createElement(ChatHeaderMobile, {
+        activeConversation: {
+          id: 'conv-1',
+          title: 'Evaluasi stok kopi',
+          status: 'active',
+          mode: 'manual',
+          created_at: SAMPLE_TIME,
+          updated_at: SAMPLE_TIME,
+        },
+        messages: userOnlyMessages,
+        runStatus: 'completed',
+        detailLoading: false,
+        isHistoryOpen: false,
+        onOpenHistory: () => {},
+        onNewConversation: () => {},
+      }),
+    );
+    expect(loadedHtml).toContain('navbar-title-enter');
+    expect(loadedHtml).toContain('Evaluasi stok kopi');
+
+    const loadingHtml = renderToStaticMarkup(
+      createElement(ChatHeaderMobile, {
+        activeConversation: null,
+        messages: [],
+        runStatus: null,
+        detailLoading: true,
+        isHistoryOpen: false,
+        onOpenHistory: () => {},
+        onNewConversation: () => {},
+      }),
+    );
+    expect(loadingHtml).toContain('Memuat judul percakapan');
+    expect(loadingHtml).not.toContain('navbar-title-enter');
   });
 });
