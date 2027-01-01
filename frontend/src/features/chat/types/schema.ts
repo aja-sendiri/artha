@@ -118,12 +118,41 @@ export const runReasoningStepSchema = z.object({
 });
 export type RunReasoningStep = z.infer<typeof runReasoningStepSchema>;
 
+export const TASK_PLAN_STATUSES = [
+  'pending',
+  'in_progress',
+  'completed',
+  'blocked',
+] as const;
+
+export const taskPlanStatusSchema = z.enum(TASK_PLAN_STATUSES);
+export type TaskPlanStatus = z.infer<typeof taskPlanStatusSchema>;
+
+export const taskPlanItemSchema = z.object({
+  id: z.string().min(1).max(40),
+  title: z.string().min(1).max(140),
+  status: taskPlanStatusSchema,
+  note: z.string().max(240).nullable().optional(),
+});
+
+export type TaskPlanItem = z.infer<typeof taskPlanItemSchema>;
+
+export const taskPlanSnapshotSchema = z.object({
+  step_number: z.number().int().positive(),
+  summary: z.string().max(200).nullable(),
+  items: z.array(taskPlanItemSchema).min(1).max(8),
+});
+
+export type TaskPlanSnapshot = z.infer<typeof taskPlanSnapshotSchema>;
+
 export const conversationDetailResourceSchema = z.object({
   conversation: conversationResourceSchema,
   messages: z.array(chatMessageResourceSchema),
   latest_run: agentRunResourceSchema.nullable(),
   latest_run_tool_calls: z.array(toolCallResourceSchema).optional(),
   latest_run_reasoning_steps: z.array(runReasoningStepSchema).optional(),
+  latest_run_task_plan: taskPlanSnapshotSchema.nullable().optional(),
+  latest_run_hit_max_steps: z.boolean().optional(),
   draft_statuses: z.record(z.string(), chatDraftStatusSnapshotSchema).optional(),
   session_allowed_action_types: z.array(z.string()).optional(),
 });
@@ -134,6 +163,8 @@ export const runDetailResourceSchema = z.object({
   run: agentRunResourceSchema,
   tool_calls: z.array(toolCallResourceSchema),
   reasoning_steps: z.array(runReasoningStepSchema).optional().default([]),
+  task_plan: taskPlanSnapshotSchema.nullable().optional().default(null),
+  hit_max_steps: z.boolean().optional().default(false),
 });
 
 export type RunDetailResource = z.infer<typeof runDetailResourceSchema>;

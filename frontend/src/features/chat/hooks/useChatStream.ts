@@ -9,10 +9,21 @@ import {
   type AskUserPayload,
   type ChatTraceStep,
   type RunReasoningStep,
+  type TaskPlanSnapshot,
   type ToolCallResource,
 } from '@/features/chat/types/schema';
 import { mapToolCallToTraceStep } from '@/features/chat/utils/chat-part-mapper';
 import { applyRunEventToTraceSteps, upsertReasoningStep } from '@/features/chat/hooks/chat-state';
+
+const RUN_STARTED_EVENTS = new Set([
+  'run_started',
+  'run_waiting_input',
+  'step_completed',
+  'plan_updated',
+  'tool_call_started',
+  'tool_call_completed',
+  'tool_call_failed',
+]);
 
 export interface UseChatStreamOptions {
   readonly activeWorkspaceId: string | null;
@@ -29,6 +40,8 @@ export interface UseChatStreamResult {
   readonly hasRunStarted: boolean;
   readonly traceSteps: readonly ChatTraceStep[];
   readonly reasoningSteps: readonly RunReasoningStep[];
+  readonly taskPlan: TaskPlanSnapshot | null;
+  readonly hitMaxSteps: boolean;
   readonly streamingText: string;
   readonly liveAskUser: AskUserPayload | null;
   readonly isStreaming: boolean;
@@ -40,6 +53,8 @@ export interface UseChatStreamResult {
     run: AgentRunResource,
     toolCalls: readonly ToolCallResource[],
     reasoningSteps: readonly RunReasoningStep[],
+    taskPlan?: TaskPlanSnapshot | null,
+    hitMaxSteps?: boolean,
   ) => void;
   readonly loadRunSnapshot: (run: AgentRunResource, signal?: AbortSignal) => Promise<void>;
   readonly stopRun: () => Promise<void>;
@@ -61,6 +76,8 @@ export function useChatStream({
   const [hasRunStarted, setHasRunStarted] = useState(false);
   const [traceSteps, setTraceSteps] = useState<readonly ChatTraceStep[]>([]);
   const [reasoningSteps, setReasoningSteps] = useState<readonly RunReasoningStep[]>([]);
+  const [taskPlan, setTaskPlan] = useState<TaskPlanSnapshot | null>(null);
+  const [hitMaxSteps, setHitMaxSteps] = useState(false);
   const [streamingText, setStreamingText] = useState('');
   const [liveAskUser, setLiveAskUser] = useState<AskUserPayload | null>(null);
   const [isCancelling, setIsCancelling] = useState(false);
@@ -112,6 +129,8 @@ export function useChatStream({
     setTraceSteps((prev) => (prev.length === 0 ? prev : []));
     reasoningStepsRef.current = [];
     setReasoningSteps((prev) => (prev.length === 0 ? prev : []));
+    setTaskPlan(null);
+    setHitMaxSteps(false);
     setStreamingText('');
     setIsCancelling(false);
     setStreamError(null);
@@ -170,6 +189,8 @@ export function useChatStream({
         setTraceSteps([]);
         reasoningStepsRef.current = [];
         setReasoningSteps([]);
+        setTaskPlan(null);
+        setHitMaxSteps(false);
         setStreamingText('');
         setLiveAskUser(null);
       }
@@ -196,22 +217,17 @@ export function useChatStream({
               reasoningStepsRef.current = nextReasoning;
               setReasoningSteps(nextReasoning);
             }
-            if (
-              event.event_type === 'text_delta' &&
-              typeof event.payload.delta === 'string' &&
-              event.payload.delta !== ''
-            ) {
+            if (reduced.taskPlan !== null) {
+              setTaskPlan(reduced.taskPlan);
+            }
+            if (reduced.hitMaxSteps) {
+              setHitMaxSteps(true);
+            }
+            if (event.event_type === 'text_delta' && typeof event.payload.delta === 'string' && event.payload.delta !== '') {
               setHasRunStarted(true);
               setStreamingText((prev) => prev + event.payload.delta);
             }
-            if (
-              event.event_type === 'run_started' ||
-              event.event_type === 'run_waiting_input' ||
-              event.event_type === 'step_completed' ||
-              event.event_type === 'tool_call_started' ||
-              event.event_type === 'tool_call_completed' ||
-              event.event_type === 'tool_call_failed'
-            ) {
+            if (RUN_STARTED_EVENTS.has(event.event_type)) {
               setHasRunStarted(true);
             }
             if (reduced.statusOverride !== null) {
@@ -280,6 +296,8 @@ export function useChatStream({
       run: AgentRunResource,
       toolCalls: readonly ToolCallResource[],
       incomingReasoning: readonly RunReasoningStep[],
+      incomingTaskPlan: TaskPlanSnapshot | null = null,
+      incomingHitMaxSteps = false,
     ) => {
       activeRunIdRef.current = run.id;
       activeConversationIdRef.current = run.conversation_id;
@@ -309,6 +327,8 @@ export function useChatStream({
       );
       reasoningStepsRef.current = restoredReasoning;
       setReasoningSteps(restoredReasoning);
+      setTaskPlan(incomingTaskPlan);
+      setHitMaxSteps(incomingHitMaxSteps);
     },
     [],
   );
@@ -318,9 +338,11 @@ export function useChatStream({
       run: AgentRunResource,
       toolCalls: readonly ToolCallResource[],
       incomingReasoning: readonly RunReasoningStep[],
+      incomingTaskPlan: TaskPlanSnapshot | null = null,
+      incomingHitMaxSteps = false,
     ) => {
       abortActiveStream();
-      applyHydratedRun(run, toolCalls, incomingReasoning);
+      applyHydratedRun(run, toolCalls, incomingReasoning, incomingTaskPlan, incomingHitMaxSteps);
       if (isActiveRunStatus(run.status)) {
         startStream(run.id, run.conversation_id, run.status, lastSeqRef.current);
       }
@@ -350,6 +372,8 @@ export function useChatStream({
       setTraceSteps([]);
       reasoningStepsRef.current = [];
       setReasoningSteps([]);
+      setTaskPlan(null);
+      setHitMaxSteps(false);
       setStreamingText('');
       setIsCancelling(false);
 
@@ -362,7 +386,13 @@ export function useChatStream({
         if (signal?.aborted || activeRunIdRef.current !== run.id) {
           return;
         }
-        applyHydratedRun(detail.run, detail.tool_calls, detail.reasoning_steps ?? []);
+        applyHydratedRun(
+          detail.run,
+          detail.tool_calls,
+          detail.reasoning_steps ?? [],
+          detail.task_plan ?? null,
+          detail.hit_max_steps ?? false,
+        );
 
         if (isActiveRunStatus(detail.run.status)) {
           startStream(detail.run.id, detail.run.conversation_id, detail.run.status, lastSeqRef.current);
@@ -443,6 +473,8 @@ export function useChatStream({
     hasRunStarted,
     traceSteps,
     reasoningSteps,
+    taskPlan,
+    hitMaxSteps,
     streamingText,
     liveAskUser,
     isStreaming: isActiveRunStatus(runStatus),

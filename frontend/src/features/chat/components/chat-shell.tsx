@@ -242,6 +242,8 @@ export function ChatShell({ chat }: ChatShellProps) {
                 wasQueued={!chat.hasRunStarted}
                 traceSteps={chat.traceSteps}
                 reasoningSteps={chat.reasoningSteps}
+                taskPlan={chat.taskPlan}
+                hitMaxSteps={chat.hitMaxSteps}
                 latestDrafts={chat.latestDrafts}
                 hasAskUser={chat.activeAskUser !== null}
                 streamError={chat.streamError}

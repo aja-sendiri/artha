@@ -419,6 +419,8 @@ describe('tool mapping, labels, and run event reducer', () => {
       askUserRequested: null,
       conversationUpdatedTitle: null,
       reasoningStep: null,
+      taskPlan: null,
+      hitMaxSteps: false,
     });
 
     const toolStartEvent: RunEventSsePayload = {
@@ -507,6 +509,8 @@ describe('tool mapping, labels, and run event reducer', () => {
       askUserRequested: null,
       conversationUpdatedTitle: null,
       reasoningStep: null,
+      taskPlan: null,
+      hitMaxSteps: false,
     });
   });
 
