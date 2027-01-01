@@ -80,12 +80,29 @@ export interface ChatDraftStatusSnapshot {
   readonly execution_error: string | null;
 }
 
+export type TaskPlanStatus = 'pending' | 'in_progress' | 'completed' | 'blocked';
+
+export interface TaskPlanItem {
+  readonly id: string;
+  readonly title: string;
+  readonly status: TaskPlanStatus;
+  readonly note?: string | null | undefined;
+}
+
+export interface TaskPlanSnapshot {
+  readonly step_number: number;
+  readonly summary: string | null;
+  readonly items: TaskPlanItem[];
+}
+
 export interface ConversationDetailRecord {
   readonly conversation: ConversationRecord;
   readonly messages: ChatMessageRecord[];
   readonly latestRun: AgentRunRecord | null;
   readonly latestRunToolCalls?: ToolCallRecord[] | undefined;
   readonly latestRunReasoningSteps?: RunReasoningStep[] | undefined;
+  readonly latestRunTaskPlan?: TaskPlanSnapshot | null | undefined;
+  readonly latestRunHitMaxSteps?: boolean | undefined;
   readonly draftStatuses?: Record<string, ChatDraftStatusSnapshot> | undefined;
 }
 
@@ -98,6 +115,8 @@ export interface RunDetailRecord {
   readonly run: AgentRunRecord;
   readonly toolCalls: ToolCallRecord[];
   readonly reasoningSteps?: RunReasoningStep[] | undefined;
+  readonly taskPlan?: TaskPlanSnapshot | null | undefined;
+  readonly hitMaxSteps?: boolean | undefined;
 }
 
 export interface ChatRepository {
