@@ -9,8 +9,9 @@ export function useChatTraceExpansion(
   isRunning: boolean,
   isCancelled = false,
   runId: string | null = null,
+  hitMaxSteps = false,
 ): UseChatTraceExpansionResult {
-  const defaultOpen = isRunning || isCancelled;
+  const defaultOpen = isRunning || isCancelled || hitMaxSteps;
   const resetKey = `${runId ?? ''}:${defaultOpen ? '1' : '0'}`;
   const [userExpanded, setUserExpanded] = useState<boolean | null>(null);
   const [prevKey, setPrevKey] = useState<string>(resetKey);

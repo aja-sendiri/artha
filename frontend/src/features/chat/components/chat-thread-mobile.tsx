@@ -14,6 +14,7 @@ import {
   type ChatMessageResource,
   type ChatTraceStep,
   type RunReasoningStep,
+  type TaskPlanSnapshot,
 } from '@/features/chat/types/schema';
 import { ChatDraftCard } from '@/features/chat/components/chat-draft-card';
 import { ChatMessageItem } from '@/features/chat/components/chat-message-item';
@@ -32,6 +33,8 @@ export interface ChatThreadMobileProps {
   readonly wasQueued?: boolean;
   readonly traceSteps: readonly ChatTraceStep[];
   readonly reasoningSteps?: readonly RunReasoningStep[];
+  readonly taskPlan?: TaskPlanSnapshot | null;
+  readonly hitMaxSteps?: boolean;
   readonly latestDrafts: readonly ChatDraftSummary[];
   readonly hasAskUser?: boolean;
   readonly streamError: string | null;
@@ -60,6 +63,8 @@ export function ChatThreadMobile({
   wasQueued = false,
   traceSteps,
   reasoningSteps = [],
+  taskPlan = null,
+  hitMaxSteps = false,
   latestDrafts,
   streamError,
   onDraftDecision,
@@ -87,7 +92,11 @@ export function ChatThreadMobile({
   const isFailed = runStatus === 'failed';
   const lastAssistantIndex = findLastAssistantIndex(messages);
   const isLastMessageAssistant = messages[messages.length - 1]?.role === 'assistant';
-  const hasTraceContent = traceSteps.length > 0 || reasoningSteps.length > 0;
+  const hasTraceContent =
+    traceSteps.length > 0 ||
+    reasoningSteps.length > 0 ||
+    (taskPlan !== null && taskPlan.items.length > 0) ||
+    hitMaxSteps;
   const showTraceAtBottom =
     isRunning ||
     (isFailed && !isLastMessageAssistant) ||
@@ -121,6 +130,8 @@ export function ChatThreadMobile({
                       runId={runId}
                       steps={traceSteps}
                       reasoningSteps={reasoningSteps}
+                      taskPlan={taskPlan}
+                      hitMaxSteps={hitMaxSteps}
                       wasQueued={wasQueued}
                     />
                   ) : null}
@@ -148,6 +159,8 @@ export function ChatThreadMobile({
                   runId={runId}
                   steps={traceSteps}
                   reasoningSteps={reasoningSteps}
+                  taskPlan={taskPlan}
+                  hitMaxSteps={hitMaxSteps}
                   wasQueued={wasQueued}
                 />
                 {latestDrafts.length > 0 ? (

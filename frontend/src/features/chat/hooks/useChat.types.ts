@@ -7,6 +7,7 @@ import type {
   ChatTraceStep,
   ConversationResource,
   RunReasoningStep,
+  TaskPlanSnapshot,
 } from '@/features/chat/types/schema';
 import type { UseChatComposerResult } from '@/features/chat/hooks/useChatComposer';
 import type { UseChatConversationsResult } from '@/features/chat/hooks/useChatConversations';
@@ -34,6 +35,8 @@ export interface UseChatResult {
   readonly hasRunStarted: boolean;
   readonly traceSteps: readonly ChatTraceStep[];
   readonly reasoningSteps: readonly RunReasoningStep[];
+  readonly taskPlan: TaskPlanSnapshot | null;
+  readonly hitMaxSteps: boolean;
   readonly streamingText: string;
   readonly latestDrafts: readonly ChatDraftSummary[];
   readonly activeAskUser: AskUserPayload | null;

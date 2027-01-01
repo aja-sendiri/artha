@@ -104,6 +104,8 @@ export function useChat({
           loadedDetail.latest_run,
           loadedDetail.latest_run_tool_calls,
           loadedDetail.latest_run_reasoning_steps ?? [],
+          loadedDetail.latest_run_task_plan ?? null,
+          loadedDetail.latest_run_hit_max_steps ?? false,
         );
         return;
       }
@@ -189,7 +191,7 @@ export function useChat({
   useEffect(() => {
     const previousConversationId = lastConversationIdRef.current;
     lastConversationIdRef.current = urlConversationId;
-    if (previousConversationId !== null && urlConversationId === null) {
+    if (previousConversationId !== null && previousConversationId !== urlConversationId) {
       resetStream();
     }
   }, [resetStream, urlConversationId]);
@@ -316,6 +318,8 @@ export function useChat({
     hasRunStarted: stream.hasRunStarted,
     traceSteps: stream.traceSteps,
     reasoningSteps: stream.reasoningSteps,
+    taskPlan: stream.taskPlan,
+    hitMaxSteps: stream.hitMaxSteps,
     streamingText: stream.streamingText,
     latestDrafts,
     activeAskUser: askUserState.activeAskUser,
