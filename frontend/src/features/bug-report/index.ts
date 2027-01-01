@@ -1,5 +1,11 @@
 export { BugReportPage } from '@/features/bug-report/pages/bug-report.page';
 export { BugReportForm, type BugReportFormProps } from '@/features/bug-report/components/bug-report-form';
+export { BugReportListFilter, type BugReportListFilterProps } from '@/features/bug-report/components/bug-report-list-filter';
+export {
+  BUG_REPORT_STATUS_FILTER_OPTIONS,
+  filterBugReports,
+  type BugReportStatusFilter,
+} from '@/features/bug-report/utils/bug-report-filters';
 export {
   BugReportList,
   BugReportsEmptyState,

@@ -3,6 +3,7 @@ import { RefreshCwIcon } from 'lucide-react';
 import { PageHeader } from '@/components/custom/page-header';
 import { Button } from '@/components/ui/button';
 import { BugReportForm } from '@/features/bug-report/components/bug-report-form';
+import { BugReportListFilter } from '@/features/bug-report/components/bug-report-list-filter';
 import {
   BugReportList,
   BugReportsEmptyState,
@@ -14,8 +15,23 @@ import { useWorkspace } from '@/features/workspaces';
 
 export function BugReportPage() {
   const { activeWorkspaceId } = useWorkspace();
-  const { items, showSkeleton, isRefreshing, loadError, retryLoad, submitReport, retryReport } =
-    useBugReports(activeWorkspaceId);
+  const {
+    items,
+    filteredItems,
+    searchQuery,
+    setSearchQuery,
+    statusFilter,
+    setStatusFilter,
+    resetFilters,
+    hasActiveFilter,
+    showSkeleton,
+    isRefreshing,
+    loadError,
+    retryLoad,
+    submitReport,
+    retryReport,
+    openScreenshot,
+  } = useBugReports(activeWorkspaceId);
   const formCardRef = useRef<HTMLDivElement | null>(null);
 
   const focusForm = useCallback(() => {
@@ -75,12 +91,28 @@ export function BugReportPage() {
           />
         ) : null}
 
+        {!showSkeleton && loadError === null && items.length > 0 ? (
+          <BugReportListFilter
+            searchQuery={searchQuery}
+            onSearchQueryChange={setSearchQuery}
+            statusFilter={statusFilter}
+            onStatusFilterChange={setStatusFilter}
+            onResetFilters={resetFilters}
+          />
+        ) : null}
+
         {showSkeleton ? (
           <BugReportsLoadingSkeleton />
         ) : loadError === null && items.length === 0 ? (
           <BugReportsEmptyState onStartReport={focusForm} />
-        ) : items.length > 0 ? (
-          <BugReportList items={items} onRetry={retryReport} />
+        ) : loadError === null && filteredItems.length === 0 && hasActiveFilter ? (
+          <BugReportsEmptyState filtered onResetFilters={resetFilters} />
+        ) : filteredItems.length > 0 ? (
+          <BugReportList
+            items={filteredItems}
+            onRetry={retryReport}
+            onOpenScreenshot={openScreenshot}
+          />
         ) : null}
       </section>
     </div>

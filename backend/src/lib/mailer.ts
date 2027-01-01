@@ -17,6 +17,12 @@ export interface ConnectedGmail {
   readonly refreshTokenEncrypted: string;
 }
 
+export interface OutgoingEmailAttachment {
+  readonly filename: string;
+  readonly content: string;
+  readonly contentType: string;
+}
+
 export interface OutgoingEmail {
   readonly to: string;
   readonly fromName: string;
@@ -26,6 +32,7 @@ export interface OutgoingEmail {
   readonly html: string;
   readonly messageKey: string;
   readonly gmail?: ConnectedGmail | undefined;
+  readonly attachments?: readonly OutgoingEmailAttachment[] | undefined;
 }
 
 export type SendEmail = (email: OutgoingEmail) => Promise<string>;
@@ -45,6 +52,16 @@ function toMessage(email: OutgoingEmail, address: string): SendMailOptions {
     messageId: `<${email.messageKey}@${address.split('@').at(-1)}>`,
     disableFileAccess: true,
     disableUrlAccess: true,
+    ...(email.attachments === undefined
+      ? {}
+      : {
+          attachments: email.attachments.map((attachment) => ({
+            filename: attachment.filename,
+            content: attachment.content,
+            encoding: 'base64',
+            contentType: attachment.contentType,
+          })),
+        }),
   };
 }
 
@@ -83,6 +100,14 @@ export async function sendFromResend(
         subject: email.subject,
         text: email.text,
         html: email.html,
+        ...(email.attachments === undefined
+          ? {}
+          : {
+              attachments: email.attachments.map((attachment) => ({
+                filename: attachment.filename,
+                content: attachment.content,
+              })),
+            }),
       }),
       signal: controller.signal,
     });

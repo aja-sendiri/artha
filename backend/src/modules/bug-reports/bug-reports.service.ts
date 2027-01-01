@@ -5,10 +5,12 @@ import type { JobQueue } from '../../jobs/job-queue.dto.js';
 import { getJobQueue } from '../../jobs/job-queue.js';
 import type {
   BugReportRecord,
+  BugReportScreenshotDownloadResource,
   BugReportsRepository,
   CreateBugReportInputDto,
   ListBugReportsQueryDto,
 } from './bug-reports.dto.js';
+import { BUG_REPORT_SCREENSHOT_SIGNED_URL_TTL_SECONDS } from './bug-reports.dto.js';
 import { defaultBugReportsRepository } from './bug-reports.repository.js';
 
 export interface BugReportsServiceDeps {
@@ -75,10 +77,22 @@ export async function createBugReport(
       `Kuota laporan bug harian Anda telah tercapai (maksimal ${dailyLimit} laporan per hari).`,
     );
   }
+  const screenshot = input.screenshot ?? null;
+  const screenshotPath =
+    screenshot === null ? null : buildScreenshotStoragePath(userId, workspaceId, screenshot.mime_type);
+  if (screenshot !== null && screenshotPath !== null) {
+    await repo.uploadScreenshot(screenshotPath, screenshot.bytes, screenshot.mime_type);
+  }
   let report: BugReportRecord;
   try {
-    report = await repo.createForUser(userId, workspaceId, input);
+    report = await repo.createForUser(userId, workspaceId, {
+      ...input,
+      screenshot_path: screenshotPath,
+    });
   } catch (error: unknown) {
+    if (screenshotPath !== null) {
+      await repo.removeScreenshot(screenshotPath);
+    }
     if (!isUniqueViolation(error)) {
       throw error;
     }
@@ -140,6 +154,49 @@ async function markSyncFailed(
     );
     return null;
   }
+}
+
+const SCREENSHOT_EXTENSION_BY_MIME: Record<string, string> = {
+  'image/png': 'png',
+  'image/jpeg': 'jpg',
+  'image/webp': 'webp',
+};
+
+export function buildScreenshotStoragePath(
+  userId: string,
+  workspaceId: string,
+  mimeType: string,
+): string {
+  const extension = SCREENSHOT_EXTENSION_BY_MIME[mimeType] ?? 'png';
+  return `${userId}/${workspaceId}/${crypto.randomUUID()}.${extension}`;
+}
+
+export async function getBugReportScreenshotDownload(
+  id: string,
+  userId: string,
+  workspaceId: string,
+  deps?: BugReportsServiceDeps,
+): Promise<BugReportScreenshotDownloadResource> {
+  const repo = deps?.repo ?? defaultBugReportsRepository;
+  const existing = await repo.findById(id, userId, workspaceId);
+  if (existing === null) {
+    throw new AppException(404, 'Laporan bug tidak ditemukan.');
+  }
+  if (existing.screenshot_path === null || existing.screenshot_file_name === null) {
+    throw new AppException(404, 'Laporan bug ini tidak memiliki lampiran screenshot.');
+  }
+  const url = await repo.createScreenshotSignedUrl(
+    existing.screenshot_path,
+    BUG_REPORT_SCREENSHOT_SIGNED_URL_TTL_SECONDS,
+  );
+  if (url === null) {
+    throw new AppException(500, 'Gagal membuat tautan unduhan lampiran.');
+  }
+  return {
+    url,
+    expires_in: BUG_REPORT_SCREENSHOT_SIGNED_URL_TTL_SECONDS,
+    file_name: existing.screenshot_file_name,
+  };
 }
 
 export async function retryBugReport(

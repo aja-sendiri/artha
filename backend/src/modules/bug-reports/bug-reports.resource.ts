@@ -1,4 +1,8 @@
-import type { BugReportRecord, BugReportResource } from './bug-reports.dto.js';
+import type {
+  BugReportRecord,
+  BugReportResource,
+  BugReportScreenshotDownloadResource,
+} from './bug-reports.dto.js';
 
 export function toBugReportResource(row: BugReportRecord): BugReportResource {
   return {
@@ -16,6 +20,17 @@ export function toBugReportResource(row: BugReportRecord): BugReportResource {
     error_message: row.error_message,
     synced_at: row.synced_at,
     retry_count: row.retry_count,
+    screenshot:
+      row.screenshot_path !== null &&
+      row.screenshot_file_name !== null &&
+      row.screenshot_mime_type !== null &&
+      row.screenshot_file_size !== null
+        ? {
+            file_name: row.screenshot_file_name,
+            mime_type: row.screenshot_mime_type,
+            file_size: row.screenshot_file_size,
+          }
+        : null,
     created_at: row.created_at,
     updated_at: row.updated_at,
   };
@@ -26,5 +41,17 @@ export function toBugReportsListResource(rows: readonly BugReportRecord[]): {
 } {
   return {
     items: rows.map(toBugReportResource),
+  };
+}
+
+export function toBugReportScreenshotDownloadResource(
+  url: string,
+  expiresInSeconds: number,
+  fileName: string,
+): BugReportScreenshotDownloadResource {
+  return {
+    url,
+    expires_in: expiresInSeconds,
+    file_name: fileName,
   };
 }

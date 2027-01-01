@@ -31,6 +31,8 @@ export interface RichTextMessageFieldProps {
   readonly maxLength?: number;
   readonly required?: boolean;
   readonly disabled?: boolean;
+  readonly invalid?: boolean;
+  readonly describedBy?: string | undefined;
   readonly className?: string;
 }
 
@@ -145,12 +147,17 @@ export function RichTextMessageField({
   maxLength = 10_000,
   required = false,
   disabled = false,
+  invalid = false,
+  describedBy,
   className,
 }: RichTextMessageFieldProps) {
   const fallbackId = useId();
   const fieldId = id ?? fallbackId;
   const labelId = `${fieldId}-label`;
   const countId = `${fieldId}-count`;
+  const ariaDescribedBy = describedBy !== undefined && describedBy !== ''
+    ? `${describedBy} ${countId}`
+    : countId;
   const initialContent = valueHtml !== '' ? valueHtml : plainTextToRichHtml(valueText);
   const lastEmittedHtmlRef = useRef(initialContent);
   const onChangeRef = useRef(onChange);
@@ -190,7 +197,8 @@ export function RichTextMessageField({
         role: 'textbox',
         'aria-multiline': 'true',
         'aria-labelledby': labelId,
-        'aria-describedby': countId,
+        'aria-describedby': ariaDescribedBy,
+        'aria-invalid': invalid ? 'true' : 'false',
         'aria-required': String(required),
       },
     },
@@ -201,6 +209,22 @@ export function RichTextMessageField({
       onChangeRef.current({ text, html });
     },
   });
+
+  useEffect(() => {
+    if (editor === null || editor.isDestroyed) {
+      return;
+    }
+    const nextAttributes: Record<string, string> = {
+      id: fieldId,
+      role: 'textbox',
+      'aria-multiline': 'true',
+      'aria-labelledby': labelId,
+      'aria-describedby': ariaDescribedBy,
+      'aria-invalid': invalid ? 'true' : 'false',
+      'aria-required': String(required),
+    };
+    editor.setOptions({ editorProps: { attributes: nextAttributes } });
+  }, [ariaDescribedBy, editor, fieldId, invalid, labelId, required]);
 
   useEffect(() => {
     if (editor !== null && !editor.isDestroyed) {
@@ -240,6 +264,7 @@ export function RichTextMessageField({
         className={cn(
           'artha-rte overflow-hidden rounded-lg border border-input bg-transparent shadow-xs transition-[color,box-shadow] dark:bg-input/30',
           'focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50',
+          invalid && 'border-destructive focus-within:border-destructive focus-within:ring-destructive/20',
           disabled && 'cursor-not-allowed opacity-50',
         )}
       >

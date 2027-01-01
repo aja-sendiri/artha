@@ -84,28 +84,31 @@ describe('email rich HTML sanitizer & renderer', () => {
     expect(personalStyled).toContain('color:#1155cc');
   });
 
-  test('renders richHtml cleanly in both personal Gmail-style and system Artha OTP-style layouts', () => {
+  test('renders richHtml cleanly in both personal and system Artha card layouts', () => {
     const systemRendered = renderEmailHtml({
       sender: 'Artha',
+      badge: 'Notifikasi',
       title: 'Email terkirim',
       text: 'Halo Dico',
       richHtml: '<p>Halo <strong>Dico</strong></p><script>bad()</script>',
     });
     expect(systemRendered).toContain('<strong>Dico</strong>');
+    expect(systemRendered).toContain('Notifikasi otomatis dari Artha.');
     expect(systemRendered).toContain('artha-logo.png');
-    expect(systemRendered).toContain('prefers-color-scheme: dark');
-    expect(systemRendered).toContain('linear-gradient(90deg,#115ab2');
+    expect(systemRendered).toContain('artha-card');
     expect(systemRendered).not.toContain('<script');
 
     const personalRendered = renderPersonalEmailHtml({
-      title: 'Pesan dari Budi Santoso',
+      sender: 'Budi Santoso',
+      badge: 'Pesan',
+      title: 'Dari Budi Santoso',
       text: 'Halo Dico',
       richHtml: '<p>Halo <strong>Dico</strong></p><script>bad()</script>',
     });
     expect(personalRendered).toContain('<strong>Dico</strong>');
     expect(personalRendered).not.toContain('<script');
-    expect(personalRendered).not.toContain('artha-logo.png');
-    expect(personalRendered).not.toContain('linear-gradient');
+    expect(personalRendered).toContain('artha-logo.png');
+    expect(personalRendered).toContain('Dikirim oleh <strong>Budi Santoso</strong> melalui Artha.');
 
     const followup = buildContactEmail({
       action_type: 'followup_message',

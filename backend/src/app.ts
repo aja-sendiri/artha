@@ -35,7 +35,11 @@ app.use('/api/*', async (c, next) => {
   }
 });
 app.use('/api/*', async (c, next) => {
-  if (c.req.path === '/api/contexts/upload' || c.req.path === '/api/dashboard/layout') {
+  if (
+    c.req.path === '/api/contexts/upload' ||
+    c.req.path === '/api/dashboard/layout' ||
+    c.req.path === '/api/bug-reports'
+  ) {
     await next();
     return;
   }

@@ -1,15 +1,19 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import {
-  BUG_DESCRIPTION_MAX,
-  BUG_TITLE_MAX,
   createBugReportRequestId,
   hasBugReportFormErrors,
   readBugReportContext,
+  resolveBugReportPageUrl,
   validateBugReportFields,
+  validateBugReportScreenshot,
   type BugReportCategory,
   type BugReportFormErrors,
   type BugReportResource,
+} from '@/features/bug-report/types/schema';
+import {
+  BUG_DESCRIPTION_MAX,
+  BUG_TITLE_MAX,
 } from '@/features/bug-report/types/schema';
 
 export interface UseBugReportFormParams {
@@ -22,6 +26,7 @@ export interface UseBugReportFormParams {
     readonly page_url: string | null;
     readonly user_agent: string | null;
     readonly request_id: string;
+    readonly screenshot: File | null;
   }) => Promise<{
     readonly ok: boolean;
     readonly error: string | null;
@@ -37,15 +42,23 @@ export function useBugReportForm({
   onSubmitted,
 }: UseBugReportFormParams) {
   const onSubmittedRef = useRef(onSubmitted);
+  useEffect(() => {
+    onSubmittedRef.current = onSubmitted;
+  }, [onSubmitted]);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
+  const [descriptionHtml, setDescriptionHtml] = useState('');
   const [category, setCategory] = useState<BugReportCategory>('other');
+  const [selectedPage, setSelectedPage] = useState<string>('/');
+  const [customPage, setCustomPage] = useState<string>('');
   const [touched, setTouched] = useState({ title: false, description: false });
   const [submitted, setSubmitted] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
   const [lastCreated, setLastCreated] = useState<BugReportResource | null>(null);
   const [requestId, setRequestId] = useState<string>(() => createBugReportRequestId());
+  const [screenshot, setScreenshot] = useState<File | null>(null);
+  const [screenshotError, setScreenshotError] = useState<string | null>(null);
   const [trackedWorkspaceId, setTrackedWorkspaceId] = useState<string | null>(activeWorkspaceId);
   const isSavingRef = useRef(false);
 
@@ -53,12 +66,10 @@ export function useBugReportForm({
     setTrackedWorkspaceId(activeWorkspaceId);
     setServerError(null);
     setLastCreated(null);
+    setScreenshot(null);
+    setScreenshotError(null);
     setRequestId(createBugReportRequestId());
   }
-
-  useEffect(() => {
-    onSubmittedRef.current = onSubmitted;
-  }, [onSubmitted]);
 
   const validationErrors = useMemo<BugReportFormErrors>(
     () => validateBugReportFields({ title, description }),
@@ -67,7 +78,7 @@ export function useBugReportForm({
   const showTitleError = (touched.title || submitted) && validationErrors.title !== undefined;
   const showDescriptionError =
     (touched.description || submitted) && validationErrors.description !== undefined;
-  const hasErrors = hasBugReportFormErrors(validationErrors);
+  const hasErrors = hasBugReportFormErrors(validationErrors) || screenshotError !== null;
 
   const handleTitleChange = useCallback((value: string) => {
     setTitle(value);
@@ -79,6 +90,15 @@ export function useBugReportForm({
     setServerError(null);
   }, []);
 
+  const handleDescriptionRichChange = useCallback(
+    (next: { readonly text: string; readonly html: string }) => {
+      setDescription(next.text);
+      setDescriptionHtml(next.html);
+      setServerError(null);
+    },
+    [],
+  );
+
   const handleTitleBlur = useCallback(() => {
     setTouched((prev) => ({ ...prev, title: true }));
   }, []);
@@ -89,6 +109,23 @@ export function useBugReportForm({
 
   const handleCategoryChange = useCallback((value: BugReportCategory) => {
     setCategory(value);
+    setServerError(null);
+  }, []);
+
+  const handleScreenshotChange = useCallback((file: File | null) => {
+    const error = file === null ? null : validateBugReportScreenshot(file);
+    if (error !== null) {
+      setScreenshotError(error);
+      return;
+    }
+    setScreenshotError(null);
+    setServerError(null);
+    setScreenshot(file);
+  }, []);
+
+  const handleScreenshotRemove = useCallback(() => {
+    setScreenshot(null);
+    setScreenshotError(null);
     setServerError(null);
   }, []);
 
@@ -111,16 +148,22 @@ export function useBugReportForm({
         title: title.trim(),
         description: description.trim(),
         category,
-        page_url: context.page_url,
+        page_url: resolveBugReportPageUrl(selectedPage, customPage),
         user_agent: context.user_agent,
         request_id: requestId,
+        screenshot,
       });
       isSavingRef.current = false;
       setIsSaving(false);
       if (result.ok) {
         setTitle('');
         setDescription('');
+        setDescriptionHtml('');
         setCategory('other');
+        setSelectedPage('/');
+        setCustomPage('');
+        setScreenshot(null);
+        setScreenshotError(null);
         setTouched({ title: false, description: false });
         setSubmitted(false);
         setLastCreated(result.created ?? null);
@@ -134,23 +177,54 @@ export function useBugReportForm({
         setServerError(result.error);
       }
     },
-    [category, description, hasErrors, isRefreshing, onSubmit, requestId, title],
+    [
+      category,
+      customPage,
+      description,
+      hasErrors,
+      isRefreshing,
+      onSubmit,
+      requestId,
+      screenshot,
+      selectedPage,
+      title,
+    ],
   );
+
+  const handleSelectedPageChange = useCallback((next: string) => {
+    setSelectedPage(next);
+    setServerError(null);
+  }, []);
+
+  const handleCustomPageChange = useCallback((next: string) => {
+    setCustomPage(next);
+    setServerError(null);
+  }, []);
 
   return {
     title,
     description,
+    descriptionHtml,
     category,
+    selectedPage,
+    customPage,
+    screenshot,
     titleMaxLength: BUG_TITLE_MAX,
     descriptionMaxLength: BUG_DESCRIPTION_MAX,
     titleError: showTitleError ? validationErrors.title ?? null : null,
     descriptionError: showDescriptionError ? validationErrors.description ?? null : null,
+    screenshotError,
     isSaving,
     serverError,
     lastCreated,
     handleTitleChange,
     handleDescriptionChange,
+    handleDescriptionRichChange,
     handleCategoryChange,
+    handleSelectedPageChange,
+    handleCustomPageChange,
+    handleScreenshotChange,
+    handleScreenshotRemove,
     handleTitleBlur,
     handleDescriptionBlur,
     handleSubmit,

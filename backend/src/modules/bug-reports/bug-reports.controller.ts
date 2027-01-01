@@ -10,9 +10,15 @@ import {
 } from './bug-reports.request.js';
 import {
   toBugReportResource,
+  toBugReportScreenshotDownloadResource,
   toBugReportsListResource,
 } from './bug-reports.resource.js';
-import { createBugReport, listBugReports, retryBugReport } from './bug-reports.service.js';
+import {
+  createBugReport,
+  getBugReportScreenshotDownload,
+  listBugReports,
+  retryBugReport,
+} from './bug-reports.service.js';
 
 type ScopedContext = Context<{ Variables: WorkspaceVariables }>;
 
@@ -43,6 +49,18 @@ export function createBugReportsHandlers(deps: BugReportsControllerDeps = {}) {
       return successResponse(c, toBugReportResource(created), 'Laporan bug berhasil dikirim.', 201);
     },
 
+    async handleDownloadBugReportScreenshot(c: ScopedContext): Promise<Response> {
+      const userId = c.get('user').id;
+      const workspaceId = c.get('workspaceId');
+      const id = parseBugReportIdParam(c);
+      const download = await getBugReportScreenshotDownload(id, userId, workspaceId, deps);
+      return successResponse(
+        c,
+        toBugReportScreenshotDownloadResource(download.url, download.expires_in, download.file_name),
+        'Tautan unduhan lampiran berhasil dibuat.',
+      );
+    },
+
     async handleRetryBugReport(c: ScopedContext): Promise<Response> {
       const userId = c.get('user').id;
       const workspaceId = c.get('workspaceId');
@@ -57,4 +75,5 @@ const defaultHandlers = createBugReportsHandlers();
 
 export const handleListBugReports = defaultHandlers.handleListBugReports;
 export const handleCreateBugReport = defaultHandlers.handleCreateBugReport;
+export const handleDownloadBugReportScreenshot = defaultHandlers.handleDownloadBugReportScreenshot;
 export const handleRetryBugReport = defaultHandlers.handleRetryBugReport;

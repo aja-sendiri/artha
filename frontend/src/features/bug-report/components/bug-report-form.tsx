@@ -1,6 +1,7 @@
-import { useEffect, useRef } from 'react';
-import { BugIcon, CheckCircle2Icon, InfoIcon } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { BugIcon, CheckCircle2Icon, ImageUpIcon, InfoIcon, XIcon } from 'lucide-react';
 import { FieldLabel } from '@/components/custom/field-label';
+import { RichTextMessageField } from '@/components/custom/rich-text-message-field';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
@@ -18,16 +19,49 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { Textarea } from '@/components/ui/textarea';
 import type { UseBugReportFormParams } from '@/features/bug-report/hooks/useBugReportForm';
 import { useBugReportForm } from '@/features/bug-report/hooks/useBugReportForm';
-import { BUG_CATEGORY_OPTIONS } from '@/features/bug-report/types/schema';
+import {
+  BUG_CATEGORY_OPTIONS,
+  BUG_PAGE_OPTIONS,
+  BUG_SCREENSHOT_ACCEPT,
+  BUG_SCREENSHOT_MAX_BYTES,
+} from '@/features/bug-report/types/schema';
 
 export type BugReportFormProps = UseBugReportFormParams;
 
 export function BugReportForm(params: BugReportFormProps) {
   const form = useBugReportForm(params);
   const successAlertRef = useRef<HTMLDivElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [failedPreviewKey, setFailedPreviewKey] = useState<string | null>(null);
+
+  const screenshotKey =
+    form.screenshot === null
+      ? null
+      : `${form.screenshot.name}:${form.screenshot.size}:${form.screenshot.lastModified}`;
+  const failedPreview = screenshotKey !== null && failedPreviewKey === screenshotKey;
+  const previewUrl = useMemo(() => {
+    if (form.screenshot === null) {
+      return null;
+    }
+    try {
+      return typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function'
+        ? URL.createObjectURL(form.screenshot)
+        : null;
+    } catch {
+      return null;
+    }
+  }, [form.screenshot]);
+
+  useEffect(() => {
+    if (previewUrl === null) {
+      return;
+    }
+    return () => {
+      URL.revokeObjectURL(previewUrl);
+    };
+  }, [previewUrl]);
 
   useEffect(() => {
     if (form.lastCreated === null) {
@@ -72,7 +106,7 @@ export function BugReportForm(params: BugReportFormProps) {
               variant="destructive"
               className="border-destructive/30 bg-destructive/10 px-3 py-2"
             >
-              <AlertDescription className="text-sm text-red-800 dark:text-red-200">
+              <AlertDescription className="text-sm text-destructive">
                 {form.serverError}
               </AlertDescription>
             </Alert>
@@ -103,7 +137,7 @@ export function BugReportForm(params: BugReportFormProps) {
               <p
                 id="bug-report-title-error"
                 role="alert"
-                className="text-xs font-medium text-red-800 dark:text-red-200"
+                className="text-xs font-medium text-destructive"
               >
                 {form.titleError}
               </p>
@@ -115,34 +149,26 @@ export function BugReportForm(params: BugReportFormProps) {
           </div>
 
           <div className="grid gap-1.5">
-            <div className="flex items-center justify-between gap-2">
-              <FieldLabel htmlFor="bug-report-description" required>
-                Deskripsi bug
-              </FieldLabel>
-              <span className="text-xs text-muted-foreground">
-                {form.description.length}/{form.descriptionMaxLength}
-              </span>
-            </div>
-            <Textarea
+            <RichTextMessageField
               id="bug-report-description"
-              value={form.description}
-              maxLength={form.descriptionMaxLength}
-              rows={6}
+              label="Deskripsi bug"
+              valueHtml={form.descriptionHtml}
+              valueText={form.description}
+              onChange={form.handleDescriptionRichChange}
               placeholder="Ceritakan langkah yang Anda lakukan, apa yang diharapkan, dan apa yang terjadi."
-              onChange={(event) => form.handleDescriptionChange(event.target.value)}
-              onBlur={form.handleDescriptionBlur}
-              aria-invalid={form.descriptionError !== null}
-              aria-describedby={
+              maxLength={form.descriptionMaxLength}
+              disabled={form.isSaving || params.isRefreshing}
+              invalid={form.descriptionError !== null}
+              describedBy={
                 form.descriptionError !== null ? 'bug-report-description-error' : undefined
               }
-              className="min-h-28"
               required
             />
             {form.descriptionError !== null ? (
               <p
                 id="bug-report-description-error"
                 role="alert"
-                className="text-xs font-medium text-red-800 dark:text-red-200"
+                className="text-xs font-medium text-destructive"
               >
                 {form.descriptionError}
               </p>
@@ -178,6 +204,114 @@ export function BugReportForm(params: BugReportFormProps) {
             <p className="text-xs text-muted-foreground">
               Pilih area yang paling dekat dengan kendala yang Anda alami.
             </p>
+          </div>
+
+          <div className="grid gap-1.5">
+            <FieldLabel htmlFor="bug-report-page">Halaman tempat error terjadi</FieldLabel>
+            <Select
+              value={form.selectedPage}
+              onValueChange={(value) => form.handleSelectedPageChange(value)}
+            >
+              <SelectTrigger id="bug-report-page" className="min-h-11 w-full sm:min-h-9">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {BUG_PAGE_OPTIONS.map((option) => (
+                  <SelectItem key={option.value} value={option.value}>
+                    {option.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {form.selectedPage === 'custom' ? (
+              <Input
+                id="bug-report-custom-page"
+                value={form.customPage}
+                maxLength={500}
+                placeholder="Contoh: /approvals atau https://artha.app/..."
+                onChange={(event) => form.handleCustomPageChange(event.target.value)}
+                aria-label="Path atau URL halaman tempat error terjadi"
+                className="mt-1 min-h-11 sm:min-h-9"
+              />
+            ) : null}
+            <p className="text-xs text-muted-foreground">
+              Bantu tim developer mengetahui di halaman mana kendala ini muncul.
+            </p>
+          </div>
+
+          <div className="grid gap-1.5">
+            <FieldLabel htmlFor="bug-report-screenshot">Lampiran screenshot (opsional)</FieldLabel>
+            <input
+              id="bug-report-screenshot"
+              ref={fileInputRef}
+              type="file"
+              accept={BUG_SCREENSHOT_ACCEPT}
+              onChange={(event) => {
+                const file = event.target.files?.[0] ?? null;
+                form.handleScreenshotChange(file);
+                event.target.value = '';
+              }}
+              aria-invalid={form.screenshotError !== null}
+              aria-describedby={
+                form.screenshotError !== null ? 'bug-report-screenshot-error' : 'bug-report-screenshot-hint'
+              }
+              className="sr-only"
+            />
+            {form.screenshot === null ? (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => fileInputRef.current?.click()}
+                className="min-h-11 w-full cursor-pointer sm:w-auto sm:min-h-9"
+              >
+                <ImageUpIcon className="size-4" aria-hidden="true" />
+                Pilih gambar screenshot
+              </Button>
+            ) : (
+              <div className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-muted/40 p-2">
+                {previewUrl !== null && !failedPreview ? (
+                  <img
+                    src={previewUrl}
+                    alt={`Pratinjau lampiran ${form.screenshot.name}`}
+                    onError={() => setFailedPreviewKey(screenshotKey)}
+                    className="size-16 rounded-md border border-border object-cover"
+                  />
+                ) : null}
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium text-foreground">
+                    {form.screenshot.name}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {(form.screenshot.size / 1024).toFixed(0)} KB
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={form.handleScreenshotRemove}
+                  aria-label={`Hapus lampiran ${form.screenshot.name}`}
+                  className="min-h-11 cursor-pointer sm:min-h-9"
+                >
+                  <XIcon className="size-4" aria-hidden="true" />
+                  Hapus
+                </Button>
+              </div>
+            )}
+            {form.screenshotError !== null ? (
+              <p
+                id="bug-report-screenshot-error"
+                role="alert"
+                className="text-xs font-medium text-destructive"
+              >
+                {form.screenshotError}
+              </p>
+            ) : (
+              <p id="bug-report-screenshot-hint" className="text-xs text-muted-foreground">
+                Format PNG, JPG, atau WebP, maksimal {Math.round(BUG_SCREENSHOT_MAX_BYTES / (1024 * 1024))} MB.
+                Lampiran ikut dilampirkan di email notifikasi ke tim developer.
+              </p>
+            )}
           </div>
 
           <p className="flex items-start gap-2 rounded-lg border border-border bg-muted/50 px-3 py-2 text-xs text-muted-foreground">

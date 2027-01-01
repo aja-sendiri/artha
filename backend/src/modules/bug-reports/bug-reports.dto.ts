@@ -6,8 +6,15 @@ export const MAX_BUG_TITLE_CHARS = 120;
 export const MIN_BUG_DESCRIPTION_CHARS = 10;
 export const MAX_BUG_DESCRIPTION_CHARS = 4000;
 export const MAX_BUG_REPORT_BODY_BYTES = 16 * 1024;
+export const MAX_BUG_REPORT_SCREENSHOT_BYTES = 5 * 1024 * 1024;
 export const MAX_BUG_REPORTS_LIMIT = 50;
 export const DEFAULT_BUG_REPORTS_LIMIT = 20;
+
+export const BUG_REPORT_SCREENSHOT_BUCKET = 'bug-report-screenshots';
+export const BUG_REPORT_SCREENSHOT_MIME_TYPES = ['image/png', 'image/jpeg', 'image/webp'] as const;
+export const bugReportScreenshotMimeSchema = z.enum(BUG_REPORT_SCREENSHOT_MIME_TYPES);
+export type BugReportScreenshotMime = z.infer<typeof bugReportScreenshotMimeSchema>;
+export const BUG_REPORT_SCREENSHOT_SIGNED_URL_TTL_SECONDS = 300;
 
 export const BUG_REPORT_STATUSES = ['queued', 'syncing', 'synced', 'failed'] as const;
 export const bugReportStatusSchema = z.enum(BUG_REPORT_STATUSES);
@@ -24,7 +31,7 @@ export const MIN_BUG_REPORTS_DAILY_LIMIT = 1;
 export const MAX_BUG_REPORTS_DAILY_LIMIT = 100;
 
 export const BUG_REPORT_COLUMNS =
-  'id, user_id, workspace_id, code, title, description, category, page_url, user_agent, status, request_id, github_issue_number, github_issue_url, error_message, synced_at, retry_count, created_at, updated_at';
+  'id, user_id, workspace_id, code, title, description, category, page_url, user_agent, status, request_id, github_issue_number, github_issue_url, error_message, synced_at, retry_count, screenshot_path, screenshot_file_name, screenshot_mime_type, screenshot_file_size, created_at, updated_at';
 
 export const bugReportRowSchema = z.object({
   id: z.string(),
@@ -43,11 +50,21 @@ export const bugReportRowSchema = z.object({
   error_message: z.string().nullable(),
   synced_at: nullableTimestampSchema,
   retry_count: z.number().int().nonnegative(),
+  screenshot_path: z.string().nullable(),
+  screenshot_file_name: z.string().nullable(),
+  screenshot_mime_type: bugReportScreenshotMimeSchema.nullable(),
+  screenshot_file_size: z.number().int().nonnegative().nullable(),
   created_at: timestampSchema,
   updated_at: timestampSchema,
 });
 
 export type BugReportRecord = z.infer<typeof bugReportRowSchema>;
+
+export interface BugReportScreenshotResource {
+  readonly file_name: string;
+  readonly mime_type: BugReportScreenshotMime;
+  readonly file_size: number;
+}
 
 export interface BugReportResource {
   readonly id: string;
@@ -64,8 +81,22 @@ export interface BugReportResource {
   readonly error_message: string | null;
   readonly synced_at: string | null;
   readonly retry_count: number;
+  readonly screenshot: BugReportScreenshotResource | null;
   readonly created_at: string;
   readonly updated_at: string;
+}
+
+export interface BugReportScreenshotDownloadResource {
+  readonly url: string;
+  readonly expires_in: number;
+  readonly file_name: string;
+}
+
+export interface BugReportScreenshotUploadDto {
+  readonly file_name: string;
+  readonly mime_type: BugReportScreenshotMime;
+  readonly file_size: number;
+  readonly bytes: Uint8Array;
 }
 
 export interface CreateBugReportDto {
@@ -78,6 +109,8 @@ export interface CreateBugReportDto {
 
 export interface CreateBugReportInputDto extends CreateBugReportDto {
   readonly request_id: string;
+  readonly screenshot_path?: string | null | undefined;
+  readonly screenshot?: BugReportScreenshotUploadDto | null | undefined;
 }
 
 export interface ListBugReportsQueryDto {
@@ -117,4 +150,11 @@ export interface BugReportsRepository {
     userId: string,
     workspaceId: string,
   ): Promise<BugReportRecord | null>;
+  uploadScreenshot(
+    path: string,
+    bytes: Uint8Array,
+    mimeType: BugReportScreenshotMime,
+  ): Promise<void>;
+  removeScreenshot(path: string): Promise<void>;
+  createScreenshotSignedUrl(path: string, expiresInSeconds: number): Promise<string | null>;
 }

@@ -6,6 +6,7 @@ import { createBunSqlExecutor } from '../../jobs/postgres-job-queue.js';
 import { getSupabaseAdmin } from '../../lib/supabase.js';
 import {
   BUG_REPORT_COLUMNS,
+  BUG_REPORT_SCREENSHOT_BUCKET,
   bugReportRowSchema,
   type BugReportRecord,
   type BugReportsRepository,
@@ -123,6 +124,10 @@ export const defaultBugReportsRepository: BugReportsRepository = {
         user_agent: input.user_agent,
         status: 'queued',
         request_id: input.request_id,
+        screenshot_path: input.screenshot_path ?? null,
+        screenshot_file_name: input.screenshot?.file_name ?? null,
+        screenshot_mime_type: input.screenshot?.mime_type ?? null,
+        screenshot_file_size: input.screenshot?.file_size ?? null,
       })
       .select(BUG_REPORT_COLUMNS)
       .single();
@@ -187,5 +192,58 @@ export const defaultBugReportsRepository: BugReportsRepository = {
       );
     }
     return rows[0] !== undefined ? parseSingleBugReportRow(rows[0]) : null;
+  },
+  async uploadScreenshot(path, bytes, mimeType) {
+    const supabase = getSupabaseAdmin();
+    const { error } = await supabase.storage
+      .from(BUG_REPORT_SCREENSHOT_BUCKET)
+      .upload(path, bytes, { contentType: mimeType, upsert: false });
+    if (error !== null) {
+      throwSanitizedBugReportsDbError(
+        'uploadScreenshot',
+        { message: error.message },
+        'Gagal mengunggah lampiran laporan bug.',
+      );
+    }
+  },
+
+  async removeScreenshot(path) {
+    const supabase = getSupabaseAdmin();
+    const { error } = await supabase.storage.from(BUG_REPORT_SCREENSHOT_BUCKET).remove([path]);
+    if (error !== null) {
+      console.error(
+        JSON.stringify({
+          timestamp: new Date().toISOString(),
+          scope: 'bug_reports_repository',
+          operation: 'removeScreenshot',
+          code: null,
+        }),
+      );
+    }
+  },
+
+  async createScreenshotSignedUrl(path, expiresInSeconds) {
+    try {
+      const supabase = getSupabaseAdmin();
+      const { data, error } = await supabase.storage
+        .from(BUG_REPORT_SCREENSHOT_BUCKET)
+        .createSignedUrl(path, expiresInSeconds);
+      if (error !== null || data === null) {
+        console.error(
+          JSON.stringify({
+            timestamp: new Date().toISOString(),
+            scope: 'bug_reports_repository',
+            operation: 'createScreenshotSignedUrl',
+            code: null,
+          }),
+        );
+        return null;
+      }
+      return typeof data.signedUrl === 'string' && data.signedUrl.trim() !== ''
+        ? data.signedUrl
+        : null;
+    } catch {
+      return null;
+    }
   },
 };

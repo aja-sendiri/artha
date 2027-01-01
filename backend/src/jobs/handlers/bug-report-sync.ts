@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { env } from '../../config/env.js';
 import { renderEmailHtml } from '../../lib/email-layout.js';
+import type { OutgoingEmailAttachment } from '../../lib/mailer.js';
 import {
   createGithubIssue,
   GithubIssueError,
@@ -9,7 +10,11 @@ import {
 import { sendEmail, type SendEmail } from '../../lib/mailer.js';
 import { sanitizeJobError } from '../postgres-job-queue.js';
 import type { JobHandler } from '../worker-runner.js';
-import type { BugReportSyncRepository, BugReportSyncRow } from './bug-report-sync.dto.js';
+import type {
+  BugReportSyncRepository,
+  BugReportSyncRow,
+  BugReportSyncScreenshot,
+} from './bug-report-sync.dto.js';
 import { createPostgresBugReportSyncRepository } from './bug-report-sync.repository.js';
 import { parseEmail } from './send-email.content.js';
 
@@ -62,6 +67,15 @@ const CATEGORY_GITHUB_LABELS: Record<BugReportSyncRow['category'], string> = {
   other: 'bug',
 };
 
+function base64FromBytes(bytes: Uint8Array): string {
+  let binary = '';
+  const chunkSize = 0x8000;
+  for (let index = 0; index < bytes.length; index += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(index, index + chunkSize));
+  }
+  return btoa(binary);
+}
+
 function buildIssueBody(report: BugReportSyncRow): string {
   const lines = [
     `**${report.code}**`,
@@ -82,11 +96,18 @@ function buildIssueBody(report: BugReportSyncRow): string {
   if (report.user_agent !== null) {
     lines.push(`- User agent: \`${report.user_agent.replace(/`/g, '')}\``);
   }
+  if (report.screenshot_file_name !== null) {
+    lines.push(`- Lampiran screenshot: \`${report.screenshot_file_name.replace(/`/g, '')}\` (lihat email notifikasi developer)`);
+  }
   lines.push('- Dilaporkan melalui halaman Laporkan Bug di aplikasi Artha.');
   return lines.join('\n');
 }
 
-function buildDeveloperEmail(report: BugReportSyncRow, issueUrl: string): {
+function buildDeveloperEmail(
+  report: BugReportSyncRow,
+  issueUrl: string,
+  attachedScreenshotFileName: string | null,
+): {
   readonly subject: string;
   readonly text: string;
 } {
@@ -103,6 +124,11 @@ function buildDeveloperEmail(report: BugReportSyncRow, issueUrl: string): {
       `Issue GitHub: ${issueUrl}`,
       `Dilaporkan: ${report.created_at}`,
       ...(report.page_url !== null ? [`Halaman: ${report.page_url}`] : []),
+      ...(attachedScreenshotFileName !== null
+        ? [`Lampiran screenshot: ${attachedScreenshotFileName} (terlampir di email ini)`]
+        : report.screenshot_file_name !== null
+          ? [`Lampiran screenshot: ${report.screenshot_file_name} (belum dapat dilampirkan)`]
+          : []),
       '',
       'Deskripsi:',
       report.description,
@@ -215,8 +241,72 @@ export function createBugReportSyncJobHandler(
     if (recipients.length === 0) {
       return;
     }
-    const content = buildDeveloperEmail(report, issue.url);
+    let screenshot: BugReportSyncScreenshot | null = null;
+    if (
+      report.screenshot_path !== null &&
+      report.screenshot_file_name !== null &&
+      report.screenshot_mime_type !== null &&
+      report.screenshot_file_size !== null
+    ) {
+      const bytes = await repo.downloadScreenshot(report.screenshot_path);
+      if (bytes !== null) {
+        screenshot = {
+          bytes,
+          mimeType: report.screenshot_mime_type,
+          fileName: report.screenshot_file_name,
+          fileSize: report.screenshot_file_size,
+        };
+      } else {
+        console.error(
+          JSON.stringify({
+            timestamp: new Date().toISOString(),
+            level: 'error',
+            scope: 'bug_report_sync',
+            event: 'screenshot_download_failed',
+            bug_report_id: reportId,
+            request_id: report.request_id,
+          }),
+        );
+      }
+    }
+    const content = buildDeveloperEmail(
+      report,
+      issue.url,
+      screenshot !== null ? screenshot.fileName : null,
+    );
+    const attachment: OutgoingEmailAttachment | null =
+      screenshot === null
+        ? null
+        : {
+            filename: screenshot.fileName,
+            content: base64FromBytes(screenshot.bytes),
+            contentType: screenshot.mimeType,
+          };
     let failedCount = 0;
+    const attachmentLabel =
+      screenshot !== null
+        ? `${screenshot.fileName} (terlampir)`
+        : report.screenshot_file_name !== null
+          ? `${report.screenshot_file_name} (belum dapat dilampirkan)`
+          : null;
+    const emailDetails = [
+      { label: 'Kode Laporan', value: report.code, tone: 'accent' as const, mono: true },
+      { label: 'Kategori', value: CATEGORY_LABELS[report.category] },
+      { label: 'Dilaporkan', value: report.created_at },
+      ...(report.page_url !== null
+        ? [
+            {
+              label: 'Halaman',
+              value: report.page_url,
+              href:
+                report.page_url.startsWith('http://') || report.page_url.startsWith('https://')
+                  ? report.page_url
+                  : undefined,
+            },
+          ]
+        : []),
+      ...(attachmentLabel !== null ? [{ label: 'Lampiran', value: attachmentLabel }] : []),
+    ];
     for (const [index, to] of recipients.entries()) {
       try {
         await send({
@@ -226,11 +316,20 @@ export function createBugReportSyncJobHandler(
           text: content.text,
           html: renderEmailHtml({
             sender: 'Artha',
-            title: content.subject,
-            text: content.text,
-            art: 'message',
+            badge: 'Laporan Bug',
+            title: report.title,
+            subtitle: `Laporan bug ${report.code} sudah dibuat sebagai issue GitHub.`,
+            details: emailDetails,
+            textHeading: 'Deskripsi',
+            text: report.description,
+            action: {
+              label: `Buka Issue GitHub #${issue.number}`,
+              href: issue.url,
+            },
+            footerNote: `ID Permintaan: ${report.request_id}`,
           }),
           messageKey: `${job.id}:${index}`,
+          ...(attachment === null ? {} : { attachments: [attachment] }),
         });
       } catch (error: unknown) {
         failedCount += 1;
