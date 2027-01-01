@@ -34,9 +34,13 @@ export function BugReportForm(params: BugReportFormProps) {
   const form = useBugReportForm(params);
   const successAlertRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const [failedPreviewName, setFailedPreviewName] = useState<string | null>(null);
+  const [failedPreviewKey, setFailedPreviewKey] = useState<string | null>(null);
 
-  const failedPreview = form.screenshot !== null && failedPreviewName === form.screenshot.name;
+  const screenshotKey =
+    form.screenshot === null
+      ? null
+      : `${form.screenshot.name}:${form.screenshot.size}:${form.screenshot.lastModified}`;
+  const failedPreview = screenshotKey !== null && failedPreviewKey === screenshotKey;
   const previewUrl = useMemo(() => {
     if (form.screenshot === null) {
       return null;
@@ -102,7 +106,7 @@ export function BugReportForm(params: BugReportFormProps) {
               variant="destructive"
               className="border-destructive/30 bg-destructive/10 px-3 py-2"
             >
-              <AlertDescription className="text-sm text-red-800 dark:text-red-200">
+              <AlertDescription className="text-sm text-destructive">
                 {form.serverError}
               </AlertDescription>
             </Alert>
@@ -133,7 +137,7 @@ export function BugReportForm(params: BugReportFormProps) {
               <p
                 id="bug-report-title-error"
                 role="alert"
-                className="text-xs font-medium text-red-800 dark:text-red-200"
+                className="text-xs font-medium text-destructive"
               >
                 {form.titleError}
               </p>
@@ -154,13 +158,17 @@ export function BugReportForm(params: BugReportFormProps) {
               placeholder="Ceritakan langkah yang Anda lakukan, apa yang diharapkan, dan apa yang terjadi."
               maxLength={form.descriptionMaxLength}
               disabled={form.isSaving || params.isRefreshing}
+              invalid={form.descriptionError !== null}
+              describedBy={
+                form.descriptionError !== null ? 'bug-report-description-error' : undefined
+              }
               required
             />
             {form.descriptionError !== null ? (
               <p
                 id="bug-report-description-error"
                 role="alert"
-                className="text-xs font-medium text-red-800 dark:text-red-200"
+                className="text-xs font-medium text-destructive"
               >
                 {form.descriptionError}
               </p>
@@ -265,7 +273,7 @@ export function BugReportForm(params: BugReportFormProps) {
                   <img
                     src={previewUrl}
                     alt={`Pratinjau lampiran ${form.screenshot.name}`}
-                    onError={() => setFailedPreviewName(form.screenshot?.name ?? null)}
+                    onError={() => setFailedPreviewKey(screenshotKey)}
                     className="size-16 rounded-md border border-border object-cover"
                   />
                 ) : null}
@@ -294,7 +302,7 @@ export function BugReportForm(params: BugReportFormProps) {
               <p
                 id="bug-report-screenshot-error"
                 role="alert"
-                className="text-xs font-medium text-red-800 dark:text-red-200"
+                className="text-xs font-medium text-destructive"
               >
                 {form.screenshotError}
               </p>

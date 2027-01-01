@@ -7,10 +7,7 @@ import {
   createBugReportsHandlers,
   type BugReportsControllerDeps,
 } from './bug-reports.controller.js';
-import {
-  MAX_BUG_REPORT_BODY_BYTES,
-  MAX_BUG_REPORT_SCREENSHOT_BYTES,
-} from './bug-reports.dto.js';
+import { MAX_BUG_REPORT_SCREENSHOT_BYTES } from './bug-reports.dto.js';
 
 export interface BugReportsRouterOptions extends BugReportsControllerDeps {
   readonly authMiddleware?: MiddlewareHandler<{ Variables: AuthVariables }> | undefined;

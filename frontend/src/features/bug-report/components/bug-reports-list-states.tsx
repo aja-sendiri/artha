@@ -196,7 +196,7 @@ export function BugReportList({ items, onRetry, onOpenScreenshot }: BugReportLis
       return;
     }
     const placeholder =
-      typeof window === 'undefined' ? null : window.open('', '_blank', 'noopener,noreferrer');
+      typeof window === 'undefined' ? null : window.open('', '_blank');
     if (placeholder !== null) {
       placeholder.opener = null;
     }

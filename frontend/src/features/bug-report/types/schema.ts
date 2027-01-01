@@ -33,14 +33,14 @@ export const BUG_PAGE_OPTIONS: ReadonlyArray<{
   readonly value: string;
   readonly label: string;
 }> = [
-  { value: '/dashboard', label: 'Dasbor (/dashboard)' },
-  { value: '/chat', label: 'Obrolan AI (/chat)' },
+  { value: '/', label: 'Dashboard (/)' },
+  { value: '/chat', label: 'Chat AI (/chat)' },
   { value: '/approvals', label: 'Persetujuan (/approvals)' },
-  { value: '/inventory', label: 'Inventaris (/inventory)' },
-  { value: '/files', label: 'Berkas (/files)' },
-  { value: '/scheduled-tasks', label: 'Tugas Terjadwal (/scheduled-tasks)' },
+  { value: '/inventory', label: 'Stok & Kontak (/inventory)' },
+  { value: '/files', label: 'Files (/files)' },
+  { value: '/scheduled-tasks', label: 'Otomasi (/scheduled-tasks)' },
   { value: '/notifications', label: 'Notifikasi (/notifications)' },
-  { value: '/skills', label: 'Keahlian (/skills)' },
+  { value: '/skills', label: 'Skills (/skills)' },
   { value: '/settings', label: 'Pengaturan (/settings)' },
   { value: '/bug-report', label: 'Laporkan Bug (/bug-report)' },
   { value: 'custom', label: 'Halaman lainnya...' },

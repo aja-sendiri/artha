@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import {
   createBugReportRequestId,
@@ -42,11 +42,14 @@ export function useBugReportForm({
   onSubmitted,
 }: UseBugReportFormParams) {
   const onSubmittedRef = useRef(onSubmitted);
+  useEffect(() => {
+    onSubmittedRef.current = onSubmitted;
+  }, [onSubmitted]);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [descriptionHtml, setDescriptionHtml] = useState('');
   const [category, setCategory] = useState<BugReportCategory>('other');
-  const [selectedPage, setSelectedPage] = useState<string>('/dashboard');
+  const [selectedPage, setSelectedPage] = useState<string>('/');
   const [customPage, setCustomPage] = useState<string>('');
   const [touched, setTouched] = useState({ title: false, description: false });
   const [submitted, setSubmitted] = useState(false);
@@ -157,7 +160,7 @@ export function useBugReportForm({
         setDescription('');
         setDescriptionHtml('');
         setCategory('other');
-        setSelectedPage('/dashboard');
+        setSelectedPage('/');
         setCustomPage('');
         setScreenshot(null);
         setScreenshotError(null);
