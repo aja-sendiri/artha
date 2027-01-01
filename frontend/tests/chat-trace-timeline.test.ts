@@ -390,5 +390,36 @@ describe('ChatTraceTaskPlan and ChatTracePanel rendering', () => {
     expect(html).toContain('Rencana Kerja');
     expect(html).toContain('Batas langkah tercapai sebelum seluruh rencana selesai.');
     expect(html).toContain('(1/4 sub-tugas)');
+
+    const planOnlyHtml = renderToStaticMarkup(
+      createElement(ChatTracePanel, {
+        runStatus: 'completed',
+        runId: 'run-plan-only-ok',
+        steps: [],
+        reasoningSteps: [],
+        taskPlan: samplePlan,
+        hitMaxSteps: false,
+      }),
+    );
+    expect(planOnlyHtml).toContain('Rencana kerja diperbarui');
+    expect(planOnlyHtml).toContain('(1/4 sub-tugas)');
+    expect(planOnlyHtml).not.toContain('1/4 sub-tugas selesai');
+
+    const completedPlanOnlyHtml = renderToStaticMarkup(
+      createElement(ChatTracePanel, {
+        runStatus: 'completed',
+        runId: 'run-plan-only-done',
+        steps: [],
+        reasoningSteps: [],
+        taskPlan: {
+          step_number: 2,
+          summary: null,
+          items: [{ id: 'done', title: 'Selesai semua', status: 'completed' }],
+        },
+        hitMaxSteps: false,
+      }),
+    );
+    expect(completedPlanOnlyHtml).toContain('Rencana kerja selesai');
+    expect(completedPlanOnlyHtml).toContain('(1/1 sub-tugas)');
   });
 });

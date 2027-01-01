@@ -81,12 +81,12 @@ function getSummaryTitle(
   }
   const progress = getTaskPlanProgress(taskPlan);
   if (progress.total > 0) {
-    return `${progress.completed}/${progress.total} sub-tugas selesai`;
+    return progress.hasUnfinished
+      ? 'Rencana kerja diperbarui'
+      : 'Rencana kerja selesai';
   }
   if (reasoningSteps.length > 0) {
-    return reasoningSteps.length === 1
-      ? '1 catatan selesai'
-      : `${reasoningSteps.length} catatan selesai`;
+    return 'Catatan agen selesai';
   }
   const count = steps.length;
   return count === 1 ? '1 langkah selesai' : `${count} langkah selesai`;
