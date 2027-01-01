@@ -131,6 +131,122 @@ describe('run-loop-guard', () => {
       { step_number: 4, tool_name: 'read_test', repeat_count: 3, action: 'stop' },
     ]);
   });
+
+  test('does not let interleaved update_task_plan bypass identical call or error loop detection', async () => {
+    const events: LoopDetectionEvent[] = [];
+    const guard = createToolLoopGuard({ maxIdenticalCalls: 2, maxIdenticalErrors: 2 });
+    let step = 0;
+    const nextStep = () => {
+      step += 1;
+      return step;
+    };
+    const onLoopDetected = (event: LoopDetectionEvent) => {
+      events.push(event);
+    };
+
+    const readTool = wrapToolWithLoopGuard(
+      'read_products',
+      tool({
+        description: 'Read products',
+        inputSchema: z.object({ limit: z.number() }),
+        execute: async () => ({ ok: true, count: 1 }),
+      }),
+      guard,
+      nextStep,
+      onLoopDetected,
+    );
+    const planTool = wrapToolWithLoopGuard(
+      'update_task_plan',
+      tool({
+        description: 'Update task plan',
+        inputSchema: z.object({ status: z.string() }),
+        execute: async () => ({ ok: true }),
+      }),
+      guard,
+      nextStep,
+      onLoopDetected,
+    );
+    expect(await readTool.execute!({ limit: 5 }, { toolCallId: 'r1', messages: [] })).toMatchObject({ ok: true });
+    expect(await planTool.execute!({ status: 'in_progress' }, { toolCallId: 'p1', messages: [] })).toMatchObject({ ok: true });
+    expect(await readTool.execute!({ limit: 5 }, { toolCallId: 'r2', messages: [] })).toMatchObject({
+      ok: false,
+      loop_detected: true,
+      action: 'warn',
+    });
+    expect(guard.shouldStop()).toBe(false);
+    expect(await planTool.execute!({ status: 'completed' }, { toolCallId: 'p2', messages: [] })).toMatchObject({ ok: true });
+    expect(await readTool.execute!({ limit: 5 }, { toolCallId: 'r3', messages: [] })).toMatchObject({
+      ok: false,
+      loop_detected: true,
+      action: 'stop',
+    });
+    expect(guard.shouldStop()).toBe(true);
+
+    const dupPlanGuard = createToolLoopGuard({ maxIdenticalCalls: 2, maxIdenticalErrors: 2 });
+    expect(dupPlanGuard.checkCall('update_task_plan', { status: 'pending' }, 1).action).toBe('allow');
+    expect(dupPlanGuard.checkCall('read_products', { limit: 5 }, 2).action).toBe('allow');
+    expect(dupPlanGuard.checkCall('update_task_plan', { status: 'pending' }, 3).action).toBe('warn');
+    expect(dupPlanGuard.checkCall('update_task_plan', { status: 'pending' }, 4).action).toBe('stop');
+    expect(dupPlanGuard.shouldStop()).toBe(true);
+
+    const errGuard = createToolLoopGuard({ maxIdenticalCalls: 2, maxIdenticalErrors: 2 });
+    const errEvents: LoopDetectionEvent[] = [];
+    let errStep = 0;
+    const errNextStep = () => {
+      errStep += 1;
+      return errStep;
+    };
+    const errPlanTool = wrapToolWithLoopGuard(
+      'update_task_plan',
+      tool({
+        description: 'Update task plan',
+        inputSchema: z.object({ status: z.string() }),
+        execute: async () => ({ ok: true }),
+      }),
+      errGuard,
+      errNextStep,
+      (event) => {
+        errEvents.push(event);
+      },
+    );
+    const errFailingTool = wrapToolWithLoopGuard(
+      'read_google_sheet',
+      tool({
+        description: 'Failing sheet read',
+        inputSchema: z.object({ range: z.string() }),
+        execute: async () => ({ ok: false, error: 'Koneksi Google belum aktif.' }),
+      }),
+      errGuard,
+      errNextStep,
+      (event) => {
+        errEvents.push(event);
+      },
+    );
+
+    expect(await errFailingTool.execute!({ range: 'A1:B2' }, { toolCallId: 'e1', messages: [] })).toMatchObject({ ok: false });
+    expect(await errPlanTool.execute!({ status: 'in_progress' }, { toolCallId: 'ep1', messages: [] })).toMatchObject({ ok: true });
+    expect(await errFailingTool.execute!({ range: 'A1:C3' }, { toolCallId: 'e2', messages: [] })).toMatchObject({
+      ok: false,
+      loop_detected: true,
+      action: 'warn',
+    });
+    expect(errGuard.shouldStop()).toBe(false);
+    expect(await errPlanTool.execute!({ status: 'blocked' }, { toolCallId: 'ep2', messages: [] })).toMatchObject({ ok: true });
+    expect(await errFailingTool.execute!({ range: 'A1:D4' }, { toolCallId: 'e3', messages: [] })).toMatchObject({
+      ok: false,
+      loop_detected: true,
+      action: 'stop',
+    });
+    expect(errGuard.shouldStop()).toBe(true);
+    expect(events).toEqual([
+      { step_number: 3, tool_name: 'read_products', repeat_count: 2, action: 'warn' },
+      { step_number: 5, tool_name: 'read_products', repeat_count: 3, action: 'stop' },
+    ]);
+    expect(errEvents).toEqual([
+      { step_number: 3, tool_name: 'read_google_sheet', repeat_count: 2, action: 'warn' },
+      { step_number: 5, tool_name: 'read_google_sheet', repeat_count: 3, action: 'stop' },
+    ]);
+  });
 });
 
 describe('sanitizeReasoningText', () => {

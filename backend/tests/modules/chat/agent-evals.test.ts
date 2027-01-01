@@ -633,7 +633,7 @@ describe('synthetic SMB agentic evals (Tech League 2026 4 criteria)', () => {
     expect(ctx!.block).not.toContain('raw_text');
 
     const msgs = buildAgentMessages([triggerMsg], 20, ctx);
-    expect(String(msgs[0]?.content)).toContain('Data entitas yang dirujuk dengan @');
+    expect(String(msgs[0]?.content)).toContain('Data konteks yang dirujuk dengan @ atau #');
     expect(String(msgs[0]?.content)).toContain('source="attached_files"');
 
     const model = new MockLanguageModelV4({

@@ -31,6 +31,12 @@ export interface ToolLoopGuard {
 
 const DEFAULT_MAX_IDENTICAL_CALLS = 2;
 const DEFAULT_MAX_IDENTICAL_ERRORS = 2;
+const TASK_PLAN_TOOL_NAME = 'update_task_plan';
+
+interface StreakState {
+  fingerprint: string | null;
+  count: number;
+}
 
 function toPositiveThreshold(value: number | undefined, fallback: number): number {
   if (value === undefined || !Number.isFinite(value)) {
@@ -94,104 +100,88 @@ export function createToolLoopGuard(options: ToolLoopGuardOptions = {}): ToolLoo
     DEFAULT_MAX_IDENTICAL_ERRORS,
   );
 
-  let lastCallFingerprint: string | null = null;
-  let consecutiveCallCount = 0;
-  let lastErrorFingerprint: string | null = null;
-  let consecutiveErrorCount = 0;
+  const callStreak: StreakState = { fingerprint: null, count: 0 };
+  const planCallStreak: StreakState = { fingerprint: null, count: 0 };
+  const errorStreak: StreakState = { fingerprint: null, count: 0 };
+  const planErrorStreak: StreakState = { fingerprint: null, count: 0 };
   let stopped = false;
+
+  const advanceStreak = (
+    streak: StreakState,
+    fingerprint: string,
+    threshold: number,
+    toolName: string,
+    stepNumber: number,
+    warnFeedback: string,
+    stopFeedback: string,
+  ): LoopCheckResult => {
+    if (fingerprint === streak.fingerprint) {
+      streak.count += 1;
+    } else {
+      streak.fingerprint = fingerprint;
+      streak.count = 1;
+    }
+    if (streak.count < threshold) {
+      return { action: 'allow', repeatCount: streak.count, feedback: null, event: null };
+    }
+    const safeStep = Number.isFinite(stepNumber) ? Math.max(1, Math.trunc(stepNumber)) : 1;
+    if (streak.count === threshold) {
+      return {
+        action: 'warn',
+        repeatCount: streak.count,
+        feedback: warnFeedback,
+        event: {
+          step_number: safeStep,
+          tool_name: toolName,
+          repeat_count: streak.count,
+          action: 'warn',
+        },
+      };
+    }
+    stopped = true;
+    return {
+      action: 'stop',
+      repeatCount: streak.count,
+      feedback: stopFeedback,
+      event: {
+        step_number: safeStep,
+        tool_name: toolName,
+        repeat_count: streak.count,
+        action: 'stop',
+      },
+    };
+  };
 
   return {
     checkCall(toolName, args, stepNumber) {
-      const fingerprint = buildToolCallFingerprint(toolName, args);
-      if (fingerprint === lastCallFingerprint) {
-        consecutiveCallCount += 1;
-      } else {
-        lastCallFingerprint = fingerprint;
-        consecutiveCallCount = 1;
-      }
-
-      if (consecutiveCallCount < maxIdenticalCalls) {
-        return { action: 'allow', repeatCount: consecutiveCallCount, feedback: null, event: null };
-      }
-
-      const safeStep = Number.isFinite(stepNumber) ? Math.max(1, Math.trunc(stepNumber)) : 1;
-      if (consecutiveCallCount === maxIdenticalCalls) {
-        return {
-          action: 'warn',
-          repeatCount: consecutiveCallCount,
-          feedback:
-            'Panggilan alat yang sama persis sudah dilakukan sebelumnya. Jangan mengulangi argumen yang sama; gunakan hasil sebelumnya, ubah pendekatan, atau susun jawaban akhir.',
-          event: {
-            step_number: safeStep,
-            tool_name: toolName,
-            repeat_count: consecutiveCallCount,
-            action: 'warn',
-          },
-        };
-      }
-
-      stopped = true;
-      return {
-        action: 'stop',
-        repeatCount: consecutiveCallCount,
-        feedback:
-          'Batas pengulangan panggilan alat tercapai. Hentikan pemanggilan berulang dan sampaikan hasil sementara kepada pengguna.',
-        event: {
-          step_number: safeStep,
-          tool_name: toolName,
-          repeat_count: consecutiveCallCount,
-          action: 'stop',
-        },
-      };
+      const targetStreak = toolName === TASK_PLAN_TOOL_NAME ? planCallStreak : callStreak;
+      return advanceStreak(
+        targetStreak,
+        buildToolCallFingerprint(toolName, args),
+        maxIdenticalCalls,
+        toolName,
+        stepNumber,
+        'Panggilan alat yang sama persis sudah dilakukan sebelumnya. Jangan mengulangi argumen yang sama; gunakan hasil sebelumnya, ubah pendekatan, atau susun jawaban akhir.',
+        'Batas pengulangan panggilan alat tercapai. Hentikan pemanggilan berulang dan sampaikan hasil sementara kepada pengguna.',
+      );
     },
 
     recordFailure(toolName, error, stepNumber) {
-      const fingerprint = normalizeErrorFingerprint(toolName, error);
-      if (fingerprint === lastErrorFingerprint) {
-        consecutiveErrorCount += 1;
-      } else {
-        lastErrorFingerprint = fingerprint;
-        consecutiveErrorCount = 1;
-      }
-
-      if (consecutiveErrorCount < maxIdenticalErrors) {
-        return { action: 'allow', repeatCount: consecutiveErrorCount, feedback: null, event: null };
-      }
-
-      const safeStep = Number.isFinite(stepNumber) ? Math.max(1, Math.trunc(stepNumber)) : 1;
-      if (consecutiveErrorCount === maxIdenticalErrors) {
-        return {
-          action: 'warn',
-          repeatCount: consecutiveErrorCount,
-          feedback:
-            'Kegagalan alat yang sama terulang. Ubah argumen atau strategi, atau sampaikan kendala kepada pengguna.',
-          event: {
-            step_number: safeStep,
-            tool_name: toolName,
-            repeat_count: consecutiveErrorCount,
-            action: 'warn',
-          },
-        };
-      }
-
-      stopped = true;
-      return {
-        action: 'stop',
-        repeatCount: consecutiveErrorCount,
-        feedback:
-          'Batas pengulangan kegagalan alat tercapai. Hentikan percobaan ulang dan laporkan kendala kepada pengguna.',
-        event: {
-          step_number: safeStep,
-          tool_name: toolName,
-          repeat_count: consecutiveErrorCount,
-          action: 'stop',
-        },
-      };
+      const targetStreak = toolName === TASK_PLAN_TOOL_NAME ? planErrorStreak : errorStreak;
+      return advanceStreak(
+        targetStreak,
+        normalizeErrorFingerprint(toolName, error),
+        maxIdenticalErrors,
+        toolName,
+        stepNumber,
+        'Kegagalan alat yang sama terulang. Ubah argumen atau strategi, atau sampaikan kendala kepada pengguna.',
+        'Batas pengulangan kegagalan alat tercapai. Hentikan percobaan ulang dan laporkan kendala kepada pengguna.',
+      );
     },
 
     recordSuccess() {
-      lastErrorFingerprint = null;
-      consecutiveErrorCount = 0;
+      errorStreak.fingerprint = null;
+      errorStreak.count = 0;
     },
 
     shouldStop() {
@@ -258,7 +248,7 @@ export function wrapToolWithLoopGuard(
               };
             }
           }
-        } else {
+        } else if (toolName !== TASK_PLAN_TOOL_NAME) {
           loopGuard.recordSuccess();
         }
         return result;
