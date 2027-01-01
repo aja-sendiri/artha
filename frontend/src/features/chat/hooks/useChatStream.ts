@@ -25,6 +25,18 @@ const RUN_STARTED_EVENTS = new Set([
   'tool_call_failed',
 ]);
 
+function readFailedRunError(run: AgentRunResource): string | null {
+  return run.status === 'failed' && run.error_message !== null && run.error_message.trim() !== ''
+    ? run.error_message.trim()
+    : null;
+}
+
+function readEventError(payload: Record<string, unknown>): string | null {
+  return typeof payload.error === 'string' && payload.error.trim() !== ''
+    ? payload.error.trim()
+    : null;
+}
+
 export interface UseChatStreamOptions {
   readonly activeWorkspaceId: string | null;
   readonly onRunFinished?: (conversationId: string, status: AgentRunStatus) => void;
@@ -46,6 +58,7 @@ export interface UseChatStreamResult {
   readonly liveAskUser: AskUserPayload | null;
   readonly isStreaming: boolean;
   readonly isCancelling: boolean;
+  readonly runError: string | null;
   readonly streamError: string | null;
   readonly startStream: (runId: string, conversationId: string, initialStatus?: AgentRunStatus, afterSeq?: number) => void;
   readonly retryStream: () => void;
@@ -81,6 +94,7 @@ export function useChatStream({
   const [streamingText, setStreamingText] = useState('');
   const [liveAskUser, setLiveAskUser] = useState<AskUserPayload | null>(null);
   const [isCancelling, setIsCancelling] = useState(false);
+  const [runError, setRunError] = useState<string | null>(null);
   const [streamError, setStreamError] = useState<string | null>(null);
 
   const abortRef = useRef<AbortController | null>(null);
@@ -133,6 +147,7 @@ export function useChatStream({
     setHitMaxSteps(false);
     setStreamingText('');
     setIsCancelling(false);
+    setRunError(null);
     setStreamError(null);
   }, [abortActiveStream]);
 
@@ -191,6 +206,7 @@ export function useChatStream({
         setReasoningSteps([]);
         setTaskPlan(null);
         setHitMaxSteps(false);
+        setRunError(null);
         setStreamingText('');
         setLiveAskUser(null);
       }
@@ -233,26 +249,16 @@ export function useChatStream({
             if (reduced.statusOverride !== null) {
               setRunStatus(reduced.statusOverride);
             }
-            if (
-              event.event_type === 'run_failed' &&
-              typeof event.payload.error === 'string' &&
-              event.payload.error.trim() !== ''
-            ) {
-              setStreamError(event.payload.error);
+            if (event.event_type === 'run_failed') {
+              setRunError(readEventError(event.payload));
             }
             if (reduced.askUserRequested !== null) {
               setLiveAskUser(reduced.askUserRequested);
             }
             if (reduced.conversationUpdatedTitle !== null) {
-              onConversationUpdatedRef.current?.(
-                conversationId,
-                reduced.conversationUpdatedTitle,
-              );
+              onConversationUpdatedRef.current?.(conversationId, reduced.conversationUpdatedTitle);
             }
-            if (
-              reduced.draftIdCreated !== null &&
-              !draftNotifiedIdsRef.current.has(reduced.draftIdCreated)
-            ) {
+            if (reduced.draftIdCreated !== null && !draftNotifiedIdsRef.current.has(reduced.draftIdCreated)) {
               draftNotifiedIdsRef.current.add(reduced.draftIdCreated);
               onDraftCreatedRef.current?.();
             }
@@ -306,11 +312,8 @@ export function useChatStream({
       setActiveStreamConversationId(run.conversation_id);
       setRunStatus(run.status);
       setHasRunStarted(run.started_at !== null);
-      setStreamError(
-        run.status === 'failed' && run.error_message !== null && run.error_message.trim() !== ''
-          ? run.error_message
-          : null,
-      );
+      setRunError(readFailedRunError(run));
+      setStreamError(null);
       lastSeqRef.current = 0;
       draftNotifiedIdsRef.current.clear();
       setLiveAskUser(null);
@@ -360,11 +363,8 @@ export function useChatStream({
       setActiveStreamConversationId(run.conversation_id);
       setRunStatus(run.status);
       setHasRunStarted(run.started_at !== null);
-      setStreamError(
-        run.status === 'failed' && run.error_message !== null && run.error_message.trim() !== ''
-          ? run.error_message
-          : null,
-      );
+      setRunError(readFailedRunError(run));
+      setStreamError(null);
       lastSeqRef.current = 0;
       draftNotifiedIdsRef.current.clear();
       setLiveAskUser(null);
@@ -430,6 +430,7 @@ export function useChatStream({
     setRunStatus('cancelled');
     setStreamingText('');
     setLiveAskUser(null);
+    setRunError(null);
     try {
       const updated = await cancelRun({
         runId,
@@ -479,6 +480,7 @@ export function useChatStream({
     liveAskUser,
     isStreaming: isActiveRunStatus(runStatus),
     isCancelling,
+    runError,
     streamError,
     startStream,
     retryStream,

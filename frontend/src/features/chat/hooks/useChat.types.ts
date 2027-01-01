@@ -43,6 +43,7 @@ export interface UseChatResult {
   readonly activeAskUserKey?: string | null;
   readonly isStreaming: boolean;
   readonly isCancelling: boolean;
+  readonly runError: string | null;
   readonly streamError: string | null;
   readonly composer: UseChatComposerResult;
   readonly isRailOpen: boolean;
@@ -57,6 +58,7 @@ export interface UseChatResult {
   readonly skipAskUser?: () => Promise<void>;
   readonly retryLoadConversation: () => void;
   readonly retryStream: () => void;
+  readonly retryLastPrompt?: () => Promise<void>;
   readonly stopRun: () => Promise<void>;
   readonly notifyDraftDecision: () => void;
   readonly rewind: UseChatRewindResult;

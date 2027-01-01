@@ -61,6 +61,13 @@ export function ChatShell({ chat }: ChatShellProps) {
     void chat.stopRun();
   }, [chat]);
 
+  const retryLastPrompt = chat.retryLastPrompt;
+  const handleRetryRun = useCallback(() => {
+    if (retryLastPrompt !== undefined) {
+      void retryLastPrompt();
+    }
+  }, [retryLastPrompt]);
+
   const activeConversationForRename = chat.activeConversation?.id ?? null;
   const handleRename = useCallback(
     async (nextTitle: string) => {
@@ -203,9 +210,11 @@ export function ChatShell({ chat }: ChatShellProps) {
             />
           ) : (
             <ChatSessionTitle
+              key={activeConversationForRename ?? 'new'}
               title={headerTitle}
               conversationId={activeConversationForRename}
               onRename={activeConversationForRename !== null ? handleRename : undefined}
+              className="navbar-title-enter"
             />
           )}
         </div>
@@ -232,11 +241,13 @@ export function ChatShell({ chat }: ChatShellProps) {
             {!showWelcome ? (
               <ChatThread
                 workspaceId={chat.activeWorkspaceId}
+                conversationId={chat.activeConversationId}
                 messages={chat.messages}
                 loading={chat.detailLoading}
                 error={chat.detailError}
                 onRetry={chat.retryLoadConversation}
                 onRetryStream={chat.retryStream}
+                onRetryRun={retryLastPrompt !== undefined ? handleRetryRun : undefined}
                 runStatus={chat.runStatus}
                 runId={chat.activeRunId}
                 wasQueued={!chat.hasRunStarted}
@@ -246,6 +257,7 @@ export function ChatShell({ chat }: ChatShellProps) {
                 hitMaxSteps={chat.hitMaxSteps}
                 latestDrafts={chat.latestDrafts}
                 hasAskUser={chat.activeAskUser !== null}
+                runError={chat.runError}
                 streamError={chat.streamError}
                 onDraftDecision={chat.notifyDraftDecision}
                 onRewind={chat.isStreaming ? undefined : chat.rewind.setTarget}
