@@ -27,8 +27,64 @@ const MAX_REPAIR_ATTEMPTS = 1;
 const MAX_PREVIOUS_OUTPUT_CHARS = 4000;
 const MAX_ERROR_WALK_DEPTH = 3;
 const SAFE_PROVIDER_LABEL_RE = /^[a-zA-Z0-9._-]{1,40}$/;
+const TRAILING_SSE_DONE_RE = /\s*data:\s*\[DONE\]\s*$/;
 const JSON_ONLY_NO_TOOL_INSTRUCTIONS =
   'Respond with ONLY a single raw JSON object matching the requested schema. Do not wrap the output in markdown code fences, do not include prose before or after the JSON, and do not call any tools.';
+
+type FetchLike = (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
+
+function isChatCompletionsPost(input: string | URL | Request, init?: RequestInit): boolean {
+  const method = (init?.method ?? (input instanceof Request ? input.method : 'GET')).toUpperCase();
+  if (method !== 'POST') return false;
+  const rawUrl = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+  try {
+    return new URL(rawUrl).pathname.replace(/\/+$/, '').endsWith('/chat/completions');
+  } catch {
+    return false;
+  }
+}
+
+export function createOpenAICompatibleFetch(baseFetch: FetchLike = globalThis.fetch): typeof fetch {
+  const wrapped: FetchLike = async (input, init) => {
+    let nextInit = init;
+    if (isChatCompletionsPost(input, init) && typeof init?.body === 'string') {
+      try {
+        const parsed: unknown = JSON.parse(init.body);
+        if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed) && (parsed as Record<string, unknown>).stream === undefined) {
+          const headers = new Headers(init.headers ?? (input instanceof Request ? input.headers : undefined));
+          headers.delete('content-length');
+          nextInit = { ...init, headers, body: JSON.stringify({ ...(parsed as Record<string, unknown>), stream: false }) };
+        }
+      } catch {
+        nextInit = init;
+      }
+    }
+
+    const response = await baseFetch(input, nextInit);
+    const contentType = response.headers.get('content-type')?.toLowerCase() ?? '';
+    if (
+      response.status === 204 ||
+      response.status === 205 ||
+      response.status === 304 ||
+      !contentType.includes('application/json') ||
+      contentType.includes('text/event-stream')
+    ) {
+      return response;
+    }
+
+    const rawText = await response.text();
+    const cleaned = rawText.replace(TRAILING_SSE_DONE_RE, '');
+    const headers = new Headers(response.headers);
+    headers.delete('content-length');
+    headers.delete('content-encoding');
+    return new Response(cleaned, { status: response.status, statusText: response.statusText, headers });
+  };
+  const preconnect: typeof fetch.preconnect =
+    typeof globalThis.fetch.preconnect === 'function'
+      ? globalThis.fetch.preconnect.bind(globalThis.fetch)
+      : () => undefined;
+  return Object.assign(wrapped, { preconnect });
+}
 
 function sanitizeProviderLabel(provider: string | undefined): string {
   if (provider !== undefined && SAFE_PROVIDER_LABEL_RE.test(provider)) {
@@ -165,6 +221,7 @@ export function getLanguageModel(config: AiModelConfig = env): LanguageModel {
       name: 'openai-compatible',
       baseURL: config.aiBaseUrl,
       apiKey: config.aiApiKey,
+      fetch: createOpenAICompatibleFetch(),
     });
     return provider.chatModel(config.aiModel);
   }

@@ -8,6 +8,7 @@ import {
 } from '../../src/config/env.js';
 import { AppException } from '../../src/exceptions/app-exception.js';
 import {
+  createOpenAICompatibleFetch,
   extractWithRepair,
   getLanguageModel,
   toSanitizedAiException,
@@ -573,5 +574,73 @@ describe('env config and AI provider adapter', () => {
       expect(caught.statusCode).toBe(502);
       expect(caught.message).toMatch(/attempted to call a tool/i);
     }
+  });
+
+  test('createOpenAICompatibleFetch injects stream:false and strips trailing SSE DONE on JSON only', async () => {
+    const seenRequests: Array<{ url: string; body: string | null; contentLength: string | null }> = [];
+    const baseFetch = async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      const headers = new Headers(init?.headers);
+      const body = typeof init?.body === 'string' ? init.body : null;
+      seenRequests.push({ url, body, contentLength: headers.get('content-length') });
+
+      if (url.endsWith('/sse')) {
+        return new Response('data: {"ok":true}\n\ndata: [DONE]\n\n', {
+          status: 200,
+          headers: { 'content-type': 'text/event-stream; charset=utf-8' },
+        });
+      }
+      if (url.endsWith('/empty')) {
+        return new Response(null, { status: 204 });
+      }
+      if (body !== null && body.includes('"stream":true')) {
+        return new Response('data: {"ok":true}\n\ndata: [DONE]\n\n', {
+          status: 200,
+          headers: { 'content-type': 'text/event-stream' },
+        });
+      }
+      return new Response('{"id":"c1","choices":[]}\n\ndata: [DONE]\n\n', {
+        status: 200,
+        statusText: 'OK',
+        headers: {
+          'content-type': 'application/json; charset=utf-8',
+          'content-length': '999',
+          'content-encoding': 'gzip',
+          'x-custom': 'kept',
+        },
+      });
+    };
+
+    const wrapped = createOpenAICompatibleFetch(baseFetch);
+
+    const jsonRes = await wrapped('https://router.example.com/v1/chat/completions', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'content-length': '20' },
+      body: JSON.stringify({ model: 'test-model', messages: [] }),
+    });
+    expect(seenRequests[0]?.body).toBe(JSON.stringify({ model: 'test-model', messages: [], stream: false }));
+    expect(seenRequests[0]?.contentLength).toBeNull();
+    expect(jsonRes.status).toBe(200);
+    expect(jsonRes.headers.get('content-length')).toBeNull();
+    expect(jsonRes.headers.get('content-encoding')).toBeNull();
+    expect(jsonRes.headers.get('x-custom')).toBe('kept');
+    expect(JSON.parse(await jsonRes.text())).toEqual({ id: 'c1', choices: [] });
+
+    const streamRes = await wrapped('https://router.example.com/v1/chat/completions', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ model: 'test-model', messages: [], stream: true }),
+    });
+    expect(seenRequests[1]?.body).toBe(JSON.stringify({ model: 'test-model', messages: [], stream: true }));
+    expect(await streamRes.text()).toContain('data: [DONE]');
+
+    await wrapped('https://router.example.com/v1/models', { method: 'GET' });
+    expect(seenRequests[2]?.body).toBeNull();
+
+    const sseRes = await wrapped('https://router.example.com/v1/sse', { method: 'GET' });
+    expect(await sseRes.text()).toContain('data: [DONE]');
+
+    const noContentRes = await wrapped('https://router.example.com/v1/empty', { method: 'GET' });
+    expect(noContentRes.status).toBe(204);
   });
 });

@@ -1,5 +1,6 @@
 import { generateText, type LanguageModel } from 'ai';
-import { getLanguageModel } from '../../lib/ai.js';
+import { env } from '../../config/env.js';
+import { getLanguageModel, toSanitizedAiException } from '../../lib/ai.js';
 import type { AgentRunRepository, ChatMessageRecord } from './agent/agent.dto.js';
 
 export const MAX_GENERATED_TITLE_CHARS = 100;
@@ -184,14 +185,26 @@ export async function generateConversationTitle(input: {
     if (abortSignal.aborted) {
       return null;
     }
+    if (result.text.trim() === '') {
+      console.warn(
+        JSON.stringify({
+          scope: 'chat_title',
+          operation: 'generateConversationTitle',
+          reason: 'empty_text',
+          finishReason: result.finishReason,
+        }),
+      );
+      return null;
+    }
     return sanitizeGeneratedTitle(result.text);
   } catch (error: unknown) {
-    const reason = error instanceof Error ? error.name : 'unknown';
+    const sanitized = toSanitizedAiException(error, env.aiProvider);
     console.warn(
       JSON.stringify({
         scope: 'chat_title',
         operation: 'generateConversationTitle',
-        reason,
+        statusCode: sanitized.statusCode,
+        message: sanitized.message,
       }),
     );
     return null;
@@ -297,12 +310,13 @@ export async function generateAndPersistConversationTitle(params: {
     );
     return generated;
   } catch (error: unknown) {
-    const reason = error instanceof Error ? error.name : 'unknown';
+    const sanitized = toSanitizedAiException(error, env.aiProvider);
     console.warn(
       JSON.stringify({
         scope: 'chat_title',
         operation: 'generateAndPersistConversationTitle',
-        reason,
+        statusCode: sanitized.statusCode,
+        message: sanitized.message,
       }),
     );
     return null;
