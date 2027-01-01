@@ -45,6 +45,13 @@ export function ChatShellMobile({ chat }: ChatShellMobileProps) {
     void chat.stopRun();
   }, [chat]);
 
+  const retryLastPrompt = chat.retryLastPrompt;
+  const handleRetryRun = useCallback(() => {
+    if (retryLastPrompt !== undefined) {
+      void retryLastPrompt();
+    }
+  }, [retryLastPrompt]);
+
   const showWelcome =
     chat.activeConversationId === null && chat.messages.length === 0;
 
@@ -107,11 +114,13 @@ export function ChatShellMobile({ chat }: ChatShellMobileProps) {
           {!showWelcome ? (
             <ChatThreadMobile
               workspaceId={chat.activeWorkspaceId}
+              conversationId={chat.activeConversationId}
               messages={chat.messages}
               loading={chat.detailLoading}
               error={chat.detailError}
               onRetry={chat.retryLoadConversation}
               onRetryStream={chat.retryStream}
+              onRetryRun={retryLastPrompt !== undefined ? handleRetryRun : undefined}
               runStatus={chat.runStatus}
               runId={chat.activeRunId}
               wasQueued={!chat.hasRunStarted}
@@ -121,6 +130,7 @@ export function ChatShellMobile({ chat }: ChatShellMobileProps) {
               hitMaxSteps={chat.hitMaxSteps}
               latestDrafts={chat.latestDrafts}
               hasAskUser={chat.activeAskUser !== null}
+              runError={chat.runError}
               streamError={chat.streamError}
               onDraftDecision={chat.notifyDraftDecision}
               onRewind={chat.isStreaming ? undefined : chat.rewind.setTarget}

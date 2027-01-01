@@ -252,6 +252,31 @@ export function useChat({
     [sendMessageToConversation, stream.isStreaming],
   );
 
+  const lastUserMessage = useMemo(() => {
+    for (let index = detail.messages.length - 1; index >= 0; index -= 1) {
+      const message = detail.messages[index];
+      if (message?.role === 'user' && message.content.trim() !== '') {
+        return message;
+      }
+    }
+    return null;
+  }, [detail.messages]);
+
+  const retryLastPrompt = useCallback(async () => {
+    if (lastUserMessage === null || stream.isStreaming) {
+      return;
+    }
+    const key =
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID()
+        : `retry-${Date.now()}`;
+    await sendMessageToConversation(
+      lastUserMessage.content,
+      key,
+      lastUserMessage.context_files ?? [],
+    ).catch(() => undefined);
+  }, [lastUserMessage, sendMessageToConversation, stream.isStreaming]);
+
   const latestDrafts = useMemo(
     () =>
       extractDraftSummaries(stream.traceSteps, detail.draftStatuses, {
@@ -326,6 +351,7 @@ export function useChat({
     activeAskUserKey: askUserState.activeAskUserKey,
     isStreaming: stream.isStreaming,
     isCancelling: stream.isCancelling,
+    runError: stream.runError,
     streamError: stream.streamError,
     composer,
     isRailOpen,
@@ -340,6 +366,8 @@ export function useChat({
     skipAskUser: askUserState.skipAskUser,
     retryLoadConversation: detail.retryLoad,
     retryStream: stream.retryStream,
+    retryLastPrompt:
+      lastUserMessage !== null && !stream.isStreaming ? retryLastPrompt : undefined,
     stopRun: stream.stopRun,
     notifyDraftDecision,
     rewind,

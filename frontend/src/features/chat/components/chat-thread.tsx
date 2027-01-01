@@ -23,11 +23,13 @@ import { ChatCancelledDivider, ChatTracePanel } from '@/features/chat/components
 
 export interface ChatThreadProps {
   readonly workspaceId: string | null;
+  readonly conversationId?: string | null;
   readonly messages: readonly ChatMessageResource[];
   readonly loading: boolean;
   readonly error: string | null;
   readonly onRetry: () => void;
   readonly onRetryStream: () => void;
+  readonly onRetryRun?: () => void;
   readonly runStatus: AgentRunStatus | null;
   readonly runId?: string | null;
   readonly wasQueued?: boolean;
@@ -37,6 +39,7 @@ export interface ChatThreadProps {
   readonly hitMaxSteps?: boolean;
   readonly latestDrafts: readonly ChatDraftSummary[];
   readonly hasAskUser?: boolean;
+  readonly runError?: string | null;
   readonly streamError: string | null;
   readonly onDraftDecision: () => void;
   readonly onRewind?: (message: ChatMessageResource) => void;
@@ -53,11 +56,13 @@ function findLastAssistantIndex(messages: readonly ChatMessageResource[]): numbe
 
 export function ChatThread({
   workspaceId,
+  conversationId = null,
   messages,
   loading,
   error,
   onRetry,
   onRetryStream,
+  onRetryRun,
   runStatus,
   runId = null,
   wasQueued = false,
@@ -66,6 +71,7 @@ export function ChatThread({
   taskPlan = null,
   hitMaxSteps = false,
   latestDrafts,
+  runError = null,
   streamError,
   onDraftDecision,
   onRewind,
@@ -109,12 +115,20 @@ export function ChatThread({
     lastAssistantIndex !== -1 &&
     (hasTraceContent || isWaitingInput || isCancelled || isFailed);
 
+  const showRunFailedAlert = isFailed && !isRunning;
+  const showStreamErrorAlert = streamError !== null && !isFailed;
+  const runErrorMessage =
+    runError !== null && runError.trim() !== ''
+      ? runError.trim()
+      : 'Terjadi kendala saat memproses permintaan. Silakan coba lagi.';
+
   return (
     <MessageScrollerProvider>
       <MessageScroller className="min-h-0 flex-1">
         <MessageScrollerViewport className="px-4 pt-6 pb-0">
           <MessageScrollerContent
-            className="mx-auto w-full max-w-3xl gap-6"
+            key={conversationId ?? 'thread'}
+            className="chat-message-fade-in mx-auto w-full max-w-3xl gap-6"
             style={{ paddingBottom: 'calc(var(--chat-dock-height, 120px) + 24px)' }}
           >
             {messages.map((message, index) => {
@@ -157,7 +171,7 @@ export function ChatThread({
             })}
 
             {showTraceAtBottom ? (
-              <MessageScrollerItem className="flex flex-col gap-3">
+              <MessageScrollerItem className="chat-message-fade-in flex flex-col gap-3">
                 <ChatTracePanel
                   runStatus={runStatus}
                   runId={runId}
@@ -188,8 +202,18 @@ export function ChatThread({
               </MessageScrollerItem>
             ) : null}
 
-            {streamError !== null ? (
-              <MessageScrollerItem>
+            {showRunFailedAlert ? (
+              <MessageScrollerItem className="chat-message-fade-in">
+                <ChatErrorAlert
+                  title="Respons agen gagal"
+                  message={runErrorMessage}
+                  onRetry={onRetryRun}
+                />
+              </MessageScrollerItem>
+            ) : null}
+
+            {showStreamErrorAlert ? (
+              <MessageScrollerItem className="chat-message-fade-in">
                 <ChatErrorAlert
                   title="Koneksi pembaruan terganggu"
                   message={streamError}
