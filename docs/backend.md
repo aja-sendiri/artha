@@ -40,6 +40,8 @@ Routes mount under `/api` in [backend/src/app.ts](../backend/src/app.ts) (`corsM
 - `/api/health` ([health.route.ts](../backend/src/modules/health/health.route.ts)):
   - `GET /api/health` (public readiness check returning liveness, uptime, `supabaseConfigured`, `aiConfigured`)
 - `/api/auth` ([auth.route.ts](../backend/src/modules/auth/auth.route.ts)):
+  - `GET /api/auth/config` (public; returns `{ no_login_mode }` from `NO_LOGIN_MODE` without exposing demo credentials)
+  - `POST /api/auth/demo` (public, rate-limited per client and globally; returns `404` when `NO_LOGIN_MODE=false`, otherwise signs in the configured demo account via a stateless anon client and returns real Supabase tokens)
   - `GET /api/auth/session` (`requireAuth`)
   - `GET /api/auth/me` (`requireAuth`)
   - `PATCH /api/auth/me` (`requireAuthStrict`)
@@ -132,6 +134,8 @@ Routes mount under `/api` in [backend/src/app.ts](../backend/src/app.ts) (`corsM
 | `SUPABASE_SERVICE_ROLE_KEY` | `src/config/env.ts` | Server-only Supabase admin key |
 | `DATABASE_URL` | `src/cli/lib/db.ts`, `src/jobs/job-queue.ts` | Postgres Session pooler URI (port `5432`) for migrations, transactional outbox, and worker. The shared pool allows 15 clients, so each API or worker process opens at most 2 and releases idle ones after 30 seconds |
 | `AUTH_VERIFY_MODE` | `src/config/env.ts` | `claims` (default) or `strict` |
+| `NO_LOGIN_MODE` | `src/config/env.ts`, `src/modules/auth/` | `true` or `false` (default `false`); exposes `GET /api/auth/config` and enables rate-limited `POST /api/auth/demo` for judge/demo auto-login without bypassing `requireAuth` |
+| `DEMO_USER_EMAIL`, `DEMO_USER_PASSWORD` | `src/config/env.ts`, `src/modules/auth/auth.service.ts` | Server-only credentials for the single demo Supabase Auth account; required when `NO_LOGIN_MODE=true` and never sent to the browser |
 | `APP_ENCRYPTION_KEY` | `src/config/env.ts` | Optional 32-byte key (64-char hex or canonical base64) |
 | `RESEND_API_KEY` | `src/config/env.ts`, `src/lib/mailer.ts` | Optional Resend API key used for outbound emails when no connected Gmail sender is provided; takes precedence over `GMAIL_USER` / `GMAIL_APP_PASSWORD` SMTP (server-only) |
 | `RESEND_FROM_EMAIL` | `src/config/env.ts`, `src/lib/mailer.ts` | Sender email address for Resend API deliveries (default `notifications@tryartha.biz.id`) |

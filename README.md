@@ -114,7 +114,7 @@ cd frontend && bun run test && bun run lint && bun run build
 
 ## Contoh Penggunaan (*Usage Example*)
 
-1. Buka `http://localhost:5173`, lalu masuk dengan Google atau kode *OTP* email. Untuk akun demo, pilih **Masuk dengan kata sandi**.
+1. Buka `http://localhost:5173`. Jika `NO_LOGIN_MODE=true` diatur pada `backend/.env`, aplikasi langsung membuka sesi akun demo asli tanpa layar *login* (klik **Keluar** lalu **Masuk kembali** untuk menguji ulang). Jika `NO_LOGIN_MODE=false`, masuk dengan Google, kode *OTP* email, atau **Masuk dengan kata sandi** (bila `VITE_ENABLE_PASSWORD_SIGN_IN=true`).
 2. Buka **Files** dan unggah dokumen fiktif, misalnya daftar harga pemasok.
 3. Buka **Chat AI**, lampirkan dokumen itu, lalu minta "Buatkan draf *purchase order* dari daftar ini".
 4. Buka **Persetujuan** untuk memeriksa, mengedit, lalu menyetujui atau menolak draf. Menyetujui *purchase order* dapat mengirim email ke kontak pada draf, jadi gunakan alamat uji.
