@@ -104,9 +104,9 @@ export function BugReportForm(params: BugReportFormProps) {
           {form.serverError !== null ? (
             <Alert
               variant="destructive"
-              className="border-destructive/30 bg-destructive/10 px-3 py-2"
+              className="border-destructive-border bg-destructive-soft px-3 py-2 text-destructive-soft-foreground *:data-[slot=alert-description]:text-destructive-soft-foreground"
             >
-              <AlertDescription className="text-sm text-destructive">
+              <AlertDescription className="text-sm text-destructive-soft-foreground">
                 {form.serverError}
               </AlertDescription>
             </Alert>

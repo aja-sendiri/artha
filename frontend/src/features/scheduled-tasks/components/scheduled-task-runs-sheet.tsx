@@ -143,7 +143,7 @@ export function ScheduledTaskRunsSheet({
                             <p className="mt-2 text-sm text-foreground">{run.summary}</p>
                           )}
                           {run.error_message !== null && run.error_message !== '' && (
-                            <p className="mt-2 rounded-md bg-destructive/10 px-2.5 py-1.5 text-xs text-destructive">
+                            <p className="mt-2 rounded-md bg-destructive-soft px-2.5 py-1.5 text-xs text-destructive-soft-foreground">
                               {run.error_message}
                             </p>
                           )}
@@ -155,7 +155,7 @@ export function ScheduledTaskRunsSheet({
                                   asChild
                                   variant="outline"
                                   size="sm"
-                                  className="min-h-10 cursor-pointer md:min-h-8"
+                                  className="min-h-11 cursor-pointer md:min-h-8"
                                 >
                                   <Link to={buildConversationLink(run.conversation_id)}>
                                     <MessageSquareIcon className="mr-1.5 size-3.5" />
@@ -168,7 +168,7 @@ export function ScheduledTaskRunsSheet({
                                   asChild
                                   variant="secondary"
                                   size="sm"
-                                  className="min-h-10 cursor-pointer md:min-h-8"
+                                  className="min-h-11 cursor-pointer md:min-h-8"
                                 >
                                   <Link to="/approvals">
                                     <CheckSquareIcon className="mr-1.5 size-3.5" />
