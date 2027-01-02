@@ -69,7 +69,7 @@ export function ChatPendingDraftDock({
               disabled={safeIndex === 0}
               aria-label="Draf sebelumnya"
               onClick={() => setActiveIndex((prev) => Math.max(0, prev - 1))}
-              className="size-11 cursor-pointer rounded-md text-muted-foreground hover:bg-muted hover:text-foreground disabled:cursor-not-allowed sm:size-7"
+              className="size-11 cursor-pointer rounded-md text-muted-foreground hover:bg-muted hover:text-foreground disabled:pointer-events-auto disabled:cursor-not-allowed sm:size-7"
             >
               <ChevronLeftIcon className="size-4" aria-hidden="true" />
             </Button>
@@ -82,7 +82,7 @@ export function ChatPendingDraftDock({
               onClick={() =>
                 setActiveIndex((prev) => Math.min(pendingDrafts.length - 1, prev + 1))
               }
-              className="size-11 cursor-pointer rounded-md text-muted-foreground hover:bg-muted hover:text-foreground disabled:cursor-not-allowed sm:size-7"
+              className="size-11 cursor-pointer rounded-md text-muted-foreground hover:bg-muted hover:text-foreground disabled:pointer-events-auto disabled:cursor-not-allowed sm:size-7"
             >
               <ChevronRightIcon className="size-4" aria-hidden="true" />
             </Button>

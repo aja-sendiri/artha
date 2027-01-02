@@ -12,6 +12,8 @@ import {
   BugReportForm,
 } from '@/features/bug-report/components/bug-report-form';
 import { BugReportScreenshotField } from '@/features/bug-report/components/bug-report-screenshot-field';
+import { BugScreenshotPreviewBody } from '@/features/bug-report/components/bug-screenshot-preview-dialog';
+import { Dialog } from '@/components/ui/dialog';
 import { BugReportListFilter } from '@/features/bug-report/components/bug-report-list-filter';
 import {
   BUG_REPORT_STATUS_FILTER_OPTIONS,
@@ -43,6 +45,7 @@ import {
   getBugReportStatusMeta,
   getSafeBugReportIssueUrl,
   isBugReportInProgress,
+  resolveBugScreenshotPreviewUrls,
 } from '@/features/bug-report/utils/bug-report-formatters';
 
 const REPORT: BugReportResource = {
@@ -541,5 +544,74 @@ describe('bug-report list filters', () => {
     expect(filteredHtml).toContain('Tidak ada laporan yang cocok');
     expect(filteredHtml).toContain('Reset pencarian');
     expect(filteredHtml).not.toContain('Tulis laporan pertama');
+  });
+});
+
+describe('BugScreenshotPreviewDialog URL safety', () => {
+  test('rejects unsafe downloadUrl and src schemes while allowing https and blob previews', () => {
+    const unsafeUrls = [
+      'javascript:alert(1)',
+      'data:text/html,<script>alert(1)</script>',
+      'http://evil.example.test/shot.png',
+      'https://user:pass@storage.example.test/shot.png',
+      'blob:https://artha.app/11111111-1111-4111-8111-111111111111',
+    ];
+
+    for (const unsafeUrl of unsafeUrls) {
+      expect(
+        resolveBugScreenshotPreviewUrls({
+          src: unsafeUrl,
+          downloadUrl: unsafeUrl,
+          allowInsecureHttp: false,
+        }).safeDownloadUrl,
+      ).toBeNull();
+    }
+
+    expect(
+      resolveBugScreenshotPreviewUrls({
+        src: 'blob:https://artha.app/11111111-1111-4111-8111-111111111111',
+        downloadUrl: null,
+        allowInsecureHttp: false,
+      }),
+    ).toEqual({
+      safeSrc: 'blob:https://artha.app/11111111-1111-4111-8111-111111111111',
+      safeDownloadUrl: null,
+    });
+
+    const unsafeHtml = renderToStaticMarkup(
+      createElement(
+        Dialog,
+        { open: true, onOpenChange: () => undefined },
+        createElement(BugScreenshotPreviewBody, {
+          src: 'javascript:alert(1)',
+          downloadUrl: 'javascript:alert(1)',
+          fileName: 'bukti.png',
+          allowInsecureHttp: false,
+          onClose: () => undefined,
+        }),
+      ),
+    );
+    expect(unsafeHtml).not.toContain('Unduh gambar');
+    expect(unsafeHtml).not.toContain('javascript:');
+    expect(unsafeHtml).not.toContain('<img ');
+    expect(unsafeHtml).not.toContain('tetap dapat mencoba mengunduhnya');
+
+    const safeHtml = renderToStaticMarkup(
+      createElement(
+        Dialog,
+        { open: true, onOpenChange: () => undefined },
+        createElement(BugScreenshotPreviewBody, {
+          src: 'https://storage.example.test/bukti.png',
+          downloadUrl: 'https://storage.example.test/bukti.png',
+          fileName: 'bukti.png',
+          fileSizeBytes: 2048,
+          allowInsecureHttp: false,
+          onClose: () => undefined,
+        }),
+      ),
+    );
+    expect(safeHtml).toContain('Unduh gambar');
+    expect(safeHtml).toContain('href="https://storage.example.test/bukti.png"');
+    expect(safeHtml).toContain('<img ');
   });
 });

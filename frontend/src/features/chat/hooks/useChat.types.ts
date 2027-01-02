@@ -55,7 +55,11 @@ export interface UseChatResult {
   readonly renameConversation: (conversationId: string, title: string) => Promise<void>;
   readonly pinConversation: (conversationId: string, pinned: boolean) => Promise<void>;
   readonly deleteConversation: (conversationId: string) => Promise<void>;
-  readonly updateDraftStatus: (draftId: string, nextStatus: string) => void;
+  readonly updateDraftStatus: (
+    draftId: string,
+    nextStatus: string,
+    executionError?: string | null,
+  ) => void;
   readonly answerAskUser: (answer: string) => Promise<void>;
   readonly dismissAskUser?: () => Promise<void>;
   readonly skipAskUser?: () => Promise<void>;

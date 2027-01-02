@@ -105,7 +105,7 @@ export interface DeleteGuardParams {
   readonly remove: typeof deleteConversationRequest;
   readonly onDeleted: (conversationId: string) => void;
   readonly onSuccess: () => void;
-  readonly onError: (error: unknown) => void;
+  readonly onError?: (error: unknown) => void;
 }
 
 export async function deleteConversationWithGuard(p: DeleteGuardParams): Promise<boolean> {
@@ -117,7 +117,7 @@ export async function deleteConversationWithGuard(p: DeleteGuardParams): Promise
     return true;
   } catch (error: unknown) {
     if (p.isStale()) return false;
-    p.onError(error);
+    p.onError?.(error);
     throw error;
   }
 }
@@ -311,7 +311,6 @@ export function useChatConversations(
         remove: deleteConversationRequest,
         onDeleted: (id) => setConversations((prev) => prev.filter((item) => item.id !== id)),
         onSuccess: () => toast.success('Percakapan dihapus'),
-        onError: (err) => toast.error(resolveDeleteConversationError(err)),
       });
     },
     [createWorkspaceGuard],

@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import {
   AlertCircleIcon,
   BugIcon,
@@ -196,6 +196,14 @@ export function BugReportList({ items, onRetry, onOpenScreenshot }: BugReportLis
   } | null>(null);
   const retryingRef = useRef<string | null>(null);
   const openingScreenshotRef = useRef<string | null>(null);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   async function handleOpenScreenshot(report: BugReportResource): Promise<void> {
     if (
@@ -211,6 +219,9 @@ export function BugReportList({ items, onRetry, onOpenScreenshot }: BugReportLis
     setScreenshotError(null);
     const result = await onOpenScreenshot(report.id);
     openingScreenshotRef.current = null;
+    if (!mountedRef.current) {
+      return;
+    }
     setOpeningScreenshotId(null);
     if (result.ok && result.url !== undefined) {
       setPreviewScreenshot({
@@ -238,6 +249,9 @@ export function BugReportList({ items, onRetry, onOpenScreenshot }: BugReportLis
     setRetryError(null);
     const result = await onRetry(id);
     retryingRef.current = null;
+    if (!mountedRef.current) {
+      return;
+    }
     setRetryingId(null);
     if (!result.ok) {
       setRetryErrorId(id);

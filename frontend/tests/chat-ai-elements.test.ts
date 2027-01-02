@@ -83,6 +83,7 @@ describe('ChatSuggestions', () => {
       }),
     );
     expect(disabledHtml).toContain('disabled=""');
+    expect(disabledHtml).toContain('disabled:pointer-events-auto');
     expect(disabledHtml).toContain('disabled:cursor-not-allowed');
   });
 });
@@ -191,6 +192,8 @@ describe('ChatPendingDraftDock', () => {
     expect(html).toContain('1 dari 2');
     expect(html).toContain('aria-label="Draf sebelumnya"');
     expect(html).toContain('aria-label="Draf berikutnya"');
+    expect(html).toContain('disabled:pointer-events-auto');
+    expect(html).toContain('disabled:cursor-not-allowed');
     expect(html).toContain('size-11');
     expect(html).toContain('sm:size-7');
     expect(html).toContain('Izinkan sekali');
@@ -271,7 +274,7 @@ describe('ChatDraftStatusLine and ChatDraftCard hidePendingBadge', () => {
       },
       {
         draft: makeDraft({ status: 'autoApproved', title: 'PO Kopi' }),
-        expected: 'Draf disetujui otomatis: PO Kopi',
+        expected: 'Status draf: PO Kopi',
         hasLink: true,
       },
       {
@@ -353,6 +356,37 @@ describe('ChatDraftStatusLine and ChatDraftCard hidePendingBadge', () => {
     expect(unresolvedHtml).toContain('Memeriksa status draf...');
     expect(unresolvedHtml).not.toContain('Menunggu persetujuan');
     expect(unresolvedHtml).not.toContain('Izinkan sekali');
+  });
+
+  test('ChatDraftCard fails closed on missing or blank actionType for persistent scope buttons', () => {
+    for (const actionType of [null, '', '   ', 'google_calendar_event_create']) {
+      const html = renderToStaticMarkup(
+        createElement(
+          MemoryRouter,
+          null,
+          createElement(ChatDraftCard, {
+            draft: makeDraft({ actionType, status: 'pending_review' }),
+          }),
+        ),
+      );
+      expect(html).toContain('Izinkan sekali');
+      expect(html).toContain('Tolak');
+      expect(html).toContain('disabled:pointer-events-auto');
+      expect(html).not.toContain('Izinkan sesi ini');
+      expect(html).not.toContain('Selalu izinkan');
+    }
+
+    const allowedHtml = renderToStaticMarkup(
+      createElement(
+        MemoryRouter,
+        null,
+        createElement(ChatDraftCard, {
+          draft: makeDraft({ actionType: 'purchase_order_draft', status: 'pending_review' }),
+        }),
+      ),
+    );
+    expect(allowedHtml).toContain('Izinkan sesi ini');
+    expect(allowedHtml).toContain('Selalu izinkan');
   });
 });
 
