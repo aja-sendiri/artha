@@ -102,6 +102,7 @@ export interface GoogleDriveFilesRepository {
   updateSyncState(
     id: string,
     userId: string,
+    workspaceId: string,
     patch: {
       readonly context_file_id?: string | null | undefined;
       readonly file_name?: string | undefined;

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
+import { Hono } from 'hono';
 import { app } from '../../src/app.js';
 import { env } from '../../src/config/env.js';
 import { decryptSecret, encryptSecret } from '../../src/lib/crypto.js';
@@ -10,6 +11,8 @@ import {
   GmailReconnectError,
 } from '../../src/lib/google-oauth.js';
 import { sendEmail } from '../../src/lib/mailer.js';
+import { requireAuthStrict, type AuthVariables } from '../../src/middleware/auth.js';
+import { errorHandler } from '../../src/middleware/error-handler.js';
 import type { AuthRepository } from '../../src/modules/auth/auth.dto.js';
 import type {
   GmailConnectionDto,
@@ -17,6 +20,7 @@ import type {
   GoogleClient,
 } from '../../src/modules/gmail/gmail.dto.js';
 import { toGmailStatusResource } from '../../src/modules/gmail/gmail.resource.js';
+import { gmailRateLimitByUser, gmailRoute } from '../../src/modules/gmail/gmail.route.js';
 import {
   connectGmail,
   createGmailAuthUrl,
@@ -279,6 +283,45 @@ describe('gmail connection', () => {
     ] as const) {
       expect((await app.request(path, { method })).status).toBe(401);
     }
+  });
+
+  test('attaches strict auth and per-user rate limiter to gmail mutation routes', async () => {
+    const mutationRoutes = [
+      ['POST', '/auth-url'],
+      ['POST', '/connect'],
+      ['DELETE', '/'],
+      ['PATCH', '/settings'],
+      ['POST', '/sync'],
+    ] as const;
+
+    for (const [method, path] of mutationRoutes) {
+      const handlers = gmailRoute.routes
+        .filter((route) => route.method === method && route.path === path)
+        .map((route) => route.handler);
+      expect(handlers).toContain(requireAuthStrict);
+      expect(handlers).toContain(gmailRateLimitByUser);
+    }
+
+    const probe = new Hono<{ Variables: AuthVariables }>();
+    probe.onError(errorHandler);
+    probe.post(
+      '/sync',
+      async (c, next) => {
+        c.set('user', {
+          id: '00000000-0000-4000-8000-000000009999',
+          email: null,
+          role: 'authenticated',
+        });
+        await next();
+      },
+      gmailRateLimitByUser,
+      (c) => c.json({ ok: true }),
+    );
+
+    for (let i = 0; i < 20; i += 1) {
+      expect((await probe.request('/sync', { method: 'POST' })).status).toBe(200);
+    }
+    expect((await probe.request('/sync', { method: 'POST' })).status).toBe(429);
   });
 });
 

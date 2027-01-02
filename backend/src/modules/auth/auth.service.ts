@@ -25,6 +25,21 @@ const profileRowSchema = z.object({
   updated_at: z.string(),
 });
 
+export function throwSanitizedAuthDbError(
+  operation: string,
+  error: { readonly code?: string | undefined; readonly message: string },
+  publicMessage: string,
+): never {
+  console.error(
+    JSON.stringify({
+      scope: 'auth_repository',
+      operation,
+      code: error.code ?? null,
+    }),
+  );
+  throw new AppException(500, publicMessage);
+}
+
 function parseProfileRow(raw: unknown): ProfileRowDto {
   const parsed = profileRowSchema.safeParse(raw);
   if (!parsed.success) {
@@ -52,7 +67,7 @@ export const supabaseAuthRepository: AuthRepository = {
       .maybeSingle();
 
     if (error !== null) {
-      throw new AppException(500, error.message);
+      throwSanitizedAuthDbError('findProfileById', error, 'Gagal memuat profil pengguna.');
     }
 
     if (data === null) {
@@ -75,7 +90,7 @@ export const supabaseAuthRepository: AuthRepository = {
       .maybeSingle();
 
     if (error !== null) {
-      throw new AppException(500, error.message);
+      throwSanitizedAuthDbError('updateProfileById', error, 'Gagal memperbarui profil pengguna.');
     }
 
     if (data === null) {
