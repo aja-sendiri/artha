@@ -17,6 +17,7 @@ import {
   type TaskPlanSnapshot,
 } from '@/features/chat/types/schema';
 import { ChatDraftCard } from '@/features/chat/components/chat-draft-card';
+import { ChatDraftStatusLine } from '@/features/chat/components/chat-draft-status-line';
 import { ChatMessageItem } from '@/features/chat/components/chat-message-item';
 import { ChatErrorAlert, ChatLoadingSpinner } from '@/features/chat/components/chat-states';
 import { ChatCancelledDivider, ChatTracePanel } from '@/features/chat/components/chat-trace-panel';
@@ -38,11 +39,52 @@ export interface ChatThreadProps {
   readonly taskPlan?: TaskPlanSnapshot | null;
   readonly hitMaxSteps?: boolean;
   readonly latestDrafts: readonly ChatDraftSummary[];
+  readonly hidePendingDraftsInStream?: boolean;
   readonly hasAskUser?: boolean;
   readonly runError?: string | null;
   readonly streamError: string | null;
   readonly onDraftDecision: () => void;
   readonly onRewind?: (message: ChatMessageResource) => void;
+}
+
+function StreamDraftsList({
+  drafts,
+  workspaceId,
+  hidePendingDraftsInStream,
+  onDraftDecision,
+}: {
+  readonly drafts: readonly ChatDraftSummary[];
+  readonly workspaceId: string | null;
+  readonly hidePendingDraftsInStream: boolean;
+  readonly onDraftDecision: () => void;
+}) {
+  if (!hidePendingDraftsInStream) {
+    return (
+      <div className="flex flex-col gap-2">
+        {drafts.map((draft) => (
+          <ChatDraftCard
+            key={draft.draftId}
+            draft={draft}
+            workspaceId={workspaceId}
+            onDecisionComplete={onDraftDecision}
+          />
+        ))}
+      </div>
+    );
+  }
+  const streamDrafts = drafts.filter(
+    (draft) => draft.statusResolved === false || draft.status !== 'pending_review',
+  );
+  if (streamDrafts.length === 0) {
+    return null;
+  }
+  return (
+    <div className="flex flex-col gap-1.5">
+      {streamDrafts.map((draft) => (
+        <ChatDraftStatusLine key={draft.draftId} draft={draft} />
+      ))}
+    </div>
+  );
 }
 
 function findLastAssistantIndex(messages: readonly ChatMessageResource[]): number {
@@ -71,6 +113,7 @@ export function ChatThread({
   taskPlan = null,
   hitMaxSteps = false,
   latestDrafts,
+  hidePendingDraftsInStream = false,
   runError = null,
   streamError,
   onDraftDecision,
@@ -155,16 +198,12 @@ export function ChatThread({
                   ) : null}
                   <ChatMessageItem message={message} onRewind={onRewind} />
                   {isLatestAssistant && latestDrafts.length > 0 ? (
-                    <div className="flex flex-col gap-2">
-                      {latestDrafts.map((draft) => (
-                        <ChatDraftCard
-                          key={draft.draftId}
-                          draft={draft}
-                          workspaceId={workspaceId}
-                          onDecisionComplete={onDraftDecision}
-                        />
-                      ))}
-                    </div>
+                    <StreamDraftsList
+                      drafts={latestDrafts}
+                      workspaceId={workspaceId}
+                      hidePendingDraftsInStream={hidePendingDraftsInStream}
+                      onDraftDecision={onDraftDecision}
+                    />
                   ) : null}
                 </MessageScrollerItem>
               );
@@ -182,16 +221,12 @@ export function ChatThread({
                   wasQueued={wasQueued}
                 />
                 {latestDrafts.length > 0 ? (
-                  <div className="flex flex-col gap-2">
-                    {latestDrafts.map((draft) => (
-                      <ChatDraftCard
-                        key={draft.draftId}
-                        draft={draft}
-                        workspaceId={workspaceId}
-                        onDecisionComplete={onDraftDecision}
-                      />
-                    ))}
-                  </div>
+                  <StreamDraftsList
+                    drafts={latestDrafts}
+                    workspaceId={workspaceId}
+                    hidePendingDraftsInStream={hidePendingDraftsInStream}
+                    onDraftDecision={onDraftDecision}
+                  />
                 ) : null}
               </MessageScrollerItem>
             ) : null}
