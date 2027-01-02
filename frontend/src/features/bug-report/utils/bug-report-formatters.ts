@@ -45,6 +45,54 @@ export function formatBugReportDate(iso: string): string {
   }).format(date);
 }
 
+export function formatBugReportFileSize(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes < 0) {
+    return '0 B';
+  }
+  if (bytes < 1024) {
+    return `${Math.round(bytes)} B`;
+  }
+  if (bytes < 1024 * 1024) {
+    return `${Math.round(bytes / 1024)} KB`;
+  }
+  const mb = bytes / (1024 * 1024);
+  const formatted = mb % 1 === 0 ? mb.toFixed(0) : mb.toFixed(1);
+  return `${formatted.replace('.', ',')} MB`;
+}
+
+interface ClipboardItemLike {
+  readonly kind: string;
+  readonly type: string;
+  getAsFile: () => File | null;
+}
+
+interface ClipboardDataLike {
+  readonly items?: ArrayLike<ClipboardItemLike> | null | undefined;
+}
+
+export function extractClipboardImageFile(
+  clipboardData: ClipboardDataLike | null | undefined,
+): File | null {
+  const items = clipboardData?.items;
+  if (items === undefined || items === null) {
+    return null;
+  }
+  for (let index = 0; index < items.length; index += 1) {
+    const item = items[index];
+    if (
+      item !== undefined &&
+      item.kind === 'file' &&
+      item.type.toLowerCase().startsWith('image/')
+    ) {
+      const file = item.getAsFile();
+      if (file !== null) {
+        return file;
+      }
+    }
+  }
+  return null;
+}
+
 export function getSafeBugReportIssueUrl(item: BugReportResource): string | null {
   const url = item.github_issue_url;
   if (url === null || !url.startsWith('https://github.com/')) {

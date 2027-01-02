@@ -11,6 +11,7 @@ import {
 import {
   BugReportForm,
 } from '@/features/bug-report/components/bug-report-form';
+import { BugReportScreenshotField } from '@/features/bug-report/components/bug-report-screenshot-field';
 import { BugReportListFilter } from '@/features/bug-report/components/bug-report-list-filter';
 import {
   BUG_REPORT_STATUS_FILTER_OPTIONS,
@@ -35,7 +36,9 @@ import {
   type BugReportResource,
 } from '@/features/bug-report/types/schema';
 import {
+  extractClipboardImageFile,
   formatBugReportDate,
+  formatBugReportFileSize,
   getBugReportCategoryLabel,
   getBugReportStatusMeta,
   getSafeBugReportIssueUrl,
@@ -69,9 +72,17 @@ describe('bug-report validation helpers', () => {
         validateBugReportFields({
           title: 'Tombol simpan rusak',
           description: 'Saat menekan simpan, halaman tidak berubah.',
+          category: 'ui',
         }),
       ),
     ).toBe(false);
+    const missingCategory = validateBugReportFields({
+      title: 'Tombol simpan rusak',
+      description: 'Saat menekan simpan, halaman tidak berubah.',
+      category: '',
+    });
+    expect(missingCategory.category).toBe('Pilih kategori bug terlebih dahulu.');
+    expect(hasBugReportFormErrors(missingCategory)).toBe(true);
   });
 
   test('rejects short, long, and empty fields with Indonesian messages', () => {
@@ -261,11 +272,44 @@ describe('bug-report formatters', () => {
     expect(getBugReportCategoryLabel('ui')).toBe('Tampilan / UI');
     expect(getBugReportCategoryLabel('chat')).toBe('Chat AI');
     expect(formatBugReportDate('bukan-tanggal')).toBe('bukan-tanggal');
+    expect(formatBugReportFileSize(0)).toBe('0 B');
+    expect(formatBugReportFileSize(512)).toBe('512 B');
+    expect(formatBugReportFileSize(2048)).toBe('2 KB');
+    expect(formatBugReportFileSize(Math.round(1.5 * 1024 * 1024))).toBe('1,5 MB');
+    expect(formatBugReportFileSize(5 * 1024 * 1024)).toBe('5 MB');
+  });
+});
+
+describe('bug-report clipboard paste extraction', () => {
+  test('extracts image files and ignores non-image pastes', () => {
+    const pastedPng = new File(['png'], 'paste.png', { type: 'image/png' });
+    expect(extractClipboardImageFile(null)).toBeNull();
+    expect(extractClipboardImageFile({ items: [] })).toBeNull();
+    expect(
+      extractClipboardImageFile({
+        items: [
+          { kind: 'string', type: 'text/plain', getAsFile: () => null },
+          {
+            kind: 'file',
+            type: 'application/pdf',
+            getAsFile: () => new File(['pdf'], 'doc.pdf', { type: 'application/pdf' }),
+          },
+        ],
+      }),
+    ).toBeNull();
+    expect(
+      extractClipboardImageFile({
+        items: [
+          { kind: 'string', type: 'text/plain', getAsFile: () => null },
+          { kind: 'file', type: 'image/png', getAsFile: () => pastedPng },
+        ],
+      }),
+    ).toBe(pastedPng);
   });
 });
 
 describe('bug-report components', () => {
-  test('renders the form with accessible labels, category field, and public repo notice', () => {
+  test('renders the form with accessible labels, required empty category, disabled submit, and dropzone', () => {
     const html = renderToStaticMarkup(
       createElement(BugReportForm, {
         activeWorkspaceId: 'ws-1',
@@ -278,10 +322,48 @@ describe('bug-report components', () => {
     expect(html).toContain('for="bug-report-screenshot"');
     expect(html).toContain('accept="image/png,image/jpeg,image/webp"');
     expect(html).toContain('Pilih gambar screenshot');
+    expect(html).toContain('Ctrl+V');
     expect(html).toContain('bug-report-category');
+    expect(html).toContain('Pilih kategori bug');
+    expect(html).toContain('Wajib dipilih sebelum mengirim laporan.');
+    expect(html).toContain('disabled=""');
     expect(html).toContain('issue publik');
     expect(html).toContain('Kirim laporan bug');
     expect(html).not.toContain('—');
+  });
+
+  test('renders screenshot field selected and error states cleanly', () => {
+    const file = new File([new Uint8Array(Math.round(1.5 * 1024 * 1024))], 'tangkapan.png', {
+      type: 'image/png',
+    });
+    const selectedHtml = renderToStaticMarkup(
+      createElement(BugReportScreenshotField, {
+        screenshot: file,
+        screenshotError: null,
+        onScreenshotChange: () => undefined,
+        onScreenshotRemove: () => undefined,
+      }),
+    );
+    expect(selectedHtml).toContain('tangkapan.png');
+    expect(selectedHtml).toContain('1,5 MB');
+    expect(selectedHtml).toContain('Perbesar pratinjau tangkapan.png');
+    expect(selectedHtml).toContain('Pratinjau');
+    expect(selectedHtml).toContain('Ganti');
+    expect(selectedHtml).toContain('Hapus');
+    expect(selectedHtml).toContain('min-h-11');
+    expect(selectedHtml).not.toContain('—');
+
+    const errorHtml = renderToStaticMarkup(
+      createElement(BugReportScreenshotField, {
+        screenshot: null,
+        screenshotError: 'Ukuran lampiran screenshot maksimal 5 MB.',
+        onScreenshotChange: () => undefined,
+        onScreenshotRemove: () => undefined,
+      }),
+    );
+    expect(errorHtml).toContain('role="alert"');
+    expect(errorHtml).toContain('Ukuran lampiran screenshot maksimal 5 MB.');
+    expect(errorHtml).toContain('bg-destructive-soft');
   });
 
   test('renders list, empty, loading, and error states', () => {

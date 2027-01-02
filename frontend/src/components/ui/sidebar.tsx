@@ -31,6 +31,53 @@ const SIDEBAR_WIDTH_MOBILE = "18rem"
 const SIDEBAR_WIDTH_ICON = "3rem"
 const SIDEBAR_KEYBOARD_SHORTCUT = "b"
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object"
+}
+
+function isEditableShortcutTarget(target: EventTarget | null): boolean {
+  let current: unknown = target
+  while (isRecord(current)) {
+    if (typeof current.tagName === "string") {
+      const tag = current.tagName.toLowerCase()
+      if (tag === "input" || tag === "textarea" || tag === "select") {
+        return true
+      }
+      if (current.isContentEditable === true) {
+        return true
+      }
+      if (
+        typeof current.getAttribute === "function" &&
+        current.getAttribute("contenteditable") === "true"
+      ) {
+        return true
+      }
+      if (
+        typeof current.closest === "function" &&
+        current.closest('[contenteditable="true"], .ProseMirror') !== null
+      ) {
+        return true
+      }
+      return false
+    }
+    current = current.parentElement
+  }
+  return false
+}
+
+function shouldToggleSidebarFromKeyEvent(
+  event: Pick<KeyboardEvent, "key" | "shiftKey" | "metaKey" | "ctrlKey" | "target">
+): boolean {
+  if (
+    !event.shiftKey ||
+    event.key.toLowerCase() !== SIDEBAR_KEYBOARD_SHORTCUT ||
+    (!event.metaKey && !event.ctrlKey)
+  ) {
+    return false
+  }
+  return !isEditableShortcutTarget(event.target)
+}
+
 type SidebarContextProps = {
   state: "expanded" | "collapsed"
   open: boolean
@@ -99,10 +146,7 @@ function SidebarProvider({
   // Adds a keyboard shortcut to toggle the sidebar.
   React.useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (
-        event.key === SIDEBAR_KEYBOARD_SHORTCUT &&
-        (event.metaKey || event.ctrlKey)
-      ) {
+      if (shouldToggleSidebarFromKeyEvent(event)) {
         event.preventDefault()
         toggleSidebar()
       }
@@ -701,5 +745,6 @@ export {
   SidebarRail,
   SidebarSeparator,
   SidebarTrigger,
+  shouldToggleSidebarFromKeyEvent,
   useSidebar,
 }
