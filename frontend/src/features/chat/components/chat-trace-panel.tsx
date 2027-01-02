@@ -5,6 +5,7 @@ import {
   Loader2Icon,
   SquareIcon,
 } from 'lucide-react';
+import { CodeBlock, CodeBlockContent } from '@/components/ui/code-block';
 import {
   Trace,
   TraceCollapsible,
@@ -15,6 +16,7 @@ import {
   TraceLine,
   TraceTitle,
 } from '@/components/ui/trace';
+import { ChatTraceReasoning } from '@/features/chat/components/chat-trace-reasoning';
 import { ChatTraceTaskPlan } from '@/features/chat/components/chat-trace-task-plan';
 import { useChatTraceExpansion } from '@/features/chat/hooks/useChatTraceExpansion';
 import {
@@ -125,6 +127,63 @@ function formatSafeStepSummary(summary: Record<string, unknown> | null): string 
     return summary.error.trim();
   }
   return null;
+}
+
+function TraceStepItem({
+  step,
+  runCancelled,
+}: {
+  readonly step: ChatTraceStep;
+  readonly runCancelled: boolean;
+}) {
+  const durationLabel = formatLatencyMs(step.latencyMs);
+  const stepStatus =
+    step.status === 'running'
+      ? 'running'
+      : step.status === 'failed'
+        ? 'error'
+        : undefined;
+  const errorText =
+    step.errorMessage !== null && step.errorMessage.trim() !== ''
+      ? step.errorMessage.trim()
+      : null;
+  const summaryText = errorText === null ? formatSafeStepSummary(step.resultSummary) : null;
+  const line = (
+    <TraceLine status={stepStatus} className="text-xs">
+      <TraceIcon>
+        <StepIcon status={step.status} runCancelled={runCancelled} />
+      </TraceIcon>
+      <TraceTitle>{getToolStepLabel(step.toolName, step.status)}</TraceTitle>
+      {durationLabel !== null ? (
+        <TraceDescription className="text-xs">{durationLabel}</TraceDescription>
+      ) : null}
+    </TraceLine>
+  );
+
+  if (errorText === null && summaryText === null) {
+    return line;
+  }
+
+  return (
+    <TraceCollapsible defaultOpen={errorText !== null}>
+      <TraceCollapsibleTrigger className="min-h-11 py-0.5 text-xs sm:min-h-7">
+        {line}
+      </TraceCollapsibleTrigger>
+      <TraceCollapsibleContent className="mt-1 mb-0.5 pl-3 text-xs">
+        {errorText !== null ? (
+          <CodeBlock variant="destructive" size="sm">
+            <CodeBlockContent wrap className="text-xs">
+              {errorText}
+            </CodeBlockContent>
+          </CodeBlock>
+        ) : (
+          <p className="text-xs leading-relaxed break-words text-muted-foreground">
+            {summaryText}
+          </p>
+        )}
+      </TraceCollapsibleContent>
+    </TraceCollapsible>
+  );
 }
 
 export function ChatCancelledDivider() {
@@ -255,11 +314,7 @@ export function ChatTracePanel({
                   </TraceTitle>
                 </TraceLine>
               ) : (
-                <TraceLine status="pending">
-                  <TraceTitle className="text-xs">
-                    Menyiapkan konteks operasional...
-                  </TraceTitle>
-                </TraceLine>
+                <ChatTraceReasoning entries={[]} isActive={isRunning} />
               )
             ) : (
               timelineGroups.map((group) => (
@@ -267,50 +322,20 @@ export function ChatTracePanel({
                   key={`step-group-${group.stepNumber}`}
                   className="flex flex-col gap-1.5"
                 >
-                  {group.reasoning.map((entry, idx) => (
-                    <div
-                      key={`reasoning-${entry.step_number}-${idx}`}
-                      className="rounded-md border border-border/60 bg-muted/50 px-2.5 py-1.5 text-xs text-muted-foreground"
-                    >
-                      <p className="whitespace-pre-wrap break-words leading-relaxed">
-                        {entry.text}
-                      </p>
-                    </div>
+                  {group.reasoning.length > 0 ? (
+                    <ChatTraceReasoning
+                      entries={group.reasoning}
+                      isActive={isRunning && group.steps.length === 0}
+                      defaultOpen
+                    />
+                  ) : null}
+                  {group.steps.map((step) => (
+                    <TraceStepItem
+                      key={step.id}
+                      step={step}
+                      runCancelled={isCancelled}
+                    />
                   ))}
-                  {group.steps.map((step) => {
-                    const durationLabel = formatLatencyMs(step.latencyMs);
-                    const stepStatus =
-                      step.status === 'running'
-                        ? 'running'
-                        : step.status === 'failed'
-                          ? 'error'
-                          : undefined;
-                    return (
-                      <div key={step.id} className="flex flex-col gap-0.5">
-                        <TraceLine status={stepStatus} className="text-xs">
-                          <TraceIcon>
-                            <StepIcon status={step.status} runCancelled={isCancelled} />
-                          </TraceIcon>
-                          <TraceTitle>
-                            {getToolStepLabel(step.toolName, step.status)}
-                          </TraceTitle>
-                          {durationLabel !== null ? (
-                            <TraceDescription className="text-xs">
-                              {durationLabel}
-                            </TraceDescription>
-                          ) : null}
-                        </TraceLine>
-                        {step.errorMessage !== null ? (
-                          <p className="pl-6 text-xs text-destructive">{step.errorMessage}</p>
-                        ) : (() => {
-                          const summaryText = formatSafeStepSummary(step.resultSummary);
-                          return summaryText !== null ? (
-                            <p className="pl-6 text-[11px] text-muted-foreground">{summaryText}</p>
-                          ) : null;
-                        })()}
-                      </div>
-                    );
-                  })}
                 </div>
               ))
             )}
