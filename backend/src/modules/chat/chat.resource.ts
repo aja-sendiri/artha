@@ -22,6 +22,7 @@ export interface ConversationResource {
   readonly title: string | null;
   readonly status: 'active' | 'archived';
   readonly mode: AgentMode;
+  readonly pinned_at: string | null;
   readonly created_at: string;
   readonly updated_at: string;
 }
@@ -129,6 +130,7 @@ export function toConversationResource(row: ConversationRecord): ConversationRes
     title: row.title,
     status: row.status,
     mode: row.mode ?? 'manual',
+    pinned_at: row.pinned_at ?? null,
     created_at: row.created_at,
     updated_at: row.updated_at,
   };

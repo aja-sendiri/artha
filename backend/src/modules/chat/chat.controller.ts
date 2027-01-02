@@ -18,6 +18,7 @@ import {
   parseCreateConversationRequest,
   parseEnqueueMessageRequest,
   parseListConversationsLimit,
+  parsePinConversationRequest,
   parseRenameConversationRequest,
   parseRewindConversationRequest,
   parseRunIdParam,
@@ -35,12 +36,14 @@ import {
   cancelAgentRun,
   createConversation,
   defaultChatRepository,
+  deleteConversation,
   deleteWorkspaceActionPolicy,
   enqueueMessageRun,
   getConversationDetail,
   getRunDetail,
   listConversations,
   listWorkspaceActionPolicies,
+  pinConversation,
   renameConversation,
   requireRunForEvents,
   rewindConversation,
@@ -122,6 +125,41 @@ export function createChatHandlers(deps: ChatControllerDeps = {}) {
         c,
         toConversationResource(updated),
         'Judul percakapan diperbarui',
+      );
+    },
+
+    async handlePinConversation(
+      c: Context<{ Variables: WorkspaceVariables }>,
+    ): Promise<Response> {
+      const user = c.get('user');
+      const workspaceId = c.get('workspaceId');
+      const conversationId = parseConversationIdParam(c);
+      const input = await parsePinConversationRequest(c);
+      const updated = await pinConversation(
+        conversationId,
+        user.id,
+        workspaceId,
+        input.pinned,
+        repo,
+      );
+      return successResponse(
+        c,
+        toConversationResource(updated),
+        input.pinned ? 'Percakapan disematkan' : 'Semat percakapan dilepas',
+      );
+    },
+
+    async handleDeleteConversation(
+      c: Context<{ Variables: WorkspaceVariables }>,
+    ): Promise<Response> {
+      const user = c.get('user');
+      const workspaceId = c.get('workspaceId');
+      const conversationId = parseConversationIdParam(c);
+      await deleteConversation(conversationId, user.id, workspaceId, repo);
+      return successResponse(
+        c,
+        { deleted: true, id: conversationId },
+        'Percakapan dihapus',
       );
     },
 

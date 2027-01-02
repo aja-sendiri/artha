@@ -7,10 +7,12 @@ import { createBunSqlExecutor } from '../../jobs/postgres-job-queue.js';
 import { getSupabaseAdmin } from '../../lib/supabase.js';
 import type {
   ChatRepository,
+  ConversationRecord,
   EnqueueMessageDto,
   EnqueueMessageResult,
 } from './chat.dto.js';
 import { attachContextFilesToMessages } from './chat-attachments.helper.js';
+import { deleteConversationInTransaction } from './chat-delete.transactions.js';
 import { listDraftStatusesByIdsFromSupabase } from './chat-draft-status.helper.js';
 import { rewindConversationInTransaction } from './chat-rewind.transactions.js';
 import {
@@ -30,17 +32,20 @@ import {
   enqueueMessageRunInTransaction,
 } from './chat.transactions.js';
 
+function parseConversationRow(data: unknown): ConversationRecord {
+  const parsed = conversationRowSchema.safeParse(data);
+  if (!parsed.success) {
+    throw new AppException(500, 'Database row for conversations failed validation.');
+  }
+  return parsed.data;
+}
+
 export const defaultChatRepository: ChatRepository = {
   async createConversation(userId, workspaceId, title) {
     const supabase = getSupabaseAdmin();
     const { data, error } = await supabase
       .from('conversations')
-      .insert({
-        user_id: userId,
-        workspace_id: workspaceId,
-        title,
-        status: 'active',
-      })
+      .insert({ user_id: userId, workspace_id: workspaceId, title, status: 'active' })
       .select(CONVERSATION_COLUMNS)
       .single();
 
@@ -48,11 +53,7 @@ export const defaultChatRepository: ChatRepository = {
       throw new AppException(500, 'Failed to create conversation.');
     }
 
-    const parsed = conversationRowSchema.safeParse(data);
-    if (!parsed.success) {
-      throw new AppException(500, 'Database row for conversations failed validation.');
-    }
-    return parsed.data;
+    return parseConversationRow(data);
   },
 
   async listConversations(userId, workspaceId, limit) {
@@ -62,6 +63,7 @@ export const defaultChatRepository: ChatRepository = {
       .select(CONVERSATION_COLUMNS)
       .eq('user_id', userId)
       .eq('workspace_id', workspaceId)
+      .order('pinned_at', { ascending: false, nullsFirst: false })
       .order('updated_at', { ascending: false })
       .limit(limit);
 
@@ -93,16 +95,11 @@ export const defaultChatRepository: ChatRepository = {
       return null;
     }
 
-    const parsed = conversationRowSchema.safeParse(data);
-    if (!parsed.success) {
-      throw new AppException(500, 'Database row for conversations failed validation.');
-    }
-    return parsed.data;
+    return parseConversationRow(data);
   },
 
   async renameConversation(id, userId, workspaceId, title) {
-    const sql = getJobSqlClient();
-    const executor = createBunSqlExecutor(sql);
+    const executor = createBunSqlExecutor(getJobSqlClient());
     const rows = await executor.query(
       `update public.conversations
        set title = $1,
@@ -114,14 +111,27 @@ export const defaultChatRepository: ChatRepository = {
        returning ${CONVERSATION_COLUMNS}`,
       [title, id, userId, workspaceId],
     );
-    if (rows[0] === undefined) {
-      return null;
-    }
-    const parsed = conversationRowSchema.safeParse(rows[0]);
-    if (!parsed.success) {
-      throw new AppException(500, 'Database row for conversations failed validation.');
-    }
-    return parsed.data;
+    return rows[0] === undefined ? null : parseConversationRow(rows[0]);
+  },
+
+  async pinConversation(id, userId, workspaceId, pinned) {
+    const executor = createBunSqlExecutor(getJobSqlClient());
+    const rows = await executor.query(
+      `update public.conversations
+       set pinned_at = case when $1::boolean then now() else null end
+       where id = $2
+         and user_id = $3
+         and workspace_id = $4
+       returning ${CONVERSATION_COLUMNS}`,
+      [pinned, id, userId, workspaceId],
+    );
+    return rows[0] === undefined ? null : parseConversationRow(rows[0]);
+  },
+
+  async deleteConversation(id, userId, workspaceId) {
+    return getJobSqlClient().begin(async (tx) =>
+      deleteConversationInTransaction(createBunSqlExecutor(tx), id, userId, workspaceId),
+    );
   },
 
   async rewindConversation(id, messageId, userId, workspaceId) {
