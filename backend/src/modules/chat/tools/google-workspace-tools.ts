@@ -191,14 +191,14 @@ export function createGoogleWorkspaceReadTools(deps: GoogleWorkspaceToolsDeps) {
         };
       } catch (error: unknown) {
         if (error instanceof GoogleDriveAccessError) {
-          await deps.filesRepo.updateSyncState(linked.id, deps.userId, {
+          await deps.filesRepo.updateSyncState(linked.id, deps.userId, deps.workspaceId, {
             sync_status: 'access_revoked',
             last_sync_error: error.message,
           });
           return { ok: false, error: error.message };
         }
         if (error instanceof GoogleDriveNotFoundError) {
-          await deps.filesRepo.updateSyncState(linked.id, deps.userId, {
+          await deps.filesRepo.updateSyncState(linked.id, deps.userId, deps.workspaceId, {
             sync_status: 'not_found',
             last_sync_error: error.message,
           });
@@ -244,14 +244,14 @@ export function createGoogleWorkspaceReadTools(deps: GoogleWorkspaceToolsDeps) {
         };
       } catch (error: unknown) {
         if (error instanceof GoogleDriveAccessError) {
-          await deps.filesRepo.updateSyncState(linked.id, deps.userId, {
+          await deps.filesRepo.updateSyncState(linked.id, deps.userId, deps.workspaceId, {
             sync_status: 'access_revoked',
             last_sync_error: error.message,
           });
           return { ok: false, error: error.message };
         }
         if (error instanceof GoogleDriveNotFoundError) {
-          await deps.filesRepo.updateSyncState(linked.id, deps.userId, {
+          await deps.filesRepo.updateSyncState(linked.id, deps.userId, deps.workspaceId, {
             sync_status: 'not_found',
             last_sync_error: error.message,
           });

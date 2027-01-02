@@ -105,6 +105,18 @@ function makeDetailRepo(options: {
             decision_note: 'Harga tidak cocok',
             secret: 'do-not-expose',
             storage_path: 'internal/path',
+            refresh_token: 'ref-secret',
+            access_token: 'acc-secret',
+            chat_id: '987654',
+            previous: {
+              total_amount: '500000.00',
+              payload: {
+                session_id: 'sess-1',
+                message_id: 'msg-1',
+                agent_run_id: 'run-1',
+                reference_no: 'PO-01',
+              },
+            },
           },
           created_at: '2026-12-23T02:00:00.000Z',
         },
@@ -134,7 +146,15 @@ describe('approvals detail enrichment', () => {
       signed_url: 'https://storage.example.test/signed/faktur-kopi.pdf?token=abc',
     });
     expect('storage_path' in (resource.context_file ?? {})).toBe(false);
-    expect(resource.audit_trail[0]?.metadata).toEqual({ decision_note: 'Harga tidak cocok' });
+    expect(resource.audit_trail[0]?.metadata).toEqual({
+      decision_note: 'Harga tidak cocok',
+      previous: {
+        total_amount: '500000.00',
+        payload: {
+          reference_no: 'PO-01',
+        },
+      },
+    });
   });
 
   test('omits cross-workspace relations and tolerates createSignedUrl failure gracefully', async () => {

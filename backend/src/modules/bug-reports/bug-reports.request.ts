@@ -42,7 +42,7 @@ const pageUrlSchema = optionalContextSchema.pipe(
       (value) =>
         value.startsWith('http://') ||
         value.startsWith('https://') ||
-        value.startsWith('/'),
+        (value.startsWith('/') && !value.startsWith('//') && !value.includes('\\')),
       'URL atau path halaman tidak valid.',
     )
     .nullable(),

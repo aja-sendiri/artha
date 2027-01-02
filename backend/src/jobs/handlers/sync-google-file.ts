@@ -113,7 +113,7 @@ export function createSyncGoogleFileJobHandler(
       connection.needs_reconnect ||
       !hasOnlyDriveFileWorkspaceScope(connection.granted_scopes)
     ) {
-      await filesRepo.updateSyncState(record.id, userId, {
+      await filesRepo.updateSyncState(record.id, userId, workspaceId, {
         sync_status: 'access_revoked',
         last_sync_error: 'Koneksi Google Workspace terputus atau perlu dihubungkan ulang.',
       });
@@ -128,13 +128,13 @@ export function createSyncGoogleFileJobHandler(
     } catch (error: unknown) {
       if (error instanceof GoogleWorkspaceReconnectError) {
         await connRepo.markReconnectRequired(userId, error.message);
-        await filesRepo.updateSyncState(record.id, userId, {
+        await filesRepo.updateSyncState(record.id, userId, workspaceId, {
           sync_status: 'access_revoked',
           last_sync_error: error.message,
         });
         return;
       }
-      await filesRepo.updateSyncState(record.id, userId, {
+      await filesRepo.updateSyncState(record.id, userId, workspaceId, {
         sync_status: 'error',
         last_sync_error: sanitizeJobError(error, 200),
       });
@@ -147,7 +147,7 @@ export function createSyncGoogleFileJobHandler(
       const meta = await drive.getFileMetadata(accessToken, record.external_file_id);
       const spec = resolveExportSpec(meta.mimeType, meta.name);
       if (spec === null) {
-        await filesRepo.updateSyncState(record.id, userId, {
+        await filesRepo.updateSyncState(record.id, userId, workspaceId, {
           sync_status: 'error',
           last_sync_error: 'Tipe file Google Drive belum didukung.',
         });
@@ -233,7 +233,7 @@ export function createSyncGoogleFileJobHandler(
 
       const syncedAt = now().toISOString();
       try {
-        await filesRepo.updateSyncState(record.id, userId, {
+        await filesRepo.updateSyncState(record.id, userId, workspaceId, {
           context_file_id: contextFileId,
           file_name: meta.name,
           web_view_link: meta.webViewLink,
@@ -276,27 +276,27 @@ export function createSyncGoogleFileJobHandler(
     } catch (error: unknown) {
       if (error instanceof GoogleWorkspaceReconnectError) {
         await connRepo.markReconnectRequired(userId, error.message);
-        await filesRepo.updateSyncState(record.id, userId, {
+        await filesRepo.updateSyncState(record.id, userId, workspaceId, {
           sync_status: 'access_revoked',
           last_sync_error: error.message,
         });
         return;
       }
       if (error instanceof GoogleDriveAccessError) {
-        await filesRepo.updateSyncState(record.id, userId, {
+        await filesRepo.updateSyncState(record.id, userId, workspaceId, {
           sync_status: 'access_revoked',
           last_sync_error: error.message,
         });
         return;
       }
       if (error instanceof GoogleDriveNotFoundError) {
-        await filesRepo.updateSyncState(record.id, userId, {
+        await filesRepo.updateSyncState(record.id, userId, workspaceId, {
           sync_status: 'not_found',
           last_sync_error: error.message,
         });
         return;
       }
-      await filesRepo.updateSyncState(record.id, userId, {
+      await filesRepo.updateSyncState(record.id, userId, workspaceId, {
         sync_status: 'error',
         last_sync_error: sanitizeJobError(error, 200),
       });

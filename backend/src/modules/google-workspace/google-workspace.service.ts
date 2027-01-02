@@ -434,7 +434,7 @@ export async function triggerGoogleDriveFileSync(
     workspace_id: workspaceId,
   });
   if (!alreadyQueued) {
-    await filesRepo.updateSyncState(file.id, userId, {
+    await filesRepo.updateSyncState(file.id, userId, workspaceId, {
       sync_status: 'pending',
       last_sync_error: null,
     });

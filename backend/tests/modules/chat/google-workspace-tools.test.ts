@@ -78,7 +78,8 @@ function makeFilesRepo(
       if (file === null) throw new Error('missing');
       return file;
     },
-    async updateSyncState(_id, _userId, patch) {
+    async updateSyncState(_id, _userId, workspaceId, patch) {
+      expect(workspaceId).toBe('ws-1');
       onStatus?.(patch.sync_status);
       return file === null ? null : { ...file, sync_status: patch.sync_status };
     },

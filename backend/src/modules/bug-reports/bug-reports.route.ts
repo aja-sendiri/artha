@@ -1,7 +1,7 @@
 import { Hono, type MiddlewareHandler } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { AppException } from '../../exceptions/app-exception.js';
-import { requireAuth, type AuthVariables } from '../../middleware/auth.js';
+import { requireAuth, requireAuthStrict, type AuthVariables } from '../../middleware/auth.js';
 import { requireWorkspace, type WorkspaceVariables } from '../../middleware/workspace.js';
 import {
   createBugReportsHandlers,
@@ -11,6 +11,7 @@ import { MAX_BUG_REPORT_SCREENSHOT_BYTES } from './bug-reports.dto.js';
 
 export interface BugReportsRouterOptions extends BugReportsControllerDeps {
   readonly authMiddleware?: MiddlewareHandler<{ Variables: AuthVariables }> | undefined;
+  readonly strictAuthMiddleware?: MiddlewareHandler<{ Variables: AuthVariables }> | undefined;
   readonly workspaceMiddleware?: MiddlewareHandler<{ Variables: WorkspaceVariables }> | undefined;
 }
 
@@ -19,15 +20,15 @@ export function createBugReportsRouter(
 ): Hono<{ Variables: WorkspaceVariables }> {
   const router = new Hono<{ Variables: WorkspaceVariables }>();
   const auth = options.authMiddleware ?? requireAuth;
+  const strictAuth = options.strictAuthMiddleware ?? options.authMiddleware ?? requireAuthStrict;
   const workspace = options.workspaceMiddleware ?? requireWorkspace;
   const handlers = createBugReportsHandlers(options);
 
-  router.use('*', auth);
-  router.use('*', workspace);
-
-  router.get('/', handlers.handleListBugReports);
+  router.get('/', auth, workspace, handlers.handleListBugReports);
   router.post(
     '/',
+    strictAuth,
+    workspace,
     bodyLimit({
       maxSize: MAX_BUG_REPORT_SCREENSHOT_BYTES + 1024 * 1024,
       onError: () => {
@@ -36,8 +37,8 @@ export function createBugReportsRouter(
     }),
     handlers.handleCreateBugReport,
   );
-  router.get('/:id/screenshot', handlers.handleDownloadBugReportScreenshot);
-  router.post('/:id/retry', handlers.handleRetryBugReport);
+  router.get('/:id/screenshot', auth, workspace, handlers.handleDownloadBugReportScreenshot);
+  router.post('/:id/retry', strictAuth, workspace, handlers.handleRetryBugReport);
 
   return router;
 }

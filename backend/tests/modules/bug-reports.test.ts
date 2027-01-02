@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { Hono, type MiddlewareHandler } from 'hono';
 import { AppException } from '../../src/exceptions/app-exception.js';
 import { errorHandler } from '../../src/middleware/error-handler.js';
-import type { AuthVariables } from '../../src/middleware/auth.js';
+import { requireAuth, requireAuthStrict, type AuthVariables } from '../../src/middleware/auth.js';
 import type { WorkspaceVariables } from '../../src/middleware/workspace.js';
 import type {
   BugReportRecord,
@@ -10,7 +10,10 @@ import type {
   CreateBugReportInputDto,
   ListBugReportsQueryDto,
 } from '../../src/modules/bug-reports/bug-reports.dto.js';
-import { createBugReportsRouter } from '../../src/modules/bug-reports/bug-reports.route.js';
+import {
+  bugReportsRoute,
+  createBugReportsRouter,
+} from '../../src/modules/bug-reports/bug-reports.route.js';
 import { createBugReport, listBugReports } from '../../src/modules/bug-reports/bug-reports.service.js';
 
 const USER_A = '11111111-1111-4111-8111-111111111111';
@@ -735,5 +738,97 @@ describe('bug-reports route', () => {
       }),
     });
     expect(badUrl.status).toBe(400);
+
+    for (const unsafePageUrl of ['//evil.com', '/\\evil.com', '/chat\\foo']) {
+      const unsafeRes = await app.request('/api/bug-reports', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: 'Judul valid',
+          description: 'Deskripsi yang cukup panjang.',
+          page_url: unsafePageUrl,
+        }),
+      });
+      expect(unsafeRes.status).toBe(400);
+    }
+
+    const relativeRes = await app.request('/api/bug-reports', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        title: 'Judul valid relatif',
+        description: 'Deskripsi yang cukup panjang.',
+        page_url: '/approvals',
+      }),
+    });
+    expect(relativeRes.status).toBe(201);
+    expect((await relativeRes.json()).data.page_url).toBe('/approvals');
+  });
+
+  test('uses requireAuthStrict on mutation routes and requireAuth on read routes', async () => {
+    for (const [method, path] of [
+      ['POST', '/'],
+      ['POST', '/:id/retry'],
+    ] as const) {
+      const handlers = bugReportsRoute.routes
+        .filter((route) => route.method === method && route.path === path)
+        .map((route) => route.handler);
+      expect(handlers).toContain(requireAuthStrict);
+      expect(handlers).not.toContain(requireAuth);
+    }
+
+    for (const [method, path] of [
+      ['GET', '/'],
+      ['GET', '/:id/screenshot'],
+    ] as const) {
+      const handlers = bugReportsRoute.routes
+        .filter((route) => route.method === method && route.path === path)
+        .map((route) => route.handler);
+      expect(handlers).toContain(requireAuth);
+      expect(handlers).not.toContain(requireAuthStrict);
+    }
+
+    const calls: string[] = [];
+    const repo = createInMemoryRepo();
+    const router = createBugReportsRouter({
+      repo,
+      enqueueSync: async (payload) => payload,
+      authMiddleware: async (c, next) => {
+        calls.push('auth');
+        c.set('user', { id: USER_A, email: 'test@example.com', role: 'authenticated' });
+        await next();
+      },
+      strictAuthMiddleware: async (c, next) => {
+        calls.push('strictAuth');
+        c.set('user', { id: USER_A, email: 'test@example.com', role: 'authenticated' });
+        await next();
+      },
+      workspaceMiddleware: async (c, next) => {
+        calls.push('workspace');
+        c.set('workspaceId', WS_A);
+        await next();
+      },
+    });
+    const probe = new Hono();
+    probe.onError(errorHandler);
+    probe.route('/api/bug-reports', router);
+
+    expect((await probe.request('/api/bug-reports')).status).toBe(200);
+    expect(calls).toEqual(['auth', 'workspace']);
+
+    calls.length = 0;
+    expect(
+      (
+        await probe.request('/api/bug-reports', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            title: 'Tombol tidak aktif',
+            description: 'Deskripsi yang cukup panjang.',
+          }),
+        })
+      ).status,
+    ).toBe(201);
+    expect(calls).toEqual(['strictAuth', 'workspace']);
   });
 });

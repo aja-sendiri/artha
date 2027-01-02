@@ -9,7 +9,12 @@ import type {
 } from '../../src/modules/auth/auth.dto.js';
 import { updateProfileSchema } from '../../src/modules/auth/auth.request.js';
 import { toProfileResource, toSessionResource } from '../../src/modules/auth/auth.resource.js';
-import { getProfile, recordLogout, updateProfile } from '../../src/modules/auth/auth.service.js';
+import {
+  getProfile,
+  recordLogout,
+  throwSanitizedAuthDbError,
+  updateProfile,
+} from '../../src/modules/auth/auth.service.js';
 
 function makeProfileRow(overrides: Partial<ProfileRowDto> = {}): ProfileRowDto {
   return {
@@ -208,6 +213,40 @@ describe('auth module', () => {
       },
     ]);
     expect(signedOutTokens).toEqual(['jwt-token-abc']);
+  });
+
+  test('throwSanitizedAuthDbError hides raw database details', () => {
+    const originalConsoleError = console.error;
+    const captured: string[] = [];
+    console.error = (...args: unknown[]) => {
+      captured.push(args.map(String).join(' '));
+    };
+    try {
+      let caught: unknown;
+      try {
+        throwSanitizedAuthDbError(
+          'findProfileById',
+          {
+            code: '42P01',
+            message: 'relation "profiles" postgres://admin:pass@host/db does not exist',
+          },
+          'Gagal memuat profil pengguna.',
+        );
+      } catch (error: unknown) {
+        caught = error;
+      }
+      expect(caught).toBeInstanceOf(AppException);
+      if (caught instanceof AppException) {
+        expect(caught.statusCode).toBe(500);
+        expect(caught.message).toBe('Gagal memuat profil pengguna.');
+        expect(caught.message).not.toContain('profiles');
+        expect(caught.message).not.toContain('postgres://');
+      }
+      expect(captured[0]).toContain('42P01');
+      expect(captured[0]).not.toContain('postgres://');
+    } finally {
+      console.error = originalConsoleError;
+    }
   });
 
   test('routes reject missing or malformed Bearer token with 401 envelope', async () => {

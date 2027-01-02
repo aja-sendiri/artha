@@ -113,7 +113,8 @@ describe('sync_google_file job handler', () => {
       async upsert() {
         return record;
       },
-      async updateSyncState(_id, _userId, patch) {
+      async updateSyncState(_id, _userId, workspaceId, patch) {
+        expect(workspaceId).toBe(WS_ID);
         lastStatus = patch.sync_status;
         return { ...record, sync_status: patch.sync_status };
       },
@@ -244,7 +245,8 @@ describe('sync_google_file job handler', () => {
         async upsert() {
           return record;
         },
-        async updateSyncState(_id, _userId, patch) {
+        async updateSyncState(_id, _userId, workspaceId, patch) {
+          expect(workspaceId).toBe(WS_ID);
           lastStatus = patch.sync_status;
           return record;
         },
@@ -345,7 +347,8 @@ describe('sync_google_file job handler', () => {
         async findByExternalId() { return record; },
         async findByContextFileId() { return record; },
         async upsert() { return record; },
-        async updateSyncState(_id, _userId, patch) {
+        async updateSyncState(_id, _userId, workspaceId, patch) {
+          expect(workspaceId).toBe(WS_ID);
           lastStatus = patch.sync_status;
           return record;
         },
@@ -424,7 +427,8 @@ describe('sync_google_file job handler', () => {
         async findByExternalId() { return record; },
         async findByContextFileId() { return null; },
         async upsert() { return record; },
-        async updateSyncState(_id, _userId, patch) {
+        async updateSyncState(_id, _userId, workspaceId, patch) {
+          expect(workspaceId).toBe(WS_ID);
           if (patch.sync_status === 'synced') {
             throw new Error('db down');
           }
