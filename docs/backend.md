@@ -131,6 +131,8 @@ Routes mount under `/api` in [backend/src/app.ts](../backend/src/app.ts) (`corsM
 | `DATABASE_URL` | `src/cli/lib/db.ts`, `src/jobs/job-queue.ts` | Postgres Session pooler URI (port `5432`) for migrations, transactional outbox, and worker. The shared pool allows 15 clients, so each API or worker process opens at most 2 and releases idle ones after 30 seconds |
 | `AUTH_VERIFY_MODE` | `src/config/env.ts` | `claims` (default) or `strict` |
 | `APP_ENCRYPTION_KEY` | `src/config/env.ts` | Optional 32-byte key (64-char hex or canonical base64) |
+| `RESEND_API_KEY` | `src/config/env.ts`, `src/lib/mailer.ts` | Optional Resend API key used for outbound emails when no connected Gmail sender is provided; takes precedence over `GMAIL_USER` / `GMAIL_APP_PASSWORD` SMTP (server-only) |
+| `RESEND_FROM_EMAIL` | `src/config/env.ts`, `src/lib/mailer.ts` | Sender email address for Resend API deliveries (default `notifications@tryartha.biz.id`) |
 | `GMAIL_USER` | `src/config/env.ts`, `src/lib/mailer.ts` | Gmail address used as the sender for `send_email` jobs |
 | `GMAIL_APP_PASSWORD` | `src/config/env.ts`, `src/lib/mailer.ts` | Google App Password for `GMAIL_USER` (server-only, requires 2-Step Verification) |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | `src/config/env.ts`, `src/lib/google-oauth.ts` | OAuth web client for Gmail, Google Workspace (`drive.file`), and Google Calendar (`calendar.events.owned`, `calendar.calendarlist.readonly`) (server-only, also needs `APP_ENCRYPTION_KEY`); authorized redirect URIs are `<FRONTEND_URL>/settings/gmail`, `<FRONTEND_URL>/settings/integrations/google`, and `<FRONTEND_URL>/settings/integrations/google-calendar` |
