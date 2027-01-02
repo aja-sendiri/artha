@@ -148,6 +148,7 @@ export function validateBugReportScreenshot(file: File | null): string | null {
 export interface BugReportFormErrors {
   readonly title?: string | undefined;
   readonly description?: string | undefined;
+  readonly category?: string | undefined;
 }
 
 export function isBugReportResource(value: unknown): value is BugReportResource {
@@ -181,10 +182,11 @@ export function readBugReportContext(): {
 export function validateBugReportFields(input: {
   readonly title: string;
   readonly description: string;
+  readonly category?: BugReportCategory | '';
 }): BugReportFormErrors {
   const title = input.title.trim();
   const description = input.description.trim();
-  const errors: { title?: string; description?: string } = {};
+  const errors: { title?: string; description?: string; category?: string } = {};
 
   if (title.length < BUG_TITLE_MIN) {
     errors.title = `Judul bug minimal ${BUG_TITLE_MIN} karakter.`;
@@ -198,9 +200,17 @@ export function validateBugReportFields(input: {
     errors.description = `Deskripsi bug maksimal ${BUG_DESCRIPTION_MAX} karakter.`;
   }
 
+  if (input.category === '') {
+    errors.category = 'Pilih kategori bug terlebih dahulu.';
+  }
+
   return errors;
 }
 
 export function hasBugReportFormErrors(errors: BugReportFormErrors): boolean {
-  return errors.title !== undefined || errors.description !== undefined;
+  return (
+    errors.title !== undefined ||
+    errors.description !== undefined ||
+    errors.category !== undefined
+  );
 }

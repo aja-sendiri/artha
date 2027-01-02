@@ -21,6 +21,7 @@ import {
   EmptyTitle,
 } from '@/components/ui/empty';
 import { Skeleton } from '@/components/ui/skeleton';
+import { BugScreenshotPreviewDialog } from '@/features/bug-report/components/bug-screenshot-preview-dialog';
 import type { BugReportResource } from '@/features/bug-report/types/schema';
 import {
   formatBugReportDate,
@@ -188,35 +189,38 @@ export function BugReportList({ items, onRetry, onOpenScreenshot }: BugReportLis
   const [openingScreenshotId, setOpeningScreenshotId] = useState<string | null>(null);
   const [screenshotErrorId, setScreenshotErrorId] = useState<string | null>(null);
   const [screenshotError, setScreenshotError] = useState<string | null>(null);
+  const [previewScreenshot, setPreviewScreenshot] = useState<{
+    readonly url: string;
+    readonly fileName: string;
+    readonly fileSizeBytes: number;
+  } | null>(null);
   const retryingRef = useRef<string | null>(null);
   const openingScreenshotRef = useRef<string | null>(null);
 
-  async function handleOpenScreenshot(id: string): Promise<void> {
-    if (openingScreenshotRef.current !== null || onOpenScreenshot === undefined) {
+  async function handleOpenScreenshot(report: BugReportResource): Promise<void> {
+    if (
+      openingScreenshotRef.current !== null ||
+      onOpenScreenshot === undefined ||
+      report.screenshot === null
+    ) {
       return;
     }
-    const placeholder =
-      typeof window === 'undefined' ? null : window.open('', '_blank');
-    if (placeholder !== null) {
-      placeholder.opener = null;
-    }
-    openingScreenshotRef.current = id;
-    setOpeningScreenshotId(id);
+    openingScreenshotRef.current = report.id;
+    setOpeningScreenshotId(report.id);
     setScreenshotErrorId(null);
     setScreenshotError(null);
-    const result = await onOpenScreenshot(id);
+    const result = await onOpenScreenshot(report.id);
     openingScreenshotRef.current = null;
     setOpeningScreenshotId(null);
     if (result.ok && result.url !== undefined) {
-      if (placeholder !== null) {
-        placeholder.location.href = result.url;
-      } else if (typeof window !== 'undefined') {
-        window.open(result.url, '_blank', 'noopener,noreferrer');
-      }
+      setPreviewScreenshot({
+        url: result.url,
+        fileName: report.screenshot.file_name,
+        fileSizeBytes: report.screenshot.file_size,
+      });
       return;
     }
-    placeholder?.close();
-    setScreenshotErrorId(id);
+    setScreenshotErrorId(report.id);
     setScreenshotError(result.error ?? 'Gagal membuka lampiran screenshot.');
   }
   const activeRetryingId =
@@ -242,108 +246,122 @@ export function BugReportList({ items, onRetry, onOpenScreenshot }: BugReportLis
   }
 
   return (
-    <ul className="flex flex-col gap-3">
-      {items.map((report) => {
-        const statusMeta = getBugReportStatusMeta(report.status);
-        const issueUrl = getSafeBugReportIssueUrl(report);
-        const canRetry = report.status === 'failed' && report.github_issue_url === null && onRetry !== undefined;
-        const isRetrying = activeRetryingId === report.id;
-        return (
-          <li key={report.id}>
-            <article className="flex flex-col gap-2 rounded-xl border border-border bg-card p-4">
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <p className="text-xs font-medium text-muted-foreground">
-                    {report.code} · {formatBugReportDate(report.created_at)}
+    <>
+      <ul className="flex flex-col gap-3">
+        {items.map((report) => {
+          const statusMeta = getBugReportStatusMeta(report.status);
+          const issueUrl = getSafeBugReportIssueUrl(report);
+          const canRetry = report.status === 'failed' && report.github_issue_url === null && onRetry !== undefined;
+          const isRetrying = activeRetryingId === report.id;
+          return (
+            <li key={report.id}>
+              <article className="flex flex-col gap-2 rounded-xl border border-border bg-card p-4">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-xs font-medium text-muted-foreground">
+                      {report.code} · {formatBugReportDate(report.created_at)}
+                    </p>
+                    <h3 className="break-words text-sm font-semibold text-foreground">
+                      {report.title}
+                    </h3>
+                  </div>
+                  <Badge variant={statusMeta.variant} className="shrink-0">
+                    {statusMeta.label}
+                  </Badge>
+                </div>
+                <p className="text-xs font-medium text-muted-foreground">
+                  Kategori: {getBugReportCategoryLabel(report.category)}
+                </p>
+                <BugReportDescription description={report.description} />
+                {report.error_message !== null ? (
+                  <p className="text-xs text-destructive-soft-foreground">{report.error_message}</p>
+                ) : null}
+                {retryErrorId === report.id && retryError !== null ? (
+                  <p role="alert" className="text-xs text-destructive-soft-foreground">
+                    {retryError}
                   </p>
-                  <h3 className="break-words text-sm font-semibold text-foreground">
-                    {report.title}
-                  </h3>
+                ) : null}
+                {screenshotErrorId === report.id && screenshotError !== null ? (
+                  <p role="alert" className="text-xs text-destructive-soft-foreground">
+                    {screenshotError}
+                  </p>
+                ) : null}
+                <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                  <span className="min-w-0 break-all">ID permintaan: {report.request_id}</span>
+                  {report.page_url !== null ? (
+                    <span className="min-w-0 break-all">Halaman: {report.page_url}</span>
+                  ) : null}
+                  {report.screenshot !== null && onOpenScreenshot !== undefined ? (
+                    <button
+                      type="button"
+                      onClick={() => void handleOpenScreenshot(report)}
+                      disabled={openingScreenshotId !== null}
+                      className="inline-flex min-h-11 min-w-0 max-w-full cursor-pointer items-center gap-1 text-left font-medium text-primary underline-offset-4 hover:text-primary/80 focus-visible:rounded-xs focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60 sm:min-h-0"
+                    >
+                      {openingScreenshotId === report.id ? (
+                        <Loader2Icon className="size-3.5 shrink-0 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+                      ) : (
+                        <ImageIcon className="size-3.5 shrink-0" aria-hidden="true" />
+                      )}
+                      <span className="min-w-0 truncate">
+                        {openingScreenshotId === report.id
+                          ? 'Membuka lampiran...'
+                          : `Lihat lampiran (${report.screenshot.file_name})`}
+                      </span>
+                    </button>
+                  ) : null}
+                  {issueUrl !== null ? (
+                    <a
+                      href={issueUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex min-h-11 items-center gap-1 font-medium text-primary underline underline-offset-4 hover:text-primary/80 focus-visible:rounded-xs focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none sm:min-h-0"
+                    >
+                      <span>
+                        Issue GitHub
+                        {report.github_issue_number !== null
+                          ? ` #${report.github_issue_number}`
+                          : ''}
+                      </span>
+                      <ExternalLinkIcon className="size-3.5 shrink-0" aria-hidden="true" />
+                    </a>
+                  ) : null}
                 </div>
-                <Badge variant={statusMeta.variant} className="shrink-0">
-                  {statusMeta.label}
-                </Badge>
-              </div>
-              <p className="text-xs font-medium text-muted-foreground">
-                Kategori: {getBugReportCategoryLabel(report.category)}
-              </p>
-              <BugReportDescription description={report.description} />
-              {report.error_message !== null ? (
-                <p className="text-xs text-destructive-soft-foreground">{report.error_message}</p>
-              ) : null}
-              {retryErrorId === report.id && retryError !== null ? (
-                <p role="alert" className="text-xs text-destructive-soft-foreground">
-                  {retryError}
-                </p>
-              ) : null}
-              {screenshotErrorId === report.id && screenshotError !== null ? (
-                <p role="alert" className="text-xs text-destructive-soft-foreground">
-                  {screenshotError}
-                </p>
-              ) : null}
-              <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                <span className="min-w-0 break-all">ID permintaan: {report.request_id}</span>
-                {report.page_url !== null ? (
-                  <span className="min-w-0 break-all">Halaman: {report.page_url}</span>
+                {canRetry ? (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={isRetrying || activeRetryingId !== null}
+                      onClick={() => void handleRetry(report.id)}
+                      className="min-h-11 cursor-pointer disabled:pointer-events-auto disabled:cursor-not-allowed sm:min-h-9"
+                    >
+                      <RotateCcwIcon
+                        className={isRetrying ? 'size-3.5 animate-spin motion-reduce:animate-none' : 'size-3.5'}
+                        aria-hidden="true"
+                      />
+                      {isRetrying ? 'Mengirim ulang...' : 'Kirim ulang'}
+                    </Button>
+                  </div>
                 ) : null}
-                {report.screenshot !== null && onOpenScreenshot !== undefined ? (
-                  <button
-                    type="button"
-                    onClick={() => void handleOpenScreenshot(report.id)}
-                    disabled={openingScreenshotId !== null}
-                    className="inline-flex min-h-11 min-w-0 max-w-full cursor-pointer items-center gap-1 text-left font-medium text-primary underline-offset-4 hover:text-primary/80 focus-visible:rounded-xs focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60 sm:min-h-0"
-                  >
-                    {openingScreenshotId === report.id ? (
-                      <Loader2Icon className="size-3.5 shrink-0 animate-spin motion-reduce:animate-none" aria-hidden="true" />
-                    ) : (
-                      <ImageIcon className="size-3.5 shrink-0" aria-hidden="true" />
-                    )}
-                    <span className="min-w-0 truncate">
-                      {openingScreenshotId === report.id
-                        ? 'Membuka lampiran...'
-                        : `Lihat lampiran (${report.screenshot.file_name})`}
-                    </span>
-                  </button>
-                ) : null}
-                {issueUrl !== null ? (
-                  <a
-                    href={issueUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex min-h-11 items-center gap-1 font-medium text-primary underline underline-offset-4 hover:text-primary/80 focus-visible:rounded-xs focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none sm:min-h-0"
-                  >
-                    <span>
-                      Issue GitHub
-                      {report.github_issue_number !== null
-                        ? ` #${report.github_issue_number}`
-                        : ''}
-                    </span>
-                    <ExternalLinkIcon className="size-3.5 shrink-0" aria-hidden="true" />
-                  </a>
-                ) : null}
-              </div>
-              {canRetry ? (
-                <div className="flex flex-wrap items-center gap-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={isRetrying || activeRetryingId !== null}
-                    onClick={() => void handleRetry(report.id)}
-                    className="min-h-11 cursor-pointer disabled:pointer-events-auto disabled:cursor-not-allowed sm:min-h-9"
-                  >
-                    <RotateCcwIcon
-                      className={isRetrying ? 'size-3.5 animate-spin motion-reduce:animate-none' : 'size-3.5'}
-                      aria-hidden="true"
-                    />
-                    {isRetrying ? 'Mengirim ulang...' : 'Kirim ulang'}
-                  </Button>
-                </div>
-              ) : null}
-            </article>
-          </li>
-        );
-      })}
-    </ul>
+              </article>
+            </li>
+          );
+        })}
+      </ul>
+      <BugScreenshotPreviewDialog
+        open={previewScreenshot !== null}
+        onOpenChange={(open) => {
+          if (!open) {
+            setPreviewScreenshot(null);
+          }
+        }}
+        src={previewScreenshot?.url ?? null}
+        fileName={previewScreenshot?.fileName ?? 'screenshot'}
+        fileSizeBytes={previewScreenshot?.fileSizeBytes}
+        downloadUrl={previewScreenshot?.url ?? null}
+      />
+    </>
   );
 }

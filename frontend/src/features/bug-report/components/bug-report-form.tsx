@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { BugIcon, CheckCircle2Icon, ImageUpIcon, InfoIcon, XIcon } from 'lucide-react';
+import { useEffect, useRef, useState, type ClipboardEvent } from 'react';
+import { BugIcon, CheckCircle2Icon, InfoIcon } from 'lucide-react';
 import { FieldLabel } from '@/components/custom/field-label';
 import { RichTextMessageField } from '@/components/custom/rich-text-message-field';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -19,49 +19,22 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { BugReportScreenshotField } from '@/features/bug-report/components/bug-report-screenshot-field';
 import type { UseBugReportFormParams } from '@/features/bug-report/hooks/useBugReportForm';
 import { useBugReportForm } from '@/features/bug-report/hooks/useBugReportForm';
 import {
   BUG_CATEGORY_OPTIONS,
   BUG_PAGE_OPTIONS,
-  BUG_SCREENSHOT_ACCEPT,
-  BUG_SCREENSHOT_MAX_BYTES,
 } from '@/features/bug-report/types/schema';
+import { extractClipboardImageFile } from '@/features/bug-report/utils/bug-report-formatters';
 
 export type BugReportFormProps = UseBugReportFormParams;
 
 export function BugReportForm(params: BugReportFormProps) {
   const form = useBugReportForm(params);
   const successAlertRef = useRef<HTMLDivElement | null>(null);
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const [failedPreviewKey, setFailedPreviewKey] = useState<string | null>(null);
-
-  const screenshotKey =
-    form.screenshot === null
-      ? null
-      : `${form.screenshot.name}:${form.screenshot.size}:${form.screenshot.lastModified}`;
-  const failedPreview = screenshotKey !== null && failedPreviewKey === screenshotKey;
-  const previewUrl = useMemo(() => {
-    if (form.screenshot === null) {
-      return null;
-    }
-    try {
-      return typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function'
-        ? URL.createObjectURL(form.screenshot)
-        : null;
-    } catch {
-      return null;
-    }
-  }, [form.screenshot]);
-
-  useEffect(() => {
-    if (previewUrl === null) {
-      return;
-    }
-    return () => {
-      URL.revokeObjectURL(previewUrl);
-    };
-  }, [previewUrl]);
+  const [isCategoryMenuOpen, setIsCategoryMenuOpen] = useState(false);
+  const isFormDisabled = form.isSaving || params.isRefreshing;
 
   useEffect(() => {
     if (form.lastCreated === null) {
@@ -70,6 +43,18 @@ export function BugReportForm(params: BugReportFormProps) {
     successAlertRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     successAlertRef.current?.focus({ preventScroll: true });
   }, [form.lastCreated]);
+
+  function handleFormPaste(event: ClipboardEvent<HTMLFormElement>): void {
+    if (isFormDisabled) {
+      return;
+    }
+    const imageFile = extractClipboardImageFile(event.clipboardData);
+    if (imageFile === null) {
+      return;
+    }
+    event.preventDefault();
+    form.handleScreenshotChange(imageFile);
+  }
 
   return (
     <Card className="rounded-xl border-border bg-card">
@@ -86,6 +71,7 @@ export function BugReportForm(params: BugReportFormProps) {
       <CardContent>
         <form
           onSubmit={(event) => void form.handleSubmit(event)}
+          onPaste={handleFormPaste}
           noValidate
           className="flex flex-col gap-4"
         >
@@ -180,9 +166,17 @@ export function BugReportForm(params: BugReportFormProps) {
           </div>
 
           <div className="grid gap-1.5">
-            <FieldLabel htmlFor="bug-report-category">Kategori bug</FieldLabel>
+            <FieldLabel htmlFor="bug-report-category" required>
+              Kategori bug
+            </FieldLabel>
             <Select
               value={form.category}
+              onOpenChange={(open) => {
+                setIsCategoryMenuOpen(open);
+                if (!open) {
+                  form.handleCategoryBlur();
+                }
+              }}
               onValueChange={(value) => {
                 const matched = BUG_CATEGORY_OPTIONS.find((option) => option.value === value);
                 if (matched !== undefined) {
@@ -190,10 +184,28 @@ export function BugReportForm(params: BugReportFormProps) {
                 }
               }}
             >
-              <SelectTrigger id="bug-report-category" className="min-h-11 w-full sm:min-h-9">
-                <SelectValue />
+              <SelectTrigger
+                id="bug-report-category"
+                onBlur={() => {
+                  if (!isCategoryMenuOpen) {
+                    form.handleCategoryBlur();
+                  }
+                }}
+                aria-invalid={form.categoryError !== null}
+                aria-describedby={
+                  form.categoryError !== null
+                    ? 'bug-report-category-error'
+                    : 'bug-report-category-hint'
+                }
+                className="min-h-11 w-full sm:min-h-9"
+              >
+                <SelectValue placeholder="Pilih kategori bug" />
               </SelectTrigger>
-              <SelectContent>
+              <SelectContent
+                position="popper"
+                sideOffset={4}
+                className="max-h-60 w-(--radix-select-trigger-width)"
+              >
                 {BUG_CATEGORY_OPTIONS.map((option) => (
                   <SelectItem key={option.value} value={option.value}>
                     {option.label}
@@ -201,9 +213,19 @@ export function BugReportForm(params: BugReportFormProps) {
                 ))}
               </SelectContent>
             </Select>
-            <p className="text-xs text-muted-foreground">
-              Pilih area yang paling dekat dengan kendala yang Anda alami.
-            </p>
+            {form.categoryError !== null ? (
+              <p
+                id="bug-report-category-error"
+                role="alert"
+                className="text-xs font-medium text-destructive"
+              >
+                {form.categoryError}
+              </p>
+            ) : (
+              <p id="bug-report-category-hint" className="text-xs text-muted-foreground">
+                Wajib dipilih sebelum mengirim laporan.
+              </p>
+            )}
           </div>
 
           <div className="grid gap-1.5">
@@ -215,7 +237,11 @@ export function BugReportForm(params: BugReportFormProps) {
               <SelectTrigger id="bug-report-page" className="min-h-11 w-full sm:min-h-9">
                 <SelectValue />
               </SelectTrigger>
-              <SelectContent>
+              <SelectContent
+                position="popper"
+                sideOffset={4}
+                className="max-h-60 w-(--radix-select-trigger-width)"
+              >
                 {BUG_PAGE_OPTIONS.map((option) => (
                   <SelectItem key={option.value} value={option.value}>
                     {option.label}
@@ -239,80 +265,13 @@ export function BugReportForm(params: BugReportFormProps) {
             </p>
           </div>
 
-          <div className="grid gap-1.5">
-            <FieldLabel htmlFor="bug-report-screenshot">Lampiran screenshot (opsional)</FieldLabel>
-            <input
-              id="bug-report-screenshot"
-              ref={fileInputRef}
-              type="file"
-              accept={BUG_SCREENSHOT_ACCEPT}
-              onChange={(event) => {
-                const file = event.target.files?.[0] ?? null;
-                form.handleScreenshotChange(file);
-                event.target.value = '';
-              }}
-              aria-invalid={form.screenshotError !== null}
-              aria-describedby={
-                form.screenshotError !== null ? 'bug-report-screenshot-error' : 'bug-report-screenshot-hint'
-              }
-              className="sr-only"
-            />
-            {form.screenshot === null ? (
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => fileInputRef.current?.click()}
-                className="min-h-11 w-full cursor-pointer sm:w-auto sm:min-h-9"
-              >
-                <ImageUpIcon className="size-4" aria-hidden="true" />
-                Pilih gambar screenshot
-              </Button>
-            ) : (
-              <div className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-muted/40 p-2">
-                {previewUrl !== null && !failedPreview ? (
-                  <img
-                    src={previewUrl}
-                    alt={`Pratinjau lampiran ${form.screenshot.name}`}
-                    onError={() => setFailedPreviewKey(screenshotKey)}
-                    className="size-16 rounded-md border border-border object-cover"
-                  />
-                ) : null}
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium text-foreground">
-                    {form.screenshot.name}
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    {(form.screenshot.size / 1024).toFixed(0)} KB
-                  </p>
-                </div>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={form.handleScreenshotRemove}
-                  aria-label={`Hapus lampiran ${form.screenshot.name}`}
-                  className="min-h-11 cursor-pointer sm:min-h-9"
-                >
-                  <XIcon className="size-4" aria-hidden="true" />
-                  Hapus
-                </Button>
-              </div>
-            )}
-            {form.screenshotError !== null ? (
-              <p
-                id="bug-report-screenshot-error"
-                role="alert"
-                className="text-xs font-medium text-destructive"
-              >
-                {form.screenshotError}
-              </p>
-            ) : (
-              <p id="bug-report-screenshot-hint" className="text-xs text-muted-foreground">
-                Format PNG, JPG, atau WebP, maksimal {Math.round(BUG_SCREENSHOT_MAX_BYTES / (1024 * 1024))} MB.
-                Lampiran ikut dilampirkan di email notifikasi ke tim developer.
-              </p>
-            )}
-          </div>
+          <BugReportScreenshotField
+            screenshot={form.screenshot}
+            screenshotError={form.screenshotError}
+            disabled={isFormDisabled}
+            onScreenshotChange={form.handleScreenshotChange}
+            onScreenshotRemove={form.handleScreenshotRemove}
+          />
 
           <p className="flex items-start gap-2 rounded-lg border border-border bg-muted/50 px-3 py-2 text-xs text-muted-foreground">
             <InfoIcon className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
@@ -325,7 +284,11 @@ export function BugReportForm(params: BugReportFormProps) {
           <div className="flex flex-wrap items-center justify-end gap-2">
             <Button
               type="submit"
-              disabled={params.activeWorkspaceId === null || form.isSaving || params.isRefreshing}
+              disabled={
+                params.activeWorkspaceId === null ||
+                form.category === '' ||
+                isFormDisabled
+              }
               className="min-h-11 w-full cursor-pointer disabled:pointer-events-auto disabled:cursor-not-allowed sm:w-auto sm:min-h-9"
             >
               {form.isSaving ? 'Mengirim laporan...' : 'Kirim laporan bug'}
