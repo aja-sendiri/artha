@@ -412,6 +412,48 @@ describe('conversation session management', () => {
     }
   });
 
+  test('summarizeToolResult scrubs secrets, newlines, and control chars across all draft tools without fallback text', () => {
+    const draftId = '77777777-7777-4777-8777-777777777777';
+    for (const toolName of DRAFT_TOOL_NAMES) {
+      const scrubbed = summarizeToolResult(toolName, {
+        ok: true,
+        draft_id: draftId,
+        action_type: 'google_doc_edit_text',
+        title: 'PO\tKopi\r\n\u202eBearer secret_tok_123',
+        summary: 'Edit\nPeringatan: https://docs.google.com/s?token=abc\u0007',
+        status: 'pending_review',
+        duplicate_warning: 'Mirip sk-1234567890abcdef\n\u0000',
+        message: 'Ok api_key=abc123\ngsk_1234567890abcdef',
+      });
+      expect(scrubbed.title).toBe('PO Kopi Bearer [redacted]');
+      expect(scrubbed.summary).toBe('Edit Peringatan: [url]');
+      expect(scrubbed.duplicate_warning).toBe('Mirip [redacted]');
+      expect(scrubbed.message).toBe('Ok api_key=[redacted] [redacted]');
+
+      const failed = summarizeToolResult(toolName, {
+        ok: false,
+        error: 'Gagal\r\npostgres://admin:pass@db.internal/app\u202e AIza1234567890abcdef',
+      });
+      expect(failed.error).toBe('Gagal [url] [redacted]');
+
+      const empty = summarizeToolResult(toolName, {
+        ok: true,
+        draft_id: draftId,
+        title: '',
+        summary: '   \r\n\t\u202e  ',
+        duplicate_warning: 'Job execution failed.',
+        error: '\u0000\u0007',
+        message: 'Job execution failed.',
+      });
+      expect(empty.title).toBeUndefined();
+      expect(empty.summary).toBeUndefined();
+      expect(empty.duplicate_warning).toBeNull();
+      expect(empty.error).toBeUndefined();
+      expect(empty.message).toBeUndefined();
+      expect(JSON.stringify(empty)).not.toContain('Job execution failed.');
+    }
+  });
+
   test('getConversationDetail hydrates draft_statuses for Google Calendar and Workspace draft tools', async () => {
     const gcalDraftId = '88888888-8888-4888-8888-888888888888';
     const docDraftId = '99999999-9999-4999-8999-999999999999';
