@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { approvalStatusSchema } from '@/features/approvals/types/schema';
 import { uploadContextFile } from '@/features/chat/api/uploadContextFile';
 import {
   type AgentMode,
@@ -299,7 +300,11 @@ export function useChat({
     onClearLiveAskUser: stream.clearLiveAskUser,
   });
 
-  const { renameItem: renameConversationItem } = conversationsState;
+  const {
+    renameItem: renameConversationItem,
+    pinItem: pinConversationItem,
+    deleteItem: deleteConversationItem,
+  } = conversationsState;
   const renameConversation = useCallback(
     async (conversationId: string, title: string) => {
       const updated = await renameConversationItem(conversationId, title);
@@ -313,6 +318,60 @@ export function useChat({
       );
     },
     [renameConversationItem],
+  );
+
+  const pinConversation = useCallback(
+    async (conversationId: string, pinned: boolean) => {
+      const updated = await pinConversationItem(conversationId, pinned);
+      if (updated === null) {
+        return;
+      }
+      setActiveConversationRef.current((prev) =>
+        prev?.id === conversationId
+          ? { ...prev, pinned_at: updated.pinned_at ?? null, updated_at: updated.updated_at }
+          : prev,
+      );
+    },
+    [pinConversationItem],
+  );
+
+  const deleteConversation = useCallback(
+    async (conversationId: string) => {
+      const deleted = await deleteConversationItem(conversationId);
+      if (deleted && conversationId === urlConversationId) {
+        startNewConversation();
+      }
+    },
+    [deleteConversationItem, startNewConversation, urlConversationId],
+  );
+
+  const { setDraftStatuses } = detail;
+  const updateDraftStatus = useCallback(
+    (draftId: string, nextStatus: string) => {
+      const trimmedId = draftId.trim();
+      const parsedStatus = approvalStatusSchema.safeParse(nextStatus);
+      if (trimmedId === '' || !parsedStatus.success) {
+        return;
+      }
+      const status = parsedStatus.data;
+      setDraftStatuses((prev) => {
+        const current = prev?.[trimmedId];
+        if (
+          current?.status === status &&
+          (status === 'failed' || (current.execution_error ?? null) === null)
+        ) {
+          return prev;
+        }
+        return {
+          ...prev,
+          [trimmedId]: {
+            status,
+            execution_error: null,
+          },
+        };
+      });
+    },
+    [setDraftStatuses],
   );
 
   const notifyDraftDecision = useCallback(() => {
@@ -361,6 +420,9 @@ export function useChat({
     selectConversation,
     startNewConversation,
     renameConversation,
+    pinConversation,
+    deleteConversation,
+    updateDraftStatus,
     answerAskUser,
     dismissAskUser: askUserState.dismissAskUser,
     skipAskUser: askUserState.skipAskUser,
