@@ -46,3 +46,19 @@ export function createSupabaseUserClient(accessToken: string): SupabaseClient {
     },
   });
 }
+
+export function createSupabaseAnonClient(): SupabaseClient {
+  if (env.supabaseUrl === '' || env.supabaseAnonKey === '') {
+    throw new AppException(
+      500,
+      'Supabase user client configuration missing. Set SUPABASE_URL and SUPABASE_ANON_KEY in backend/.env.',
+    );
+  }
+
+  return createClient(env.supabaseUrl, env.supabaseAnonKey, {
+    auth: {
+      autoRefreshToken: false,
+      persistSession: false,
+    },
+  });
+}

@@ -40,6 +40,28 @@ export interface SessionResource {
   readonly role: string;
 }
 
+export interface AuthConfigResource {
+  readonly no_login_mode: boolean;
+}
+
+export interface DemoSessionDto {
+  readonly access_token: string;
+  readonly refresh_token: string;
+  readonly expires_in: number;
+  readonly expires_at: number | null;
+}
+
+export interface DemoSessionResource {
+  readonly access_token: string;
+  readonly refresh_token: string;
+  readonly expires_in: number;
+  readonly expires_at: number | null;
+}
+
+export interface DemoAuthProvider {
+  signInWithPassword(email: string, password: string): Promise<DemoSessionDto>;
+}
+
 export interface AuthAuditLogInputDto {
   readonly user_id: string;
   readonly entity_type: string;

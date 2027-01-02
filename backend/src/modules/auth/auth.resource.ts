@@ -1,5 +1,12 @@
 import type { AuthenticatedUser } from '../../middleware/auth.js';
-import type { ProfileResource, ProfileRowDto, SessionResource } from './auth.dto.js';
+import type {
+  AuthConfigResource,
+  DemoSessionDto,
+  DemoSessionResource,
+  ProfileResource,
+  ProfileRowDto,
+  SessionResource,
+} from './auth.dto.js';
 
 export function toProfileResource(row: ProfileRowDto): ProfileResource {
   return {
@@ -19,5 +26,20 @@ export function toSessionResource(user: AuthenticatedUser): SessionResource {
     id: user.id,
     email: user.email,
     role: user.role,
+  };
+}
+
+export function toAuthConfigResource(noLoginMode: boolean): AuthConfigResource {
+  return {
+    no_login_mode: noLoginMode,
+  };
+}
+
+export function toDemoSessionResource(session: DemoSessionDto): DemoSessionResource {
+  return {
+    access_token: session.access_token,
+    refresh_token: session.refresh_token,
+    expires_in: session.expires_in,
+    expires_at: session.expires_at,
   };
 }

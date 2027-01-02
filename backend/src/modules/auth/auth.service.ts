@@ -1,11 +1,18 @@
 import { z } from 'zod';
-import { env } from '../../config/env.js';
+import { env, type EnvConfig } from '../../config/env.js';
 import { AppException } from '../../exceptions/app-exception.js';
-import { createSupabaseUserClient, getSupabaseAdmin } from '../../lib/supabase.js';
+import {
+  createSupabaseAnonClient,
+  createSupabaseUserClient,
+  getSupabaseAdmin,
+} from '../../lib/supabase.js';
 import { ensureDefaultWorkspace } from '../workspaces/workspaces.service.js';
 import type {
   AuthAuditLogInputDto,
+  AuthConfigResource,
   AuthRepository,
+  DemoAuthProvider,
+  DemoSessionDto,
   ProfileRowDto,
   ProfileUpdatePayloadDto,
   UpdateProfileDto,
@@ -171,6 +178,54 @@ export async function updateProfile(
   });
 
   return profile;
+}
+
+export const supabaseDemoAuthProvider: DemoAuthProvider = {
+  async signInWithPassword(email: string, password: string): Promise<DemoSessionDto> {
+    const supabase = createSupabaseAnonClient();
+    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+
+    if (error !== null || data.session === null) {
+      console.error(
+        JSON.stringify({
+          scope: 'auth_demo',
+          operation: 'signInWithPassword',
+          code: error?.code ?? 'missing_session',
+        }),
+      );
+      throw new AppException(502, 'Gagal membuat sesi demo. Coba lagi nanti.');
+    }
+
+    return {
+      access_token: data.session.access_token,
+      refresh_token: data.session.refresh_token,
+      expires_in: data.session.expires_in,
+      expires_at: data.session.expires_at ?? null,
+    };
+  },
+};
+
+export function getAuthConfig(
+  config: Pick<EnvConfig, 'noLoginMode'> = env,
+): AuthConfigResource {
+  return {
+    no_login_mode: config.noLoginMode,
+  };
+}
+
+export async function createDemoSession(
+  provider: DemoAuthProvider = supabaseDemoAuthProvider,
+  config: Pick<EnvConfig, 'noLoginMode' | 'demoUserEmail' | 'demoUserPassword'> = env,
+): Promise<DemoSessionDto> {
+  if (!config.noLoginMode) {
+    throw new AppException(404, 'Route not found');
+  }
+
+  if (config.demoUserEmail === '' || config.demoUserPassword.trim() === '') {
+    throw new AppException(503, 'Demo login is not configured on this server.');
+  }
+
+  return provider.signInWithPassword(config.demoUserEmail, config.demoUserPassword);
 }
 
 export async function recordLogout(
