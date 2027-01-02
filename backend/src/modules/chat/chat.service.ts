@@ -1,21 +1,23 @@
-import { z } from 'zod';
-import { env } from '../../config/env.js';
+import type {
+  AgentRunRecord,
+  AgentRunStatus,
+} from './agent/agent.dto.js';
+import { extractDraftIdsFromToolCalls } from './chat-draft-status.helper.js';
 import { AppException } from '../../exceptions/app-exception.js';
 import type { JobQueue } from '../../jobs/job-queue.dto.js';
 import { getJobQueue } from '../../jobs/job-queue.js';
 import type { ApprovalActionType } from '../approvals/approvals.dto.js';
-import type {
-  AgentRunEventRecord,
-  AgentRunRecord,
-  AgentRunStatus,
-  ToolCallRecord,
-} from './agent/agent.dto.js';
-import { sanitizeReasoningText } from './agent/run-orchestrator.helpers.js';
+import { env } from '../../config/env.js';
 import type {
   ActionPolicyRepository,
   WorkspaceActionPolicyRecord,
 } from './chat-policies.dto.js';
 import { defaultActionPolicyRepository } from './chat-policies.repository.js';
+import {
+  extractHitMaxStepsFromEvents,
+  extractReasoningStepsFromEvents,
+  extractTaskPlanFromEvents,
+} from './chat-run-events.helper.js';
 import type {
   ChatRepository,
   ConversationDetailRecord,
@@ -23,9 +25,14 @@ import type {
   EnqueueMessageDto,
   EnqueueMessageResult,
   RunDetailRecord,
-  RunReasoningStep,
 } from './chat.dto.js';
 import { defaultChatRepository } from './chat.repository.js';
+
+export {
+  extractHitMaxStepsFromEvents,
+  extractReasoningStepsFromEvents,
+  extractTaskPlanFromEvents,
+} from './chat-run-events.helper.js';
 
 export { defaultChatRepository } from './chat.repository.js';
 export {
@@ -61,6 +68,38 @@ export async function renameConversation(
   return updated;
 }
 
+export async function pinConversation(
+  conversationId: string,
+  userId: string,
+  workspaceId: string,
+  pinned: boolean,
+  repo: ChatRepository = defaultChatRepository,
+): Promise<ConversationRecord> {
+  if (repo.pinConversation === undefined) {
+    throw new AppException(500, 'Pin conversation is not configured.');
+  }
+  const updated = await repo.pinConversation(conversationId, userId, workspaceId, pinned);
+  if (updated === null) {
+    throw new AppException(404, 'Percakapan tidak ditemukan.');
+  }
+  return updated;
+}
+
+export async function deleteConversation(
+  conversationId: string,
+  userId: string,
+  workspaceId: string,
+  repo: ChatRepository = defaultChatRepository,
+): Promise<void> {
+  if (repo.deleteConversation === undefined) {
+    throw new AppException(500, 'Delete conversation is not configured.');
+  }
+  const deleted = await repo.deleteConversation(conversationId, userId, workspaceId);
+  if (!deleted) {
+    throw new AppException(404, 'Percakapan tidak ditemukan.');
+  }
+}
+
 export async function rewindConversation(
   conversationId: string,
   messageId: string,
@@ -81,35 +120,6 @@ export async function listConversations(
   repo: ChatRepository = defaultChatRepository,
 ): Promise<ConversationRecord[]> {
   return repo.listConversations(userId, workspaceId, limit);
-}
-
-const DRAFT_TOOL_NAMES = new Set([
-  'create_action_draft',
-  'draft_google_sheet_create',
-  'draft_google_sheet_append_rows',
-  'draft_google_sheet_update_range',
-  'draft_google_doc_create',
-  'draft_google_doc_edit_text',
-  'draft_google_calendar_event_create',
-  'draft_google_calendar_event_update',
-]);
-
-function extractDraftIdsFromToolCalls(toolCalls: readonly ToolCallRecord[]): string[] {
-  const seen = new Set<string>();
-  for (const toolCall of toolCalls) {
-    if (!DRAFT_TOOL_NAMES.has(toolCall.tool_name) || toolCall.status !== 'completed') {
-      continue;
-    }
-    const rawId = toolCall.result_summary?.draft_id;
-    if (typeof rawId !== 'string') {
-      continue;
-    }
-    const trimmed = rawId.trim();
-    if (z.uuid().safeParse(trimmed).success) {
-      seen.add(trimmed);
-    }
-  }
-  return Array.from(seen);
 }
 
 export async function getConversationDetail(
@@ -136,6 +146,8 @@ export async function getConversationDetail(
       latestRun: null,
       latestRunToolCalls: [],
       latestRunReasoningSteps: [],
+      latestRunTaskPlan: null,
+      latestRunHitMaxSteps: false,
       draftStatuses: {},
     };
   }
@@ -145,6 +157,8 @@ export async function getConversationDetail(
     repo.listRunEventsAfter(latestRun.id, userId, workspaceId, 0, 200),
   ]);
   const latestRunReasoningSteps = extractReasoningStepsFromEvents(events);
+  const latestRunTaskPlan = extractTaskPlanFromEvents(events);
+  const latestRunHitMaxSteps = extractHitMaxStepsFromEvents(events);
   const draftIds = extractDraftIdsFromToolCalls(toolCalls);
   const draftStatuses =
     draftIds.length > 0 && repo.listDraftStatusesByIds !== undefined
@@ -157,6 +171,8 @@ export async function getConversationDetail(
     latestRun,
     latestRunToolCalls: toolCalls,
     latestRunReasoningSteps,
+    latestRunTaskPlan,
+    latestRunHitMaxSteps,
     draftStatuses,
   };
 }
@@ -229,34 +245,6 @@ export async function enqueueMessageRun(
   return repo.enqueueMessageRunAtomic(userId, workspaceId, input, queue, resolvedLimits);
 }
 
-export function extractReasoningStepsFromEvents(
-  events: readonly AgentRunEventRecord[],
-): RunReasoningStep[] {
-  const byStep = new Map<number, string>();
-  for (const event of events) {
-    if (event.event_type !== 'step_completed') {
-      continue;
-    }
-    const rawStep = event.payload.step_number;
-    const rawReasoning = event.payload.reasoning;
-    if (
-      typeof rawStep !== 'number' ||
-      !Number.isInteger(rawStep) ||
-      rawStep < 1 ||
-      typeof rawReasoning !== 'string'
-    ) {
-      continue;
-    }
-    const sanitized = sanitizeReasoningText(rawReasoning, 500);
-    if (sanitized !== null) {
-      byStep.set(rawStep, sanitized);
-    }
-  }
-  return Array.from(byStep.entries())
-    .sort(([a], [b]) => a - b)
-    .map(([step_number, text]) => ({ step_number, text }));
-}
-
 export async function getRunDetail(
   runId: string,
   userId: string,
@@ -273,7 +261,9 @@ export async function getRunDetail(
     repo.listRunEventsAfter(runId, userId, workspaceId, 0, 200),
   ]);
   const reasoningSteps = extractReasoningStepsFromEvents(events);
-  return { run, toolCalls, reasoningSteps };
+  const taskPlan = extractTaskPlanFromEvents(events);
+  const hitMaxSteps = extractHitMaxStepsFromEvents(events);
+  return { run, toolCalls, reasoningSteps, taskPlan, hitMaxSteps };
 }
 
 export async function cancelAgentRun(

@@ -115,7 +115,7 @@ function resolveHttpFallbackMessage(response: Response, defaultMessage: string):
 function normalizeRequestPath(path: string): string {
   const trimmed = path.trim();
   if (trimmed === '' || trimmed.startsWith('//') || trimmed.includes('://')) {
-    throw new ApiError('Invalid API request path', 0, 'INVALID_PATH');
+    throw new ApiError('Jalur permintaan API tidak valid', 0, 'INVALID_PATH');
   }
 
   return trimmed.startsWith('/') ? trimmed : `/${trimmed}`;
@@ -245,7 +245,7 @@ export async function apiRequest<T>(
       }
 
       throw new ApiError(
-        resolveHttpFallbackMessage(response, 'Invalid JSON response from server'),
+        resolveHttpFallbackMessage(response, 'Respons JSON dari server tidak valid'),
         response.status,
         'INVALID_JSON',
       );
@@ -253,7 +253,7 @@ export async function apiRequest<T>(
 
     if (!isApiEnvelope(payload)) {
       throw new ApiError(
-        resolveHttpFallbackMessage(response, 'Invalid API response envelope'),
+        resolveHttpFallbackMessage(response, 'Format respons API tidak valid'),
         response.status,
         'INVALID_ENVELOPE',
       );

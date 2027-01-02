@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useMemo } from 'react';
 import {
   Sheet,
   SheetContent,
@@ -10,8 +10,8 @@ import { cn } from '@/lib/utils';
 import type { UseChatResult } from '@/features/chat/hooks/useChat';
 import { useChatComposerFeatures } from '@/features/chat/hooks/useChatComposerFeatures';
 import { useChatFileDrop } from '@/features/chat/hooks/useChatFileDrop';
-import { ChatAskUserCard } from '@/features/chat/components/chat-ask-user-card';
 import { ChatComposerMobile } from '@/features/chat/components/chat-composer-mobile';
+import { ChatDock } from '@/features/chat/components/chat-dock';
 import { ChatFileDropOverlay } from '@/features/chat/components/chat-file-drop-overlay';
 import { ChatHeaderMobile } from '@/features/chat/components/chat-header-mobile';
 import { ChatHistoryPanelMobile } from '@/features/chat/components/chat-history-panel-mobile';
@@ -45,8 +45,22 @@ export function ChatShellMobile({ chat }: ChatShellMobileProps) {
     void chat.stopRun();
   }, [chat]);
 
+  const retryLastPrompt = chat.retryLastPrompt;
+  const handleRetryRun = useCallback(() => {
+    if (retryLastPrompt !== undefined) {
+      void retryLastPrompt();
+    }
+  }, [retryLastPrompt]);
+
   const showWelcome =
     chat.activeConversationId === null && chat.messages.length === 0;
+  const pendingDrafts = useMemo(
+    () =>
+      chat.latestDrafts.filter(
+        (draft) => draft.statusResolved === true && (draft.status ?? null) === 'pending_review',
+      ),
+    [chat.latestDrafts],
+  );
 
   return (
     <div
@@ -107,18 +121,24 @@ export function ChatShellMobile({ chat }: ChatShellMobileProps) {
           {!showWelcome ? (
             <ChatThreadMobile
               workspaceId={chat.activeWorkspaceId}
+              conversationId={chat.activeConversationId}
               messages={chat.messages}
               loading={chat.detailLoading}
               error={chat.detailError}
               onRetry={chat.retryLoadConversation}
               onRetryStream={chat.retryStream}
+              onRetryRun={retryLastPrompt !== undefined ? handleRetryRun : undefined}
               runStatus={chat.runStatus}
               runId={chat.activeRunId}
               wasQueued={!chat.hasRunStarted}
               traceSteps={chat.traceSteps}
               reasoningSteps={chat.reasoningSteps}
+              taskPlan={chat.taskPlan}
+              hitMaxSteps={chat.hitMaxSteps}
               latestDrafts={chat.latestDrafts}
+              hidePendingDraftsInStream={true}
               hasAskUser={chat.activeAskUser !== null}
+              runError={chat.runError}
               streamError={chat.streamError}
               onDraftDecision={chat.notifyDraftDecision}
               onRewind={chat.isStreaming ? undefined : chat.rewind.setTarget}
@@ -128,20 +148,23 @@ export function ChatShellMobile({ chat }: ChatShellMobileProps) {
       </div>
 
       <div className="relative z-10 shrink-0">
-        {!showWelcome && chat.activeAskUser !== null ? (
-          <div className="px-3 pt-1 pb-1">
-            <div className="max-h-[55dvh] w-full overflow-y-auto rounded-xl transition-[opacity,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none">
-              <ChatAskUserCard
-                askUser={chat.activeAskUser}
-                askUserKey={chat.activeAskUserKey}
-                disabled={chat.isStreaming}
-                onAnswer={chat.answerAskUser}
-                onDismiss={chat.dismissAskUser}
-                onSkip={chat.skipAskUser}
-              />
-            </div>
-          </div>
-        ) : null}
+        <ChatDock
+          showWelcome={showWelcome}
+          workspaceId={chat.activeWorkspaceId}
+          conversationId={chat.activeConversationId}
+          pendingDrafts={pendingDrafts}
+          activeAskUser={chat.activeAskUser}
+          activeAskUserKey={chat.activeAskUserKey}
+          askUserDisabled={chat.isStreaming}
+          suggestionsDisabled={composer.isSubmitting || chat.isStreaming || chat.isCancelling}
+          isMobile
+          onSelectSuggestion={handleSubmitText}
+          onAnswerAskUser={chat.answerAskUser}
+          onDismissAskUser={chat.dismissAskUser}
+          onSkipAskUser={chat.skipAskUser}
+          onDraftDecisionComplete={chat.notifyDraftDecision}
+          onDraftStatusChange={chat.updateDraftStatus}
+        />
         <ChatComposerMobile
         value={composer.value}
         onValueChange={composer.setValue}
@@ -184,6 +207,9 @@ export function ChatShellMobile({ chat }: ChatShellMobileProps) {
             }}
             onSelectConversation={chat.selectConversation}
             onNewConversation={chat.startNewConversation}
+            onPinConversation={chat.pinConversation}
+            onRenameConversation={chat.renameConversation}
+            onDeleteConversation={chat.deleteConversation}
           />
         </SheetContent>
       </Sheet>

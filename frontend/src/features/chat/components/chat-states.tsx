@@ -74,7 +74,10 @@ interface ChatErrorAlertProps {
 
 export function ChatErrorAlert({ title, message, onRetry }: ChatErrorAlertProps) {
   return (
-    <Alert variant="destructive" className="w-full">
+    <Alert
+      variant="destructive"
+      className="w-full border-destructive-border bg-destructive-soft text-destructive-soft-foreground *:data-[slot=alert-description]:text-destructive-soft-foreground"
+    >
       <AlertCircleIcon className="size-4" />
       <AlertTitle>{title}</AlertTitle>
       <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
@@ -85,9 +88,9 @@ export function ChatErrorAlert({ title, message, onRetry }: ChatErrorAlertProps)
             variant="outline"
             size="sm"
             onClick={onRetry}
-            className="min-h-11 gap-1.5 border-destructive/30 text-foreground hover:bg-destructive/10 md:min-h-8"
+            className="min-h-11 cursor-pointer gap-1.5 border-destructive-border bg-card/80 text-destructive-soft-foreground hover:bg-destructive/10 md:min-h-8"
           >
-            <RefreshCwIcon className="size-3.5" />
+            <RefreshCwIcon className="size-3.5" aria-hidden="true" />
             Coba lagi
           </Button>
         ) : null}

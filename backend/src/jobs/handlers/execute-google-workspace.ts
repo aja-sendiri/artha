@@ -177,7 +177,7 @@ export async function executeGoogleWorkspaceDraftAction(
         workspace_id: workspaceId,
       });
       if (!alreadyQueued) {
-        await filesRepo.updateSyncState(googleDriveFileId, userId, {
+        await filesRepo.updateSyncState(googleDriveFileId, userId, workspaceId, {
           sync_status: 'pending',
           last_sync_error: null,
         });

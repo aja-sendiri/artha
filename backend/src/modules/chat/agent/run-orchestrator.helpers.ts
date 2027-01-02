@@ -1,7 +1,6 @@
 import type { ToolSet } from 'ai';
 import { z } from 'zod';
 import type { JobQueue } from '../../../jobs/job-queue.dto.js';
-import { sanitizeJobError } from '../../../jobs/postgres-job-queue.js';
 import type { ActionPolicyRepository, AgentMode } from '../chat-policies.dto.js';
 import type { SkillPromptEntry, SkillsRepository } from '../../skills/skills.dto.js';
 import { createAskUserTool, type AskUserPayload } from '../tools/ask-user.tool.js';
@@ -30,10 +29,19 @@ import {
   createReadTools,
   type ReadToolsRepositories,
 } from '../tools/read-tools.js';
+import { createUpdateTaskPlanTool, type TaskPlanSnapshot } from '../tools/task-plan.tool.js';
 import type { AgentRunRepository } from './agent.dto.js';
+import {
+  wrapToolWithLoopGuard,
+  type LoopDetectionEvent,
+  type ToolLoopGuard,
+} from './run-loop-guard.js';
+import { DEFAULT_REASONING_MAX_CHARS, sanitizeReasoningText } from './run-reasoning.helper.js';
 import { wrapToolForObservability } from './run-tool-observer.js';
 
-export const DEFAULT_MAX_STEPS = 6;
+export { sanitizeReasoningText };
+
+export const DEFAULT_MAX_STEPS = 8;
 const MIN_MAX_STEPS = 1;
 const MAX_MAX_STEPS = 12;
 
@@ -87,26 +95,19 @@ export interface BuildOrchestratorToolsInput {
   readonly policyRepo?: Pick<ActionPolicyRepository, 'isActionAllowed'> | undefined;
   readonly jobQueue?: JobQueue | undefined;
   readonly onAskUserRequested?: ((payload: AskUserPayload) => void) | undefined;
+  readonly onPlanUpdated?: ((snapshot: TaskPlanSnapshot) => void | Promise<void>) | undefined;
+  readonly loopGuard?: ToolLoopGuard | undefined;
+  readonly onLoopDetected?: ((event: LoopDetectionEvent) => void | Promise<void>) | undefined;
   readonly getCurrentStep: () => number;
 }
 
 export function buildOrchestratorTools(input: BuildOrchestratorToolsInput): ToolSet {
+  const runMode: AgentMode = input.mode ?? 'manual';
   const readTools = createReadTools(input.userId, input.workspaceId, input.readRepos);
-  const draftTool = createActionDraftTool({
-    userId: input.userId,
-    workspaceId: input.workspaceId,
-    sessionId: input.conversationId,
-    messageId: input.triggerMessageId,
-    runId: input.runId,
-    mode: input.mode ?? 'manual',
-    approvalsRepo: input.readRepos.approvals,
-    contactsRepo: input.readRepos.contacts,
-    productsRepo: input.readRepos.products,
-    policyRepo: input.policyRepo,
-    jobQueue: input.jobQueue,
-  });
-  const askUserTool = createAskUserTool({
-    onAskUserRequested: input.onAskUserRequested,
+  const askUserTool = createAskUserTool({ onAskUserRequested: input.onAskUserRequested });
+  const taskPlanTool = createUpdateTaskPlanTool({
+    getCurrentStep: input.getCurrentStep,
+    onPlanUpdated: input.onPlanUpdated,
   });
 
   const observableContext = {
@@ -117,17 +118,44 @@ export function buildOrchestratorTools(input: BuildOrchestratorToolsInput): Tool
     getCurrentStep: input.getCurrentStep,
   };
 
-  const tools: ToolSet = {
-    read_products: wrapToolForObservability('read_products', readTools.read_products, observableContext),
-    read_contacts: wrapToolForObservability('read_contacts', readTools.read_contacts, observableContext),
-    read_approvals_history: wrapToolForObservability(
-      'read_approvals_history',
-      readTools.read_approvals_history,
-      observableContext,
-    ),
-    create_action_draft: wrapToolForObservability('create_action_draft', draftTool, observableContext),
-    ask_user: wrapToolForObservability('ask_user', askUserTool, observableContext),
+  const registerTool = (name: string, toolDef: ToolSet[string]): ToolSet[string] => {
+    const observed = wrapToolForObservability(name, toolDef, observableContext);
+    if (input.loopGuard === undefined) {
+      return observed;
+    }
+    return wrapToolWithLoopGuard(
+      name,
+      observed,
+      input.loopGuard,
+      input.getCurrentStep,
+      input.onLoopDetected,
+    );
   };
+
+  const tools: ToolSet = {
+    read_products: registerTool('read_products', readTools.read_products),
+    read_contacts: registerTool('read_contacts', readTools.read_contacts),
+    read_approvals_history: registerTool('read_approvals_history', readTools.read_approvals_history),
+    ask_user: registerTool('ask_user', askUserTool),
+    update_task_plan: registerTool('update_task_plan', taskPlanTool),
+  };
+
+  if (runMode !== 'plan') {
+    const draftTool = createActionDraftTool({
+      userId: input.userId,
+      workspaceId: input.workspaceId,
+      sessionId: input.conversationId,
+      messageId: input.triggerMessageId,
+      runId: input.runId,
+      mode: runMode,
+      approvalsRepo: input.readRepos.approvals,
+      contactsRepo: input.readRepos.contacts,
+      productsRepo: input.readRepos.products,
+      policyRepo: input.policyRepo,
+      jobQueue: input.jobQueue,
+    });
+    tools.create_action_draft = registerTool('create_action_draft', draftTool);
+  }
 
   if (input.fileRepo !== undefined) {
     const fileTool = createReadFileContextTool({
@@ -136,11 +164,7 @@ export function buildOrchestratorTools(input: BuildOrchestratorToolsInput): Tool
       conversationId: input.conversationId,
       fileRepo: input.fileRepo,
     });
-    tools.read_file_context = wrapToolForObservability(
-      'read_file_context',
-      fileTool,
-      observableContext,
-    );
+    tools.read_file_context = registerTool('read_file_context', fileTool);
   }
 
   if (input.gmailRepo !== undefined) {
@@ -150,16 +174,8 @@ export function buildOrchestratorTools(input: BuildOrchestratorToolsInput): Tool
       client: input.gmailClient,
       decryptToken: input.gmailDecryptToken,
     });
-    tools.list_gmail_messages = wrapToolForObservability(
-      'list_gmail_messages',
-      gmailTools.list_gmail_messages,
-      observableContext,
-    );
-    tools.read_gmail_message = wrapToolForObservability(
-      'read_gmail_message',
-      gmailTools.read_gmail_message,
-      observableContext,
-    );
+    tools.list_gmail_messages = registerTool('list_gmail_messages', gmailTools.list_gmail_messages);
+    tools.read_gmail_message = registerTool('read_gmail_message', gmailTools.read_gmail_message);
   }
 
   const workspaceConnRepo =
@@ -178,58 +194,9 @@ export function buildOrchestratorTools(input: BuildOrchestratorToolsInput): Tool
     filesRepo: workspaceFilesRepo,
     syncQueue: workspaceSyncQueue,
   });
-  tools.list_linked_google_files = wrapToolForObservability(
-    'list_linked_google_files',
-    gwReadTools.list_linked_google_files,
-    observableContext,
-  );
-  tools.read_google_sheet = wrapToolForObservability(
-    'read_google_sheet',
-    gwReadTools.read_google_sheet,
-    observableContext,
-  );
-  tools.read_google_doc = wrapToolForObservability(
-    'read_google_doc',
-    gwReadTools.read_google_doc,
-    observableContext,
-  );
-
-  const gwDraftTools = createGoogleWorkspaceDraftTools({
-    userId: input.userId,
-    workspaceId: input.workspaceId,
-    sessionId: input.conversationId,
-    messageId: input.triggerMessageId,
-    runId: input.runId,
-    mode: input.mode ?? 'manual',
-    approvalsRepo: input.readRepos.approvals,
-    connRepo: workspaceConnRepo,
-    filesRepo: workspaceFilesRepo,
-  });
-  tools.draft_google_sheet_create = wrapToolForObservability(
-    'draft_google_sheet_create',
-    gwDraftTools.draft_google_sheet_create,
-    observableContext,
-  );
-  tools.draft_google_sheet_append_rows = wrapToolForObservability(
-    'draft_google_sheet_append_rows',
-    gwDraftTools.draft_google_sheet_append_rows,
-    observableContext,
-  );
-  tools.draft_google_sheet_update_range = wrapToolForObservability(
-    'draft_google_sheet_update_range',
-    gwDraftTools.draft_google_sheet_update_range,
-    observableContext,
-  );
-  tools.draft_google_doc_create = wrapToolForObservability(
-    'draft_google_doc_create',
-    gwDraftTools.draft_google_doc_create,
-    observableContext,
-  );
-  tools.draft_google_doc_edit_text = wrapToolForObservability(
-    'draft_google_doc_edit_text',
-    gwDraftTools.draft_google_doc_edit_text,
-    observableContext,
-  );
+  tools.list_linked_google_files = registerTool('list_linked_google_files', gwReadTools.list_linked_google_files);
+  tools.read_google_sheet = registerTool('read_google_sheet', gwReadTools.read_google_sheet);
+  tools.read_google_doc = registerTool('read_google_doc', gwReadTools.read_google_doc);
 
   const calendarConnRepo =
     input.googleCalendarConnRepo ?? supabaseGoogleCalendarConnectionRepository;
@@ -237,37 +204,40 @@ export function buildOrchestratorTools(input: BuildOrchestratorToolsInput): Tool
     userId: input.userId,
     connRepo: calendarConnRepo,
   });
-  tools.list_google_calendars = wrapToolForObservability(
-    'list_google_calendars',
-    gcalReadTools.list_google_calendars,
-    observableContext,
-  );
-  tools.read_google_calendar_events = wrapToolForObservability(
-    'read_google_calendar_events',
-    gcalReadTools.read_google_calendar_events,
-    observableContext,
-  );
+  tools.list_google_calendars = registerTool('list_google_calendars', gcalReadTools.list_google_calendars);
+  tools.read_google_calendar_events = registerTool('read_google_calendar_events', gcalReadTools.read_google_calendar_events);
 
-  const gcalDraftTools = createGoogleCalendarDraftTools({
-    userId: input.userId,
-    workspaceId: input.workspaceId,
-    sessionId: input.conversationId,
-    messageId: input.triggerMessageId,
-    runId: input.runId,
-    mode: input.mode ?? 'manual',
-    approvalsRepo: input.readRepos.approvals,
-    connRepo: calendarConnRepo,
-  });
-  tools.draft_google_calendar_event_create = wrapToolForObservability(
-    'draft_google_calendar_event_create',
-    gcalDraftTools.draft_google_calendar_event_create,
-    observableContext,
-  );
-  tools.draft_google_calendar_event_update = wrapToolForObservability(
-    'draft_google_calendar_event_update',
-    gcalDraftTools.draft_google_calendar_event_update,
-    observableContext,
-  );
+  if (runMode !== 'plan') {
+    const gwDraftTools = createGoogleWorkspaceDraftTools({
+      userId: input.userId,
+      workspaceId: input.workspaceId,
+      sessionId: input.conversationId,
+      messageId: input.triggerMessageId,
+      runId: input.runId,
+      mode: runMode,
+      approvalsRepo: input.readRepos.approvals,
+      connRepo: workspaceConnRepo,
+      filesRepo: workspaceFilesRepo,
+    });
+    tools.draft_google_sheet_create = registerTool('draft_google_sheet_create', gwDraftTools.draft_google_sheet_create);
+    tools.draft_google_sheet_append_rows = registerTool('draft_google_sheet_append_rows', gwDraftTools.draft_google_sheet_append_rows);
+    tools.draft_google_sheet_update_range = registerTool('draft_google_sheet_update_range', gwDraftTools.draft_google_sheet_update_range);
+    tools.draft_google_doc_create = registerTool('draft_google_doc_create', gwDraftTools.draft_google_doc_create);
+    tools.draft_google_doc_edit_text = registerTool('draft_google_doc_edit_text', gwDraftTools.draft_google_doc_edit_text);
+
+    const gcalDraftTools = createGoogleCalendarDraftTools({
+      userId: input.userId,
+      workspaceId: input.workspaceId,
+      sessionId: input.conversationId,
+      messageId: input.triggerMessageId,
+      runId: input.runId,
+      mode: runMode,
+      approvalsRepo: input.readRepos.approvals,
+      connRepo: calendarConnRepo,
+    });
+    tools.draft_google_calendar_event_create = registerTool('draft_google_calendar_event_create', gcalDraftTools.draft_google_calendar_event_create);
+    tools.draft_google_calendar_event_update = registerTool('draft_google_calendar_event_update', gcalDraftTools.draft_google_calendar_event_update);
+  }
 
   return tools;
 }
@@ -310,13 +280,29 @@ export async function recordRunFailure(
   }
 }
 
-export function sanitizeReasoningText(raw: string, maxChars = 500): string | null {
-  const collapsed = raw.replace(/\r?\n/g, ' ').replace(/\s+/g, ' ').trim();
-  if (collapsed === '') {
-    return null;
+export function buildEmptyFinalTextFallback(params: {
+  readonly capturedAskUser: AskUserPayload | null;
+  readonly hitMaxSteps: boolean;
+  readonly maxSteps: number;
+  readonly latestTaskPlan: TaskPlanSnapshot | null;
+  readonly loopStopped: boolean;
+}): string {
+  if (params.capturedAskUser !== null) {
+    return params.capturedAskUser.question;
   }
-  const scrubbed = sanitizeJobError(collapsed, maxChars);
-  return scrubbed === 'Job execution failed.' ? null : scrubbed;
+  if (params.hitMaxSteps) {
+    const unfinished = (params.latestTaskPlan?.items ?? [])
+      .filter((item) => item.status !== 'completed')
+      .map((item) => item.title);
+    if (unfinished.length > 0) {
+      return `Pemrosesan mencapai batas maksimum langkah (${params.maxSteps} langkah) sebelum seluruh tugas selesai. Tugas yang belum tuntas: ${unfinished.join('; ')}. Silakan balas "lanjutkan" untuk meneruskan proses.`;
+    }
+    return `Pemrosesan mencapai batas maksimum langkah (${params.maxSteps} langkah) sebelum jawaban akhir selesai disusun. Silakan balas "lanjutkan" atau persempit permintaan Anda.`;
+  }
+  if (params.loopStopped) {
+    return 'Pemrosesan dihentikan sementara karena panggilan alat serupa terulang beberapa kali tanpa kemajuan baru. Silakan perjelas permintaan Anda atau coba lagi.';
+  }
+  return 'Pemrosesan selesai. Silakan periksa halaman Persetujuan bila ada draf aksi baru.';
 }
 
 export function buildStepCompletedPayload(
@@ -331,7 +317,7 @@ export function buildStepCompletedPayload(
     tool_call_count: toolCallCount,
   };
   if (typeof reasoningText === 'string') {
-    const sanitized = sanitizeReasoningText(reasoningText, 500);
+    const sanitized = sanitizeReasoningText(reasoningText, DEFAULT_REASONING_MAX_CHARS);
     if (sanitized !== null) {
       payload.reasoning = sanitized;
     }

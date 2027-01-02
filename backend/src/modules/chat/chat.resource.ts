@@ -13,6 +13,7 @@ import type {
   EnqueueMessageResult,
   RunDetailRecord,
   RunReasoningStep,
+  TaskPlanSnapshot,
 } from './chat.dto.js';
 import type { AttachedContextFileSummary } from './tools/file-context.dto.js';
 
@@ -21,6 +22,7 @@ export interface ConversationResource {
   readonly title: string | null;
   readonly status: 'active' | 'archived';
   readonly mode: AgentMode;
+  readonly pinned_at: string | null;
   readonly created_at: string;
   readonly updated_at: string;
 }
@@ -72,6 +74,8 @@ export interface ConversationDetailResource {
   readonly latest_run: AgentRunResource | null;
   readonly latest_run_tool_calls?: ToolCallResource[];
   readonly latest_run_reasoning_steps?: RunReasoningStep[];
+  readonly latest_run_task_plan?: TaskPlanSnapshot | null;
+  readonly latest_run_hit_max_steps?: boolean;
   readonly draft_statuses?: Record<string, ChatDraftStatusSnapshot>;
 }
 
@@ -79,6 +83,8 @@ export interface RunDetailResource {
   readonly run: AgentRunResource;
   readonly tool_calls: ToolCallResource[];
   readonly reasoning_steps: RunReasoningStep[];
+  readonly task_plan: TaskPlanSnapshot | null;
+  readonly hit_max_steps: boolean;
 }
 
 export interface EnqueueMessageResource {
@@ -124,6 +130,7 @@ export function toConversationResource(row: ConversationRecord): ConversationRes
     title: row.title,
     status: row.status,
     mode: row.mode ?? 'manual',
+    pinned_at: row.pinned_at ?? null,
     created_at: row.created_at,
     updated_at: row.updated_at,
   };
@@ -198,6 +205,12 @@ export function toConversationDetailResource(
     ...(detail.latestRunReasoningSteps !== undefined
       ? { latest_run_reasoning_steps: detail.latestRunReasoningSteps }
       : {}),
+    ...(detail.latestRunTaskPlan !== undefined
+      ? { latest_run_task_plan: detail.latestRunTaskPlan }
+      : {}),
+    ...(detail.latestRunHitMaxSteps !== undefined
+      ? { latest_run_hit_max_steps: detail.latestRunHitMaxSteps }
+      : {}),
     ...(detail.draftStatuses !== undefined
       ? { draft_statuses: detail.draftStatuses }
       : {}),
@@ -209,6 +222,8 @@ export function toRunDetailResource(detail: RunDetailRecord): RunDetailResource 
     run: toAgentRunResource(detail.run),
     tool_calls: detail.toolCalls.map(toToolCallResource),
     reasoning_steps: detail.reasoningSteps ?? [],
+    task_plan: detail.taskPlan ?? null,
+    hit_max_steps: detail.hitMaxSteps ?? false,
   };
 }
 

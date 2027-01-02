@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import type { Editor } from '@tiptap/react';
 import { Link2Icon, UnlinkIcon } from 'lucide-react';
 import { sanitizeLinkHref } from '@/components/custom/rich-text-utils';
@@ -16,6 +16,7 @@ export function RichTextLinkControl({
   readonly active: boolean;
   readonly disabled: boolean;
 }) {
+  const urlInputId = useId();
   const [open, setOpen] = useState(false);
   const [urlInput, setUrlInput] = useState('');
   const [urlError, setUrlError] = useState<string | null>(null);
@@ -65,10 +66,13 @@ export function RichTextLinkControl({
           <Link2Icon className="size-4" />
         </button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-72 p-3">
+      <PopoverContent align="start" collisionPadding={12} className="w-[min(18rem,calc(100vw-1.5rem))] p-3">
         <div className="flex flex-col gap-2">
-          <p className="text-xs font-medium text-foreground">Masukkan URL tautan</p>
+          <label htmlFor={urlInputId} className="text-xs font-medium text-foreground">
+            Masukkan URL tautan
+          </label>
           <Input
+            id={urlInputId}
             type="url"
             value={urlInput}
             placeholder="https://contoh.id"
@@ -84,7 +88,7 @@ export function RichTextLinkControl({
                 applyLink();
               }
             }}
-            className="h-9 text-sm"
+            className="min-h-11 text-base sm:min-h-9 sm:text-sm"
           />
           {urlError !== null && (
             <p role="alert" className="text-xs text-destructive">
@@ -101,6 +105,7 @@ export function RichTextLinkControl({
                   editor.chain().focus().extendMarkRange('link').unsetLink().run();
                   setOpen(false);
                 }}
+                className="min-h-11 cursor-pointer sm:min-h-7"
               >
                 <UnlinkIcon className="size-3.5" />
                 Hapus
@@ -108,7 +113,7 @@ export function RichTextLinkControl({
             ) : (
               <span />
             )}
-            <Button type="button" size="sm" onClick={applyLink}>
+            <Button type="button" size="sm" onClick={applyLink} className="min-h-11 cursor-pointer sm:min-h-7">
               Terapkan
             </Button>
           </div>

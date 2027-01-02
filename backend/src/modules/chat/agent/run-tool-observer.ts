@@ -1,6 +1,8 @@
 import type { ToolSet } from 'ai';
 import { sanitizeJobError } from '../../../jobs/postgres-job-queue.js';
 import type { AgentRunRepository } from '../agent/agent.dto.js';
+import { DRAFT_TOOL_NAMES } from '../chat-draft-status.helper.js';
+import { stripControlAndBidiChars } from '../../skills/skills.request.js';
 
 const MAX_LOGGED_VALUE_CHARS = 500;
 const SENSITIVE_KEYS = new Set([
@@ -59,6 +61,20 @@ function clampString(value: unknown, maxChars: number): string | null {
   return trimmed.length > maxChars ? `${trimmed.slice(0, maxChars - 3)}...` : trimmed;
 }
 
+function sanitizeOptionalSummaryText(raw: unknown, maxChars: number): string | undefined {
+  if (typeof raw !== 'string') {
+    return undefined;
+  }
+  const cleaned = stripControlAndBidiChars(raw.replace(/[\r\n\t]+/g, ' '), false)
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (cleaned === '') {
+    return undefined;
+  }
+  const scrubbed = sanitizeJobError(cleaned, maxChars);
+  return scrubbed === 'Job execution failed.' ? undefined : scrubbed;
+}
+
 function buildDraftSummaryForEvent(record: Record<string, unknown>): Record<string, unknown> {
   const base: Record<string, unknown> = {
     ok: record.ok === true,
@@ -72,28 +88,28 @@ function buildDraftSummaryForEvent(record: Record<string, unknown>): Record<stri
   if (typeof record.action_type === 'string') {
     base.action_type = record.action_type;
   }
-  const title = clampString(record.title, 120);
-  if (title !== null) {
+  const title = sanitizeOptionalSummaryText(record.title, 120);
+  if (title !== undefined) {
     base.title = title;
   }
-  const summary = clampString(record.summary, 140);
-  if (summary !== null) {
+  const summary = sanitizeOptionalSummaryText(record.summary, 140);
+  if (summary !== undefined) {
     base.summary = summary;
   }
   if (typeof record.status === 'string') {
     base.status = record.status;
   }
-  const duplicateWarning = clampString(record.duplicate_warning, 120);
-  base.duplicate_warning = duplicateWarning;
+  const duplicateWarning = sanitizeOptionalSummaryText(record.duplicate_warning, 120);
+  base.duplicate_warning = duplicateWarning ?? null;
   if (typeof record.auto_approved === 'boolean') {
     base.auto_approved = record.auto_approved;
   }
-  const errorText = clampString(record.error, 160);
-  if (errorText !== null) {
+  const errorText = sanitizeOptionalSummaryText(record.error, 160);
+  if (errorText !== undefined) {
     base.error = errorText;
   }
-  const message = clampString(record.message, 120);
-  if (message !== null && JSON.stringify({ ...base, message }).length <= MAX_LOGGED_VALUE_CHARS) {
+  const message = sanitizeOptionalSummaryText(record.message, 120);
+  if (message !== undefined && JSON.stringify({ ...base, message }).length <= MAX_LOGGED_VALUE_CHARS) {
     base.message = message;
   }
   if (JSON.stringify(base).length > MAX_LOGGED_VALUE_CHARS) {
@@ -138,7 +154,7 @@ function buildAskUserSummaryForEvent(record: Record<string, unknown>): Record<st
 export function summarizeToolResult(toolName: string, value: unknown): Record<string, unknown> {
   if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
     const record = value as Record<string, unknown>;
-    if (toolName === 'create_action_draft') {
+    if (DRAFT_TOOL_NAMES.has(toolName)) {
       return buildDraftSummaryForEvent(record);
     }
     if (toolName === 'ask_user') {

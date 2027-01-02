@@ -48,10 +48,10 @@ export function useBugReportForm({
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [descriptionHtml, setDescriptionHtml] = useState('');
-  const [category, setCategory] = useState<BugReportCategory>('other');
+  const [category, setCategory] = useState<BugReportCategory | ''>('');
   const [selectedPage, setSelectedPage] = useState<string>('/');
   const [customPage, setCustomPage] = useState<string>('');
-  const [touched, setTouched] = useState({ title: false, description: false });
+  const [touched, setTouched] = useState({ title: false, description: false, category: false });
   const [submitted, setSubmitted] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
@@ -72,12 +72,14 @@ export function useBugReportForm({
   }
 
   const validationErrors = useMemo<BugReportFormErrors>(
-    () => validateBugReportFields({ title, description }),
-    [title, description],
+    () => validateBugReportFields({ title, description, category }),
+    [title, description, category],
   );
   const showTitleError = (touched.title || submitted) && validationErrors.title !== undefined;
   const showDescriptionError =
     (touched.description || submitted) && validationErrors.description !== undefined;
+  const showCategoryError =
+    (touched.category || submitted) && validationErrors.category !== undefined;
   const hasErrors = hasBugReportFormErrors(validationErrors) || screenshotError !== null;
 
   const handleTitleChange = useCallback((value: string) => {
@@ -109,7 +111,12 @@ export function useBugReportForm({
 
   const handleCategoryChange = useCallback((value: BugReportCategory) => {
     setCategory(value);
+    setTouched((prev) => ({ ...prev, category: true }));
     setServerError(null);
+  }, []);
+
+  const handleCategoryBlur = useCallback(() => {
+    setTouched((prev) => ({ ...prev, category: true }));
   }, []);
 
   const handleScreenshotChange = useCallback((file: File | null) => {
@@ -136,8 +143,8 @@ export function useBugReportForm({
         return;
       }
       setSubmitted(true);
-      setTouched({ title: true, description: true });
-      if (hasErrors) {
+      setTouched({ title: true, description: true, category: true });
+      if (hasErrors || category === '') {
         return;
       }
       isSavingRef.current = true;
@@ -159,12 +166,12 @@ export function useBugReportForm({
         setTitle('');
         setDescription('');
         setDescriptionHtml('');
-        setCategory('other');
+        setCategory('');
         setSelectedPage('/');
         setCustomPage('');
         setScreenshot(null);
         setScreenshotError(null);
-        setTouched({ title: false, description: false });
+        setTouched({ title: false, description: false, category: false });
         setSubmitted(false);
         setLastCreated(result.created ?? null);
         setRequestId(createBugReportRequestId());
@@ -213,6 +220,7 @@ export function useBugReportForm({
     descriptionMaxLength: BUG_DESCRIPTION_MAX,
     titleError: showTitleError ? validationErrors.title ?? null : null,
     descriptionError: showDescriptionError ? validationErrors.description ?? null : null,
+    categoryError: showCategoryError ? validationErrors.category ?? null : null,
     screenshotError,
     isSaving,
     serverError,
@@ -221,6 +229,7 @@ export function useBugReportForm({
     handleDescriptionChange,
     handleDescriptionRichChange,
     handleCategoryChange,
+    handleCategoryBlur,
     handleSelectedPageChange,
     handleCustomPageChange,
     handleScreenshotChange,

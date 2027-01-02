@@ -63,13 +63,21 @@ export interface ApprovalEditBody {
 export function getApprovalEditFields(draft: ActionDraft) {
   const isStock = draft.action_type === 'stock_adjustment';
   const isMessage = draft.action_type === 'followup_message';
+  const channel = draft.payload?.channel;
+  const sendsEmail =
+    draft.action_type === 'purchase_order_draft' ||
+    draft.action_type === 'invoice_draft' ||
+    (isMessage &&
+      (typeof channel !== 'string' || ['', 'email'].includes(channel.trim().toLowerCase())));
+  const hasStoredEmailSubject =
+    typeof draft.payload?.email_subject === 'string' ||
+    typeof draft.payload?.subject === 'string';
   return {
     isStock,
     isMessage,
     hasTotal: !isStock && !isMessage,
-    hasEmailSubject:
-      typeof draft.payload?.email_subject === 'string' ||
-      typeof draft.payload?.subject === 'string',
+    hasStoredEmailSubject,
+    hasEmailSubject: sendsEmail || hasStoredEmailSubject,
     hasEmailBody: typeof draft.payload?.email_body === 'string',
   };
 }
@@ -177,7 +185,10 @@ export function buildApprovalEditBody(
         }
       : {}),
     ...(fields.isMessage ? { message: form.message, message_html: form.messageHtml } : {}),
-    ...(fields.hasEmailSubject ? { email_subject: form.emailSubject } : {}),
+    ...(fields.hasEmailSubject &&
+    (fields.hasStoredEmailSubject || form.emailSubject.trim() !== '')
+      ? { email_subject: form.emailSubject }
+      : {}),
     ...(fields.hasEmailBody
       ? { email_body: form.emailBody, email_body_html: form.emailBodyHtml }
       : {}),

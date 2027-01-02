@@ -65,7 +65,7 @@ export function createActionDraftTool(context: DraftToolContext) {
 
   return tool({
     description:
-      'Membuat draf aksi untuk ditinjau pengguna atau diproses sesuai mode izin aktif (dinonaktifkan pada mode plan). Untuk stock_adjustment wajib payload.items: [{ product_id, delta_qty, reason? }] dengan product_id UUID valid dari read_products dan delta_qty bukan nol. Untuk record_purchase/record_sale gunakan payload.items: [{ product_id?, qty?, reason? }] (bila product_id diisi, wajib UUID valid dan qty > 0). Untuk purchase_order_draft dan invoice_draft gunakan payload.items: [{ product_id?, name, qty, unit?, unit_price? }] dan payload.due_date bila ada. Untuk followup_message wajib payload.message berisi teks lengkap untuk penerima, serta payload.channel "email" bila dikirim lewat email. Isi contact_id dari read_contacts bila aksi terkait pemasok atau pelanggan, dan total_amount bila nominalnya diketahui.',
+      'Membuat draf aksi untuk ditinjau pengguna atau diproses sesuai mode izin aktif (dinonaktifkan pada mode plan). Untuk stock_adjustment wajib payload.items: [{ product_id, delta_qty, reason? }] dengan product_id UUID valid dari read_products dan delta_qty bukan nol. Untuk record_purchase/record_sale gunakan payload.items: [{ product_id?, qty?, reason? }] (bila product_id diisi, wajib UUID valid dan qty > 0). Untuk purchase_order_draft dan invoice_draft gunakan payload.items: [{ product_id?, name, qty, unit?, unit_price? }], payload.due_date bila ada, dan payload.email_subject untuk subjek email bila dikirim. Untuk followup_message wajib payload.message berisi teks lengkap untuk penerima, payload.channel "email" bila dikirim lewat email, dan payload.email_subject berisi subjek email yang sesuai. Isi contact_id dari read_contacts bila aksi terkait pemasok atau pelanggan, dan total_amount bila nominalnya diketahui.',
     inputSchema: createActionDraftInputSchema,
     execute: async (input, options) => {
       if (mode === 'plan') {
@@ -141,6 +141,7 @@ export function createActionDraftTool(context: DraftToolContext) {
         sendsToContact &&
         buildContactEmail({
           action_type: data.action_type,
+          title: data.title,
           payload: sanitizedPayload,
           total_amount: data.total_amount ?? null,
           contact_name: null,

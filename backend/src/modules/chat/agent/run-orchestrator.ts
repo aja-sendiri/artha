@@ -9,6 +9,7 @@ import { defaultActionPolicyRepository } from '../chat-policies.repository.js';
 import type { SkillsRepository } from '../../skills/skills.dto.js';
 import { defaultSkillsRepository } from '../../skills/skills.repository.js';
 import type { AskUserPayload } from '../tools/ask-user.tool.js';
+import type { TaskPlanSnapshot } from '../tools/task-plan.tool.js';
 import type { FileContextRepository } from '../tools/file-context.dto.js';
 import { createSupabaseFileContextRepository } from '../tools/file-context.repository.js';
 import {
@@ -20,10 +21,12 @@ import { createSupabaseAgentRunRepository } from './agent.repository.js';
 import { loadMentionedEntitiesContext } from './mentioned-entities.helper.js';
 import { buildAgentMessages, buildAgentSystemInstructions } from './prompts.js';
 import { createRunAbortGuard } from './run-abort-guard.js';
+import { createToolLoopGuard } from './run-loop-guard.js';
 import { generateAndPersistConversationTitle } from '../chat-title.service.js';
 import { finalizeAgentRun } from './run-orchestrator-finish.helper.js';
 import {
   agentRunJobPayloadSchema,
+  buildEmptyFinalTextFallback,
   buildOrchestratorTools,
   buildStepCompletedPayload,
   clampMaxSteps,
@@ -168,6 +171,9 @@ export async function runAgentOrchestration(
     }
 
     let askUserPayload: AskUserPayload | null = null;
+    let latestTaskPlan: TaskPlanSnapshot | null = null;
+    let lastFinishReason = '';
+    const loopGuard = createToolLoopGuard();
     const tools = buildOrchestratorTools({
       userId: input.userId,
       workspaceId: input.workspaceId,
@@ -184,6 +190,20 @@ export async function runAgentOrchestration(
       policyRepo: deps.policyRepo,
       jobQueue: deps.jobQueue,
       onAskUserRequested: (payload) => { askUserPayload = payload; },
+      onPlanUpdated: async (snapshot) => {
+        latestTaskPlan = snapshot;
+        await deps.agentRepo.appendEvent(
+          input.runId, input.userId, input.workspaceId, 'plan_updated',
+          { step_number: snapshot.step_number, summary: snapshot.summary, items: snapshot.items },
+        );
+      },
+      loopGuard,
+      onLoopDetected: async (loopEvent) => {
+        await deps.agentRepo.appendEvent(
+          input.runId, input.userId, input.workspaceId, 'loop_detected',
+          { ...loopEvent },
+        );
+      },
       getCurrentStep: () => stepsUsed + 1,
     });
 
@@ -198,10 +218,11 @@ export async function runAgentOrchestration(
       instructions: buildAgentSystemInstructions(runMode, activeSkills),
       messages,
       tools,
-      stopWhen: [isStepCount(maxSteps), () => askUserPayload !== null],
+      stopWhen: [isStepCount(maxSteps), () => askUserPayload !== null, () => loopGuard.shouldStop()],
       abortSignal: abortGuard.signal,
       onStepEnd: async (event) => {
         stepsUsed += 1;
+        lastFinishReason = event.finishReason;
         if (event.text.trim() !== '') partialAssistantText = event.text.trim();
         await deps.agentRepo.appendEvent(
           input.runId, input.userId, input.workspaceId, 'step_completed',
@@ -219,12 +240,21 @@ export async function runAgentOrchestration(
     }
 
     const capturedAskUser = askUserPayload as AskUserPayload | null;
+    const finalFinishReason = lastFinishReason !== '' ? lastFinishReason : result.finishReason;
+    const hitMaxSteps =
+      capturedAskUser === null &&
+      stepsUsed >= maxSteps &&
+      finalFinishReason === 'tool-calls';
     const finalText =
       result.text.trim() !== ''
         ? result.text.trim()
-        : capturedAskUser !== null
-          ? capturedAskUser.question
-          : 'Pemrosesan selesai. Silakan periksa halaman Persetujuan bila ada draf aksi baru.';
+        : buildEmptyFinalTextFallback({
+            capturedAskUser,
+            hitMaxSteps,
+            maxSteps,
+            latestTaskPlan,
+            loopStopped: loopGuard.shouldStop(),
+          });
     const inputTokens = result.totalUsage.inputTokens ?? 0;
     const outputTokens = result.totalUsage.outputTokens ?? 0;
 
@@ -240,6 +270,7 @@ export async function runAgentOrchestration(
       model: modelName,
       mode: runMode,
       ...(capturedAskUser !== null ? { ask_user: capturedAskUser } : {}),
+      ...(hitMaxSteps ? { hit_max_steps: true } : {}),
     };
 
     const assistantMessage = await deps.agentRepo.saveAssistantMessage({
@@ -274,6 +305,7 @@ export async function runAgentOrchestration(
       inputTokens,
       outputTokens,
       capturedAskUser,
+      hitMaxSteps,
     });
   } catch (error: unknown) {
     const catchCancel = await abortGuard.cancelIfRequested(stepsUsed);

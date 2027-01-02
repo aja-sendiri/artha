@@ -2,8 +2,29 @@ import type { Context } from 'hono';
 import { successResponse } from '../../helpers/response.js';
 import type { AuthVariables } from '../../middleware/auth.js';
 import { parseUpdateProfileRequest } from './auth.request.js';
-import { toProfileResource, toSessionResource } from './auth.resource.js';
-import { getProfile, recordLogout, updateProfile } from './auth.service.js';
+import {
+  toAuthConfigResource,
+  toDemoSessionResource,
+  toProfileResource,
+  toSessionResource,
+} from './auth.resource.js';
+import {
+  createDemoSession,
+  getAuthConfig,
+  getProfile,
+  recordLogout,
+  updateProfile,
+} from './auth.service.js';
+
+export function handleGetAuthConfig(c: Context): Response {
+  const config = getAuthConfig();
+  return successResponse(c, toAuthConfigResource(config.no_login_mode));
+}
+
+export async function handleCreateDemoSession(c: Context): Promise<Response> {
+  const session = await createDemoSession();
+  return successResponse(c, toDemoSessionResource(session), 'Demo session created');
+}
 
 export function handleGetSession(c: Context<{ Variables: AuthVariables }>): Response {
   const user = c.get('user');

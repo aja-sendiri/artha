@@ -7,6 +7,7 @@ import type {
   ChatTraceStep,
   ConversationResource,
   RunReasoningStep,
+  TaskPlanSnapshot,
 } from '@/features/chat/types/schema';
 import type { UseChatComposerResult } from '@/features/chat/hooks/useChatComposer';
 import type { UseChatConversationsResult } from '@/features/chat/hooks/useChatConversations';
@@ -34,12 +35,15 @@ export interface UseChatResult {
   readonly hasRunStarted: boolean;
   readonly traceSteps: readonly ChatTraceStep[];
   readonly reasoningSteps: readonly RunReasoningStep[];
+  readonly taskPlan: TaskPlanSnapshot | null;
+  readonly hitMaxSteps: boolean;
   readonly streamingText: string;
   readonly latestDrafts: readonly ChatDraftSummary[];
   readonly activeAskUser: AskUserPayload | null;
   readonly activeAskUserKey?: string | null;
   readonly isStreaming: boolean;
   readonly isCancelling: boolean;
+  readonly runError: string | null;
   readonly streamError: string | null;
   readonly composer: UseChatComposerResult;
   readonly isRailOpen: boolean;
@@ -49,11 +53,19 @@ export interface UseChatResult {
   readonly selectConversation: (conversationId: string) => void;
   readonly startNewConversation: () => void;
   readonly renameConversation: (conversationId: string, title: string) => Promise<void>;
+  readonly pinConversation: (conversationId: string, pinned: boolean) => Promise<void>;
+  readonly deleteConversation: (conversationId: string) => Promise<void>;
+  readonly updateDraftStatus: (
+    draftId: string,
+    nextStatus: string,
+    executionError?: string | null,
+  ) => void;
   readonly answerAskUser: (answer: string) => Promise<void>;
   readonly dismissAskUser?: () => Promise<void>;
   readonly skipAskUser?: () => Promise<void>;
   readonly retryLoadConversation: () => void;
   readonly retryStream: () => void;
+  readonly retryLastPrompt?: () => Promise<void>;
   readonly stopRun: () => Promise<void>;
   readonly notifyDraftDecision: () => void;
   readonly rewind: UseChatRewindResult;

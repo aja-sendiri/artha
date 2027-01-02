@@ -257,6 +257,7 @@ export function ScheduledTaskFormDialog({
                 onChange={(e) => setName(e.target.value)}
                 maxLength={MAX_TASK_NAME_CHARS}
                 placeholder="Mis. Rekap stok menipis pagi"
+                className="min-h-11 sm:min-h-9"
                 required
               />
             </div>
@@ -271,6 +272,7 @@ export function ScheduledTaskFormDialog({
                 onChange={(e) => setDescription(e.target.value)}
                 maxLength={MAX_TASK_DESCRIPTION_CHARS}
                 placeholder="Catatan singkat tujuan jadwal ini"
+                className="min-h-11 sm:min-h-9"
               />
             </div>
 

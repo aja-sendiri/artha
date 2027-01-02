@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { approvalStatusSchema } from '@/features/approvals/types/schema';
 import { uploadContextFile } from '@/features/chat/api/uploadContextFile';
 import {
   type AgentMode,
@@ -14,6 +15,7 @@ import { useChatAskUser } from '@/features/chat/hooks/useChatAskUser';
 import { useChatComposer } from '@/features/chat/hooks/useChatComposer';
 import { useChatConversationDetail } from '@/features/chat/hooks/useChatConversationDetail';
 import { useChatConversations } from '@/features/chat/hooks/useChatConversations';
+import { useChatDraftResolution } from '@/features/chat/hooks/useChatDraftResolution';
 import { useChatLastConversationSync } from '@/features/chat/hooks/useChatLastConversationSync';
 import { useChatRewind } from '@/features/chat/hooks/useChatRewind';
 import { useChatSend } from '@/features/chat/hooks/useChatSend';
@@ -104,6 +106,8 @@ export function useChat({
           loadedDetail.latest_run,
           loadedDetail.latest_run_tool_calls,
           loadedDetail.latest_run_reasoning_steps ?? [],
+          loadedDetail.latest_run_task_plan ?? null,
+          loadedDetail.latest_run_hit_max_steps ?? false,
         );
         return;
       }
@@ -189,7 +193,7 @@ export function useChat({
   useEffect(() => {
     const previousConversationId = lastConversationIdRef.current;
     lastConversationIdRef.current = urlConversationId;
-    if (previousConversationId !== null && urlConversationId === null) {
+    if (previousConversationId !== null && previousConversationId !== urlConversationId) {
       resetStream();
     }
   }, [resetStream, urlConversationId]);
@@ -250,6 +254,31 @@ export function useChat({
     [sendMessageToConversation, stream.isStreaming],
   );
 
+  const lastUserMessage = useMemo(() => {
+    for (let index = detail.messages.length - 1; index >= 0; index -= 1) {
+      const message = detail.messages[index];
+      if (message?.role === 'user' && message.content.trim() !== '') {
+        return message;
+      }
+    }
+    return null;
+  }, [detail.messages]);
+
+  const retryLastPrompt = useCallback(async () => {
+    if (lastUserMessage === null || stream.isStreaming) {
+      return;
+    }
+    const key =
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID()
+        : `retry-${Date.now()}`;
+    await sendMessageToConversation(
+      lastUserMessage.content,
+      key,
+      lastUserMessage.context_files ?? [],
+    ).catch(() => undefined);
+  }, [lastUserMessage, sendMessageToConversation, stream.isStreaming]);
+
   const latestDrafts = useMemo(
     () =>
       extractDraftSummaries(stream.traceSteps, detail.draftStatuses, {
@@ -272,7 +301,11 @@ export function useChat({
     onClearLiveAskUser: stream.clearLiveAskUser,
   });
 
-  const { renameItem: renameConversationItem } = conversationsState;
+  const {
+    renameItem: renameConversationItem,
+    pinItem: pinConversationItem,
+    deleteItem: deleteConversationItem,
+  } = conversationsState;
   const renameConversation = useCallback(
     async (conversationId: string, title: string) => {
       const updated = await renameConversationItem(conversationId, title);
@@ -287,6 +320,70 @@ export function useChat({
     },
     [renameConversationItem],
   );
+
+  const pinConversation = useCallback(
+    async (conversationId: string, pinned: boolean) => {
+      const updated = await pinConversationItem(conversationId, pinned);
+      if (updated === null) {
+        return;
+      }
+      setActiveConversationRef.current((prev) =>
+        prev?.id === conversationId
+          ? { ...prev, pinned_at: updated.pinned_at ?? null, updated_at: updated.updated_at }
+          : prev,
+      );
+    },
+    [pinConversationItem],
+  );
+
+  const deleteConversation = useCallback(
+    async (conversationId: string) => {
+      const deleted = await deleteConversationItem(conversationId);
+      if (deleted && conversationId === urlConversationId) {
+        startNewConversation();
+      }
+    },
+    [deleteConversationItem, startNewConversation, urlConversationId],
+  );
+
+  const { setDraftStatuses } = detail;
+  const updateDraftStatus = useCallback(
+    (draftId: string, nextStatus: string, executionError?: string | null) => {
+      const trimmedId = draftId.trim();
+      const parsedStatus = approvalStatusSchema.safeParse(nextStatus);
+      if (trimmedId === '' || !parsedStatus.success) {
+        return;
+      }
+      const status = parsedStatus.data;
+      setDraftStatuses((prev) => {
+        const current = prev?.[trimmedId];
+        const nextError =
+          status === 'failed'
+            ? executionError !== undefined
+              ? executionError
+              : (current?.execution_error ?? null)
+            : null;
+        if (current?.status === status && (current.execution_error ?? null) === nextError) {
+          return prev;
+        }
+        return {
+          ...prev,
+          [trimmedId]: {
+            status,
+            execution_error: nextError,
+          },
+        };
+      });
+    },
+    [setDraftStatuses],
+  );
+
+  useChatDraftResolution({
+    activeWorkspaceId,
+    conversationId: urlState.conversationId,
+    drafts: latestDrafts,
+    onResolved: updateDraftStatus,
+  });
 
   const notifyDraftDecision = useCallback(() => {
     onDraftCreated?.();
@@ -316,12 +413,15 @@ export function useChat({
     hasRunStarted: stream.hasRunStarted,
     traceSteps: stream.traceSteps,
     reasoningSteps: stream.reasoningSteps,
+    taskPlan: stream.taskPlan,
+    hitMaxSteps: stream.hitMaxSteps,
     streamingText: stream.streamingText,
     latestDrafts,
     activeAskUser: askUserState.activeAskUser,
     activeAskUserKey: askUserState.activeAskUserKey,
     isStreaming: stream.isStreaming,
     isCancelling: stream.isCancelling,
+    runError: stream.runError,
     streamError: stream.streamError,
     composer,
     isRailOpen,
@@ -331,11 +431,16 @@ export function useChat({
     selectConversation,
     startNewConversation,
     renameConversation,
+    pinConversation,
+    deleteConversation,
+    updateDraftStatus,
     answerAskUser,
     dismissAskUser: askUserState.dismissAskUser,
     skipAskUser: askUserState.skipAskUser,
     retryLoadConversation: detail.retryLoad,
     retryStream: stream.retryStream,
+    retryLastPrompt:
+      lastUserMessage !== null && !stream.isStreaming ? retryLastPrompt : undefined,
     stopRun: stream.stopRun,
     notifyDraftDecision,
     rewind,

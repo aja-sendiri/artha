@@ -301,7 +301,7 @@ export async function parseContextLocally(
     const isSafeValidationError =
       rawMessage.startsWith('Arsip berisi lebih dari') ||
       rawMessage.startsWith('Isi arsip terlalu besar') ||
-      rawMessage.startsWith('PDF melebihi batas');
+      rawMessage.startsWith('PDF lebih dari');
     if (!isSafeValidationError && error instanceof Error) {
       console.error(
         JSON.stringify({

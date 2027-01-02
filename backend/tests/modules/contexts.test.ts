@@ -452,6 +452,40 @@ describe('contexts guards', () => {
     assert.equal(result.aiStatus, 'failed');
   });
 
+  it('surfaces the safe PDF page-limit error message when exceeding 200 pages', async () => {
+    const pageCount = 201;
+    const objects: string[] = [];
+    const kids = Array.from({ length: pageCount }, (_, i) => `${3 + i} 0 R`).join(' ');
+    objects.push('1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
+    objects.push(`2 0 obj\n<< /Type /Pages /Kids [${kids}] /Count ${pageCount} >>\nendobj\n`);
+    for (let i = 0; i < pageCount; i += 1) {
+      objects.push(
+        `${3 + i} 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] >>\nendobj\n`,
+      );
+    }
+    let body = '%PDF-1.4\n';
+    const offsets: number[] = [0];
+    for (const obj of objects) {
+      offsets.push(body.length);
+      body += obj;
+    }
+    const xrefOffset = body.length;
+    body += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+    for (let i = 1; i <= objects.length; i += 1) {
+      body += `${String(offsets[i]).padStart(10, '0')} 00000 n \n`;
+    }
+    body += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF\n`;
+
+    const result = await parseContextLocally({
+      sourceType: 'pdf',
+      fileName: 'banyak-halaman.pdf',
+      mimeType: 'application/pdf',
+      bytes: new TextEncoder().encode(body),
+    });
+    assert.equal(result.aiStatus, 'failed');
+    assert.equal(result.errorMessage, 'PDF lebih dari 200 halaman');
+  });
+
   it('refuses to register a storage_path outside the owner workspace folder', async () => {
     const { repo } = createMockRepository();
     await assert.rejects(

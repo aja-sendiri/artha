@@ -1,6 +1,7 @@
 import {
   askUserPayloadSchema,
   extractDraftIdFromSummary,
+  taskPlanSnapshotSchema,
   type AgentRunStatus,
   type AskUserPayload,
   type AttachedContextFile,
@@ -9,6 +10,7 @@ import {
   type ConversationResource,
   type RunEventSsePayload,
   type RunReasoningStep,
+  type TaskPlanSnapshot,
 } from '@/features/chat/types/schema';
 
 export const CHAT_RAIL_STORAGE_KEY = 'artha.chat.rail.open';
@@ -184,6 +186,8 @@ export interface StreamEventReduceResult {
   readonly askUserRequested: AskUserPayload | null;
   readonly conversationUpdatedTitle: string | null;
   readonly reasoningStep: RunReasoningStep | null;
+  readonly taskPlan: TaskPlanSnapshot | null;
+  readonly hitMaxSteps: boolean;
 }
 
 export function upsertReasoningStep(
@@ -211,6 +215,8 @@ function reduceResult(
     askUserRequested: overrides.askUserRequested ?? null,
     conversationUpdatedTitle: overrides.conversationUpdatedTitle ?? null,
     reasoningStep: overrides.reasoningStep ?? null,
+    taskPlan: overrides.taskPlan ?? null,
+    hitMaxSteps: overrides.hitMaxSteps ?? false,
   };
 }
 
@@ -232,7 +238,20 @@ export function applyRunEventToTraceSteps(
     return reduceResult(currentSteps, { statusOverride: 'running' });
   }
   if (eventType === 'run_completed') {
-    return reduceResult(currentSteps, { statusOverride: 'completed' });
+    return reduceResult(currentSteps, {
+      statusOverride: 'completed',
+      hitMaxSteps: payload.hit_max_steps === true,
+    });
+  }
+  if (eventType === 'plan_updated') {
+    const parsedPlan = taskPlanSnapshotSchema.safeParse({
+      step_number: payload.step_number,
+      summary: payload.summary === undefined ? null : payload.summary,
+      items: payload.items,
+    });
+    return reduceResult(currentSteps, {
+      taskPlan: parsedPlan.success ? parsedPlan.data : null,
+    });
   }
   if (eventType === 'run_waiting_input') {
     const parsedAsk = askUserPayloadSchema.safeParse(payload.ask_user);

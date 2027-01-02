@@ -10,6 +10,9 @@ export interface EnvConfig {
   readonly supabaseAnonKey: string;
   readonly supabaseServiceRoleKey: string;
   readonly authVerifyMode: AuthVerifyMode;
+  readonly noLoginMode: boolean;
+  readonly demoUserEmail: string;
+  readonly demoUserPassword: string;
   readonly appEncryptionKey: string;
   readonly resendApiKey: string;
   readonly resendFromEmail: string;
@@ -37,7 +40,7 @@ export interface EnvConfig {
   readonly bugReportDailyLimit: number;
 }
 
-const DEFAULT_AI_MAX_STEPS = 6;
+const DEFAULT_AI_MAX_STEPS = 8;
 const MIN_AI_MAX_STEPS = 1;
 const MAX_AI_MAX_STEPS = 12;
 
@@ -65,6 +68,53 @@ const DEFAULT_GITHUB_BUG_REPOSITORY = 'aja-sendiri/artha';
 const DEFAULT_BUG_REPORT_DAILY_LIMIT = 10;
 const MIN_BUG_REPORT_DAILY_LIMIT = 1;
 const MAX_BUG_REPORT_DAILY_LIMIT = 100;
+const DEMO_EMAIL_PATTERN = /^[^\s@<>"']+@[^\s@<>"']+\.[^\s@<>"']+$/;
+
+function parseBooleanFlag(
+  name: string,
+  rawValue: string | undefined,
+  fallback: boolean,
+): boolean {
+  const trimmed = rawValue?.trim().toLowerCase() ?? '';
+  if (trimmed === '') {
+    return fallback;
+  }
+  if (trimmed === 'true') {
+    return true;
+  }
+  if (trimmed === 'false') {
+    return false;
+  }
+  throw new Error(`${name} must be either "true" or "false".`);
+}
+
+function validateNoLoginConfig(
+  noLoginMode: boolean,
+  supabaseUrl: string,
+  supabaseAnonKey: string,
+  demoUserEmail: string,
+  demoUserPassword: string,
+): void {
+  if (!noLoginMode) {
+    return;
+  }
+  if (supabaseUrl === '') {
+    throw new Error('SUPABASE_URL must be set when NO_LOGIN_MODE is enabled.');
+  }
+  if (supabaseAnonKey === '') {
+    throw new Error('SUPABASE_ANON_KEY must be set when NO_LOGIN_MODE is enabled.');
+  }
+  if (
+    demoUserEmail === '' ||
+    demoUserEmail.length > 254 ||
+    !DEMO_EMAIL_PATTERN.test(demoUserEmail)
+  ) {
+    throw new Error('DEMO_USER_EMAIL must be a valid email when NO_LOGIN_MODE is enabled.');
+  }
+  if (demoUserPassword.trim() === '') {
+    throw new Error('DEMO_USER_PASSWORD must be set when NO_LOGIN_MODE is enabled.');
+  }
+}
 
 function parsePort(rawPort: string | undefined): number {
   const parsed = Number(rawPort ?? 3000);
@@ -214,7 +264,11 @@ function parseGithubBugRepository(rawRepo: string | undefined): string {
 export function loadEnvConfig(source: NodeJS.ProcessEnv = process.env): EnvConfig {
   const isProd = source.NODE_ENV?.trim() === 'production';
   const supabaseUrl = source.SUPABASE_URL?.trim() ?? '';
+  const supabaseAnonKey = source.SUPABASE_ANON_KEY?.trim() ?? '';
   const supabaseServiceRoleKey = source.SUPABASE_SERVICE_ROLE_KEY?.trim() ?? '';
+  const noLoginMode = parseBooleanFlag('NO_LOGIN_MODE', source.NO_LOGIN_MODE, false);
+  const demoUserEmail = source.DEMO_USER_EMAIL?.trim() ?? '';
+  const demoUserPassword = source.DEMO_USER_PASSWORD ?? '';
   const appEncryptionKey = parseAppEncryptionKey(source.APP_ENCRYPTION_KEY);
 
   if (isProd) {
@@ -229,13 +283,24 @@ export function loadEnvConfig(source: NodeJS.ProcessEnv = process.env): EnvConfi
     }
   }
 
+  validateNoLoginConfig(
+    noLoginMode,
+    supabaseUrl,
+    supabaseAnonKey,
+    demoUserEmail,
+    demoUserPassword,
+  );
+
   return {
     port: parsePort(source.PORT),
     frontendUrl: parseFrontendUrl(source.FRONTEND_URL, isProd),
     supabaseUrl,
-    supabaseAnonKey: source.SUPABASE_ANON_KEY?.trim() ?? '',
+    supabaseAnonKey,
     supabaseServiceRoleKey,
     authVerifyMode: parseAuthVerifyMode(source.AUTH_VERIFY_MODE),
+    noLoginMode,
+    demoUserEmail,
+    demoUserPassword,
     appEncryptionKey,
     resendApiKey: source.RESEND_API_KEY?.trim() ?? '',
     resendFromEmail: source.RESEND_FROM_EMAIL?.trim() || 'notifications@tryartha.biz.id',

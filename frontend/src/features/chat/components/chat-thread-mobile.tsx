@@ -14,29 +14,77 @@ import {
   type ChatMessageResource,
   type ChatTraceStep,
   type RunReasoningStep,
+  type TaskPlanSnapshot,
 } from '@/features/chat/types/schema';
 import { ChatDraftCard } from '@/features/chat/components/chat-draft-card';
+import { ChatDraftStatusLine } from '@/features/chat/components/chat-draft-status-line';
 import { ChatMessageItem } from '@/features/chat/components/chat-message-item';
 import { ChatErrorAlert, ChatLoadingSpinner } from '@/features/chat/components/chat-states';
 import { ChatCancelledDivider, ChatTracePanel } from '@/features/chat/components/chat-trace-panel';
 
 export interface ChatThreadMobileProps {
   readonly workspaceId: string | null;
+  readonly conversationId?: string | null;
   readonly messages: readonly ChatMessageResource[];
   readonly loading: boolean;
   readonly error: string | null;
   readonly onRetry: () => void;
   readonly onRetryStream: () => void;
+  readonly onRetryRun?: () => void;
   readonly runStatus: AgentRunStatus | null;
   readonly runId?: string | null;
   readonly wasQueued?: boolean;
   readonly traceSteps: readonly ChatTraceStep[];
   readonly reasoningSteps?: readonly RunReasoningStep[];
+  readonly taskPlan?: TaskPlanSnapshot | null;
+  readonly hitMaxSteps?: boolean;
   readonly latestDrafts: readonly ChatDraftSummary[];
+  readonly hidePendingDraftsInStream?: boolean;
   readonly hasAskUser?: boolean;
+  readonly runError?: string | null;
   readonly streamError: string | null;
   readonly onDraftDecision: () => void;
   readonly onRewind?: (message: ChatMessageResource) => void;
+}
+
+function StreamDraftsList({
+  drafts,
+  workspaceId,
+  hidePendingDraftsInStream,
+  onDraftDecision,
+}: {
+  readonly drafts: readonly ChatDraftSummary[];
+  readonly workspaceId: string | null;
+  readonly hidePendingDraftsInStream: boolean;
+  readonly onDraftDecision: () => void;
+}) {
+  if (!hidePendingDraftsInStream) {
+    return (
+      <div className="flex flex-col gap-2">
+        {drafts.map((draft) => (
+          <ChatDraftCard
+            key={draft.draftId}
+            draft={draft}
+            workspaceId={workspaceId}
+            onDecisionComplete={onDraftDecision}
+          />
+        ))}
+      </div>
+    );
+  }
+  const streamDrafts = drafts.filter(
+    (draft) => draft.statusResolved === false || draft.status !== 'pending_review',
+  );
+  if (streamDrafts.length === 0) {
+    return null;
+  }
+  return (
+    <div className="flex flex-col gap-1.5">
+      {streamDrafts.map((draft) => (
+        <ChatDraftStatusLine key={draft.draftId} draft={draft} />
+      ))}
+    </div>
+  );
 }
 
 function findLastAssistantIndex(messages: readonly ChatMessageResource[]): number {
@@ -50,17 +98,23 @@ function findLastAssistantIndex(messages: readonly ChatMessageResource[]): numbe
 
 export function ChatThreadMobile({
   workspaceId,
+  conversationId = null,
   messages,
   loading,
   error,
   onRetry,
   onRetryStream,
+  onRetryRun,
   runStatus,
   runId = null,
   wasQueued = false,
   traceSteps,
   reasoningSteps = [],
+  taskPlan = null,
+  hitMaxSteps = false,
   latestDrafts,
+  hidePendingDraftsInStream = false,
+  runError = null,
   streamError,
   onDraftDecision,
   onRewind,
@@ -87,7 +141,11 @@ export function ChatThreadMobile({
   const isFailed = runStatus === 'failed';
   const lastAssistantIndex = findLastAssistantIndex(messages);
   const isLastMessageAssistant = messages[messages.length - 1]?.role === 'assistant';
-  const hasTraceContent = traceSteps.length > 0 || reasoningSteps.length > 0;
+  const hasTraceContent =
+    traceSteps.length > 0 ||
+    reasoningSteps.length > 0 ||
+    (taskPlan !== null && taskPlan.items.length > 0) ||
+    hitMaxSteps;
   const showTraceAtBottom =
     isRunning ||
     (isFailed && !isLastMessageAssistant) ||
@@ -100,11 +158,21 @@ export function ChatThreadMobile({
     lastAssistantIndex !== -1 &&
     (hasTraceContent || isWaitingInput || isCancelled || isFailed);
 
+  const showRunFailedAlert = isFailed && !isRunning;
+  const showStreamErrorAlert = streamError !== null && !isFailed;
+  const runErrorMessage =
+    runError !== null && runError.trim() !== ''
+      ? runError.trim()
+      : 'Terjadi kendala saat memproses permintaan. Silakan coba lagi.';
+
   return (
     <MessageScrollerProvider>
       <MessageScroller className="min-h-0 flex-1">
         <MessageScrollerViewport className="px-3 py-4">
-          <MessageScrollerContent className="gap-5 pb-6">
+          <MessageScrollerContent
+            key={conversationId ?? 'thread'}
+            className="chat-message-fade-in gap-5 pb-6"
+          >
             {messages.map((message, index) => {
               const isLatestAssistant =
                 hasTraceForLatestAssistant && index === lastAssistantIndex;
@@ -121,46 +189,42 @@ export function ChatThreadMobile({
                       runId={runId}
                       steps={traceSteps}
                       reasoningSteps={reasoningSteps}
+                      taskPlan={taskPlan}
+                      hitMaxSteps={hitMaxSteps}
                       wasQueued={wasQueued}
                     />
                   ) : null}
                   <ChatMessageItem message={message} isMobile onRewind={onRewind} />
                   {isLatestAssistant && latestDrafts.length > 0 ? (
-                    <div className="flex flex-col gap-2">
-                      {latestDrafts.map((draft) => (
-                        <ChatDraftCard
-                          key={draft.draftId}
-                          draft={draft}
-                          workspaceId={workspaceId}
-                          onDecisionComplete={onDraftDecision}
-                        />
-                      ))}
-                    </div>
+                    <StreamDraftsList
+                      drafts={latestDrafts}
+                      workspaceId={workspaceId}
+                      hidePendingDraftsInStream={hidePendingDraftsInStream}
+                      onDraftDecision={onDraftDecision}
+                    />
                   ) : null}
                 </MessageScrollerItem>
               );
             })}
 
             {showTraceAtBottom ? (
-              <MessageScrollerItem className="flex flex-col gap-2.5">
+              <MessageScrollerItem className="chat-message-fade-in flex flex-col gap-2.5">
                 <ChatTracePanel
                   runStatus={runStatus}
                   runId={runId}
                   steps={traceSteps}
                   reasoningSteps={reasoningSteps}
+                  taskPlan={taskPlan}
+                  hitMaxSteps={hitMaxSteps}
                   wasQueued={wasQueued}
                 />
                 {latestDrafts.length > 0 ? (
-                  <div className="flex flex-col gap-2">
-                    {latestDrafts.map((draft) => (
-                      <ChatDraftCard
-                        key={draft.draftId}
-                        draft={draft}
-                        workspaceId={workspaceId}
-                        onDecisionComplete={onDraftDecision}
-                      />
-                    ))}
-                  </div>
+                  <StreamDraftsList
+                    drafts={latestDrafts}
+                    workspaceId={workspaceId}
+                    hidePendingDraftsInStream={hidePendingDraftsInStream}
+                    onDraftDecision={onDraftDecision}
+                  />
                 ) : null}
               </MessageScrollerItem>
             ) : null}
@@ -171,8 +235,18 @@ export function ChatThreadMobile({
               </MessageScrollerItem>
             ) : null}
 
-            {streamError !== null ? (
-              <MessageScrollerItem>
+            {showRunFailedAlert ? (
+              <MessageScrollerItem className="chat-message-fade-in">
+                <ChatErrorAlert
+                  title="Respons agen gagal"
+                  message={runErrorMessage}
+                  onRetry={onRetryRun}
+                />
+              </MessageScrollerItem>
+            ) : null}
+
+            {showStreamErrorAlert ? (
+              <MessageScrollerItem className="chat-message-fade-in">
                 <ChatErrorAlert
                   title="Koneksi pembaruan terganggu"
                   message={streamError}

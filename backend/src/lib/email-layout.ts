@@ -2,6 +2,7 @@ import {
   sanitizeEmailHref,
   sanitizeEmailHtml,
   styleEmailRichHtml,
+  stylePersonalEmailRichHtml,
 } from './email-rich-html.js';
 
 export interface EmailDetailRow {
@@ -39,19 +40,17 @@ export interface EmailLayout {
 }
 
 export interface PersonalEmailLayout {
-  readonly sender?: string | undefined;
-  readonly badge?: string | undefined;
   readonly title: string;
-  readonly subtitle?: string | undefined;
   readonly text: string;
   readonly richHtml?: string | undefined;
-  readonly footerNote?: string | undefined;
 }
 
 const ARTHA_LOGO_URL =
   'https://mptklzwbekayskonfnpx.supabase.co/storage/v1/object/public/brand-assets/artha-logo.png';
 const FONT =
   "font-family:'Google Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif";
+const PERSONAL_FONT =
+  "font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif";
 const MONO_FONT =
   "font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,'Liberation Mono','Courier New',monospace";
 
@@ -331,130 +330,63 @@ export function renderEmailHtml({
   });
 }
 
-function parsePersonalStructuredBlocks(text: string): {
-  readonly details: EmailDetailRow[];
-  readonly highlight: EmailHighlight | undefined;
-  readonly intro: string | undefined;
-  readonly closing: string[];
-} {
-  const blocks = text
-    .replaceAll('\r\n', '\n')
-    .split(/\n\s*\n/)
-    .map((block) => block.trim())
-    .filter((block) => block !== '');
+function renderPersonalDetailRow(label: string, value: string): string {
+  return `<tr><td style="padding:8px 0;border-bottom:1px solid #e5e7eb;font-size:14px;line-height:1.45;color:#202124">${escapeHtml(label)}</td><td align="right" style="padding:8px 0 8px 16px;border-bottom:1px solid #e5e7eb;font-size:14px;line-height:1.45;color:#202124;white-space:nowrap">${escapeHtml(value)}</td></tr>`;
+}
 
-  const details: EmailDetailRow[] = [];
-  let highlight: EmailHighlight | undefined;
-  const introBlocks: string[] = [];
-  const closing: string[] = [];
-  let seenStructured = false;
+function renderPersonalBlock(block: string): string {
+  const lines = block.split('\n').map((line) => line.trim()).filter((line) => line !== '');
+  const isStructured = lines.some(
+    (line) =>
+      /^Total: (.+)$/.test(line) ||
+      /^Jatuh tempo: (.+)$/.test(line) ||
+      /^- (.+?)(?:: (.+))?$/.test(line),
+  );
+  if (!isStructured) {
+    const joined = lines.map((line) => escapeHtml(line)).join('<br />');
+    return `<p style="margin:0 0 12px;${PERSONAL_FONT};font-size:14px;line-height:1.6;color:#202124">${joined}</p>`;
+  }
 
-  for (const block of blocks) {
-    const lines = block.split('\n').map((line) => line.trim()).filter((line) => line !== '');
-    const isStructured = lines.some(
-      (line) =>
-        /^Total: (.+)$/.test(line) ||
-        /^Jatuh tempo: (.+)$/.test(line) ||
-        /^- (.+?)(?:: (.+))?$/.test(line),
-    );
-    if (!isStructured) {
-      if (seenStructured) {
-        closing.push(block);
-      } else {
-        introBlocks.push(block);
-      }
-      continue;
-    }
-    seenStructured = true;
-
-    for (const line of lines) {
+  const rows = lines
+    .map((line) => {
       const total = /^Total: (.+)$/.exec(line)?.[1];
       if (total !== undefined) {
-        highlight = { label: 'Total', value: total };
-        continue;
+        return `<tr><td style="padding:10px 0 0;font-size:14px;font-weight:700;color:#202124">Total</td><td align="right" style="padding:10px 0 0 16px;font-size:15px;font-weight:700;color:#202124;white-space:nowrap">${escapeHtml(total)}</td></tr>`;
       }
       const dueDate = /^Jatuh tempo: (.+)$/.exec(line)?.[1];
       if (dueDate !== undefined) {
-        details.push({ label: 'Jatuh tempo', value: dueDate });
-        continue;
+        return `<tr><td style="padding:8px 0;border-bottom:1px solid #e5e7eb;font-size:13px;color:#5f6368">Jatuh tempo</td><td align="right" style="padding:8px 0 8px 16px;border-bottom:1px solid #e5e7eb;font-size:13px;color:#202124;white-space:nowrap">${escapeHtml(dueDate)}</td></tr>`;
       }
       const item = /^- (.+?)(?:: (.+))?$/.exec(line);
       if (item !== null) {
-        details.push({ label: item[1] ?? '', value: item[2] ?? '' });
+        return renderPersonalDetailRow(item[1] ?? '', item[2] ?? '');
       }
-    }
-  }
+      return `<tr><td colspan="2" style="padding:4px 0;font-size:14px;line-height:1.6;color:#202124">${escapeHtml(line)}</td></tr>`;
+    })
+    .join('');
 
-  const intro =
-    introBlocks.length > 0 && seenStructured ? introBlocks.join(' ') : undefined;
-  const finalClosing = seenStructured ? closing : introBlocks;
-
-  return { details, highlight, intro, closing: finalClosing };
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:480px;margin:0 0 16px;border-collapse:collapse">${rows}</table>`;
 }
 
 export function renderPersonalEmailHtml({
-  sender = 'Artha',
-  badge,
   title,
-  subtitle,
   text,
   richHtml,
-  footerNote,
 }: PersonalEmailLayout): string {
   const safeRich = richHtml !== undefined ? sanitizeEmailHtml(richHtml) : '';
-  const footerHtml =
-    sender === 'Artha'
-      ? 'Notifikasi otomatis dari Artha.'
-      : `Dikirim oleh <strong>${escapeHtml(sender)}</strong> melalui Artha.`;
-  const fullFooter =
-    footerNote !== undefined && footerNote.trim() !== ''
-      ? `${footerHtml} ${escapeHtml(footerNote)}`
-      : footerHtml;
+  const body =
+    safeRich !== ''
+      ? stylePersonalEmailRichHtml(safeRich)
+      : text
+          .replaceAll('\r\n', '\n')
+          .split(/\n\s*\n/)
+          .filter((block) => block.trim() !== '')
+          .map((block) => renderPersonalBlock(block.trim()))
+          .join('');
 
-  if (safeRich !== '') {
-    return renderCardShell({
-      maxWidth: 540,
-      badge,
-      title,
-      subtitle,
-      bodyHtml: renderContentBox(undefined, styleEmailRichHtml(safeRich)),
-      footerHtml: fullFooter,
-    });
-  }
-
-  const parsed = parsePersonalStructuredBlocks(text);
-  const resolvedSubtitle =
-    subtitle !== undefined && subtitle.trim() !== ''
-      ? subtitle
-      : parsed.intro?.replace(/\n+/g, ' ');
-
-  const closingHtml =
-    parsed.closing.length > 0
-      ? `<div class="artha-copy" style="font-size:13.5px;line-height:1.65;color:#475569;text-align:center;">${parsed.closing
-          .map((block) =>
-            block
-              .split('\n')
-              .map((line) => escapeHtml(line.trim()))
-              .join('<br />'),
-          )
-          .join('<br /><br />')}</div>`
-      : '';
-
-  const bodyHtml =
-    parsed.details.length > 0 || parsed.highlight !== undefined
-      ? [
-          renderDetailTable(parsed.details, 'neutral'),
-          parsed.highlight !== undefined ? renderHighlightBox(parsed.highlight) : '',
-          closingHtml,
-        ].join('')
-      : renderContentBox(undefined, renderTextParagraphs(text));
-
-  return renderCardShell({
-    maxWidth: 540,
-    badge,
-    title,
-    subtitle: resolvedSubtitle,
-    bodyHtml,
-    footerHtml: fullFooter,
-  });
+  return `<!doctype html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(title)}</title></head>
+<body style="margin:0;padding:12px 0;background-color:#ffffff;${PERSONAL_FONT};font-size:14px;line-height:1.6;color:#202124">
+<div style="max-width:600px">${body}</div>
+</body></html>`;
 }

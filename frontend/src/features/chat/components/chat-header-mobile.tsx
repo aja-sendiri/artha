@@ -70,6 +70,7 @@ export function ChatHeaderMobile({
           />
         ) : (
           <ChatSessionTitle
+            key={activeId ?? 'new'}
             title={title}
             conversationId={activeId}
             onRename={
@@ -78,6 +79,7 @@ export function ChatHeaderMobile({
                 : undefined
             }
             compact
+            className="navbar-title-enter"
           />
         )}
         {isRunning ? (

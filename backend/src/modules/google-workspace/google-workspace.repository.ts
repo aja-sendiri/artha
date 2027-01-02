@@ -225,7 +225,7 @@ export const supabaseGoogleDriveFilesRepository: GoogleDriveFilesRepository = {
     return parseDriveFile(data);
   },
 
-  async updateSyncState(id, userId, patch) {
+  async updateSyncState(id, userId, workspaceId, patch) {
     const updateData: Record<string, unknown> = {
       sync_status: patch.sync_status,
       last_sync_error: patch.last_sync_error,
@@ -243,6 +243,7 @@ export const supabaseGoogleDriveFilesRepository: GoogleDriveFilesRepository = {
       .update(updateData)
       .eq('id', id)
       .eq('user_id', userId)
+      .eq('workspace_id', workspaceId)
       .select(DRIVE_FILE_COLUMNS)
       .maybeSingle();
     if (error) {

@@ -84,7 +84,7 @@ describe('email rich HTML sanitizer & renderer', () => {
     expect(personalStyled).toContain('color:#1155cc');
   });
 
-  test('renders richHtml cleanly in both personal and system Artha card layouts', () => {
+  test('renders richHtml plainly in personal emails and inside card layout for system emails', () => {
     const systemRendered = renderEmailHtml({
       sender: 'Artha',
       badge: 'Notifikasi',
@@ -99,19 +99,19 @@ describe('email rich HTML sanitizer & renderer', () => {
     expect(systemRendered).not.toContain('<script');
 
     const personalRendered = renderPersonalEmailHtml({
-      sender: 'Budi Santoso',
-      badge: 'Pesan',
       title: 'Dari Budi Santoso',
       text: 'Halo Dico',
       richHtml: '<p>Halo <strong>Dico</strong></p><script>bad()</script>',
     });
     expect(personalRendered).toContain('<strong>Dico</strong>');
     expect(personalRendered).not.toContain('<script');
-    expect(personalRendered).toContain('artha-logo.png');
-    expect(personalRendered).toContain('Dikirim oleh <strong>Budi Santoso</strong> melalui Artha.');
+    expect(personalRendered).not.toContain('artha-logo.png');
+    expect(personalRendered).not.toContain('artha-card');
+    expect(personalRendered).not.toContain('melalui Artha.');
 
     const followup = buildContactEmail({
       action_type: 'followup_message',
+      title: 'Tagihan sudah terbit',
       workspace_name: 'Workspace Utama',
       owner_name: 'Budi Santoso',
       contact_name: 'Dico',
@@ -121,10 +121,11 @@ describe('email rich HTML sanitizer & renderer', () => {
         message_html: '<p>Halo <strong>Dico</strong>, tagihan sudah terbit.</p>',
       },
     });
-    expect(followup?.subject).toBe('Pesan dari Budi Santoso');
+    expect(followup?.subject).toBe('Tagihan sudah terbit');
     expect(followup?.text).toBe('Halo Dico, tagihan sudah terbit.');
     expect(followup?.html).toContain('<strong>Dico</strong>');
     expect(followup?.html).not.toContain('Workspace Utama');
+    expect(followup?.html).not.toContain('artha-logo.png');
 
     const poEmail = buildContactEmail({
       action_type: 'purchase_order_draft',
@@ -140,6 +141,7 @@ describe('email rich HTML sanitizer & renderer', () => {
     });
     expect(poEmail?.text).toBe('Mohon kirim segera.');
     expect(poEmail?.html).toContain('<em>kirim segera</em>');
+    expect(poEmail?.html).not.toContain('artha-logo.png');
   });
 
   test('sanitizes message_html and email_body_html inside applyDraftEdit', () => {

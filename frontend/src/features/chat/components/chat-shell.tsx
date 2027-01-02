@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { ChevronLeftIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -15,8 +15,8 @@ import { useChatComposerFeatures } from '@/features/chat/hooks/useChatComposerFe
 import { useChatFileDrop } from '@/features/chat/hooks/useChatFileDrop';
 import { useChatShellLayout } from '@/features/chat/hooks/useChatShellLayout';
 import { resolveFullChatTitle } from '@/features/chat/utils/chat-formatters';
-import { ChatAskUserCard } from '@/features/chat/components/chat-ask-user-card';
 import { ChatComposer } from '@/features/chat/components/chat-composer';
+import { ChatDock } from '@/features/chat/components/chat-dock';
 import { ChatFileDropOverlay } from '@/features/chat/components/chat-file-drop-overlay';
 import { ChatHistoryPanel } from '@/features/chat/components/chat-history-panel';
 import { ChatHistoryPanelMobile } from '@/features/chat/components/chat-history-panel-mobile';
@@ -61,6 +61,13 @@ export function ChatShell({ chat }: ChatShellProps) {
     void chat.stopRun();
   }, [chat]);
 
+  const retryLastPrompt = chat.retryLastPrompt;
+  const handleRetryRun = useCallback(() => {
+    if (retryLastPrompt !== undefined) {
+      void retryLastPrompt();
+    }
+  }, [retryLastPrompt]);
+
   const activeConversationForRename = chat.activeConversation?.id ?? null;
   const handleRename = useCallback(
     async (nextTitle: string) => {
@@ -74,6 +81,13 @@ export function ChatShell({ chat }: ChatShellProps) {
 
   const showWelcome =
     chat.activeConversationId === null && chat.messages.length === 0;
+  const pendingDrafts = useMemo(
+    () =>
+      chat.latestDrafts.filter(
+        (draft) => draft.statusResolved === true && (draft.status ?? null) === 'pending_review',
+      ),
+    [chat.latestDrafts],
+  );
 
   const headerTitle =
     chat.activeConversation !== null
@@ -104,7 +118,7 @@ export function ChatShell({ chat }: ChatShellProps) {
     return () => {
       observer.disconnect();
     };
-  }, [chat.activeAskUser, showWelcome]);
+  }, [chat.activeAskUser, pendingDrafts.length, showWelcome]);
 
   const composerNode = (
     <ChatComposer
@@ -163,6 +177,9 @@ export function ChatShell({ chat }: ChatShellProps) {
               }}
               onSelectConversation={chat.selectConversation}
               onNewConversation={chat.startNewConversation}
+              onPinConversation={chat.pinConversation}
+              onRenameConversation={chat.renameConversation}
+              onDeleteConversation={chat.deleteConversation}
             />
           </div>
         </aside>
@@ -203,9 +220,11 @@ export function ChatShell({ chat }: ChatShellProps) {
             />
           ) : (
             <ChatSessionTitle
+              key={activeConversationForRename ?? 'new'}
               title={headerTitle}
               conversationId={activeConversationForRename}
               onRename={activeConversationForRename !== null ? handleRename : undefined}
+              className="navbar-title-enter"
             />
           )}
         </div>
@@ -232,18 +251,24 @@ export function ChatShell({ chat }: ChatShellProps) {
             {!showWelcome ? (
               <ChatThread
                 workspaceId={chat.activeWorkspaceId}
+                conversationId={chat.activeConversationId}
                 messages={chat.messages}
                 loading={chat.detailLoading}
                 error={chat.detailError}
                 onRetry={chat.retryLoadConversation}
                 onRetryStream={chat.retryStream}
+                onRetryRun={retryLastPrompt !== undefined ? handleRetryRun : undefined}
                 runStatus={chat.runStatus}
                 runId={chat.activeRunId}
                 wasQueued={!chat.hasRunStarted}
                 traceSteps={chat.traceSteps}
                 reasoningSteps={chat.reasoningSteps}
+                taskPlan={chat.taskPlan}
+                hitMaxSteps={chat.hitMaxSteps}
                 latestDrafts={chat.latestDrafts}
+                hidePendingDraftsInStream={true}
                 hasAskUser={chat.activeAskUser !== null}
+                runError={chat.runError}
                 streamError={chat.streamError}
                 onDraftDecision={chat.notifyDraftDecision}
                 onRewind={chat.isStreaming ? undefined : chat.rewind.setTarget}
@@ -269,20 +294,22 @@ export function ChatShell({ chat }: ChatShellProps) {
             >
               <ChatWelcome />
             </div>
-            {!showWelcome && chat.activeAskUser !== null ? (
-              <div className="pointer-events-none px-4 pb-1.5">
-                <div className="pointer-events-auto mx-auto max-h-[45dvh] w-full max-w-3xl overflow-y-auto rounded-xl transition-[opacity,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none">
-                  <ChatAskUserCard
-                    askUser={chat.activeAskUser}
-                    askUserKey={chat.activeAskUserKey}
-                    disabled={chat.isStreaming}
-                    onAnswer={chat.answerAskUser}
-                    onDismiss={chat.dismissAskUser}
-                    onSkip={chat.skipAskUser}
-                  />
-                </div>
-              </div>
-            ) : null}
+            <ChatDock
+              showWelcome={showWelcome}
+              workspaceId={chat.activeWorkspaceId}
+              conversationId={chat.activeConversationId}
+              pendingDrafts={pendingDrafts}
+              activeAskUser={chat.activeAskUser}
+              activeAskUserKey={chat.activeAskUserKey}
+              askUserDisabled={chat.isStreaming}
+              suggestionsDisabled={composer.isSubmitting || chat.isStreaming || chat.isCancelling}
+              onSelectSuggestion={handleSubmitText}
+              onAnswerAskUser={chat.answerAskUser}
+              onDismissAskUser={chat.dismissAskUser}
+              onSkipAskUser={chat.skipAskUser}
+              onDraftDecisionComplete={chat.notifyDraftDecision}
+              onDraftStatusChange={chat.updateDraftStatus}
+            />
             {composerNode}
           </div>
         </div>
@@ -309,6 +336,9 @@ export function ChatShell({ chat }: ChatShellProps) {
               }}
               onSelectConversation={chat.selectConversation}
               onNewConversation={chat.startNewConversation}
+              onPinConversation={chat.pinConversation}
+              onRenameConversation={chat.renameConversation}
+              onDeleteConversation={chat.deleteConversation}
             />
           </SheetContent>
         </Sheet>

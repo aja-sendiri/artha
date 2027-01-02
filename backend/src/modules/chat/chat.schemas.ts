@@ -4,7 +4,7 @@ import { contextSourceTypeSchema } from '../contexts/contexts.request.js';
 import { agentModeSchema } from './chat-policies.dto.js';
 
 export const CONVERSATION_COLUMNS =
-  'id, user_id, workspace_id, title, status, mode, metadata, created_at, updated_at';
+  'id, user_id, workspace_id, title, status, mode, pinned_at, metadata, created_at, updated_at';
 export const MESSAGE_COLUMNS =
   'id, conversation_id, user_id, workspace_id, role, content, parts, metadata, idempotency_key, created_at';
 export const AGENT_RUN_COLUMNS =
@@ -21,6 +21,7 @@ export const conversationRowSchema = z.object({
   title: z.string().nullable(),
   status: z.enum(['active', 'archived']),
   mode: agentModeSchema.default('manual'),
+  pinned_at: nullableTimestampSchema.optional().default(null),
   metadata: z.record(z.string(), z.unknown()).default({}),
   created_at: timestampSchema,
   updated_at: timestampSchema,

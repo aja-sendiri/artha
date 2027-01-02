@@ -43,6 +43,11 @@ const TOOL_LABELS: Record<string, ToolLabelEntry> = {
     completed: 'Menunggu jawaban Anda',
     failed: 'Gagal menyiapkan pertanyaan',
   },
+  update_task_plan: {
+    running: 'Memperbarui rencana kerja',
+    completed: 'Rencana kerja diperbarui',
+    failed: 'Gagal memperbarui rencana kerja',
+  },
   list_gmail_messages: {
     running: 'Mencari email masuk di Gmail',
     completed: 'Daftar email diperiksa',

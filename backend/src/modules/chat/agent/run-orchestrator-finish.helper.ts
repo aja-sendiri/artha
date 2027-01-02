@@ -17,6 +17,7 @@ export async function finalizeAgentRun(params: {
   readonly inputTokens: number;
   readonly outputTokens: number;
   readonly capturedAskUser: AskUserPayload | null;
+  readonly hitMaxSteps?: boolean | undefined;
 }): Promise<FinalizeRunOutcome> {
   const update = {
     assistant_message_id: params.assistantMessageId,
@@ -93,7 +94,10 @@ export async function finalizeAgentRun(params: {
     params.userId,
     params.workspaceId,
     'run_completed',
-    update,
+    {
+      ...update,
+      ...(params.hitMaxSteps === true ? { hit_max_steps: true } : {}),
+    },
   );
 
   return {
