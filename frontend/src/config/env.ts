@@ -4,6 +4,7 @@ export interface AppEnv {
   readonly supabaseAnonKey: string | null;
   readonly supportEmail: string | null;
   readonly isSupabaseConfigured: boolean;
+  readonly enablePasswordSignIn: boolean;
 }
 
 const DEFAULT_API_URL = 'http://localhost:3000';
@@ -87,6 +88,21 @@ function resolveSupportEmail(): string | null {
   return trimmed;
 }
 
+export function resolveBooleanEnv(rawValue: unknown, fallback = false): boolean {
+  if (typeof rawValue !== 'string') {
+    return fallback;
+  }
+
+  const trimmed = rawValue.trim().toLowerCase();
+  if (trimmed === 'true') {
+    return true;
+  }
+  if (trimmed === 'false') {
+    return false;
+  }
+  return fallback;
+}
+
 const supabaseUrl = resolveSupabaseUrl();
 const supabaseAnonKey = resolveSupabaseAnonKey();
 
@@ -96,4 +112,5 @@ export const env: AppEnv = {
   supabaseAnonKey,
   supportEmail: resolveSupportEmail(),
   isSupabaseConfigured: supabaseUrl !== null && supabaseAnonKey !== null,
+  enablePasswordSignIn: resolveBooleanEnv(import.meta.env.VITE_ENABLE_PASSWORD_SIGN_IN, false),
 };

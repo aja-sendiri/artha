@@ -6,8 +6,11 @@ export interface AuthContextValue {
   readonly user: User | null;
   readonly loading: boolean;
   readonly isConfigured: boolean;
+  readonly noLoginMode: boolean;
+  readonly demoAuthError: string | null;
   readonly authEvent: AuthChangeEvent | null;
   readonly isRecoveryMode: boolean;
+  readonly signInDemo: () => Promise<string | null>;
   readonly signOut: () => Promise<void>;
 }
 

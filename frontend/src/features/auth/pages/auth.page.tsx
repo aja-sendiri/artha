@@ -5,6 +5,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Separator } from '@/components/ui/separator';
+import { env } from '@/config/env';
 import { AuthOtpStep } from '@/features/auth/components/auth-otp-step';
 import { AuthVisualPanel } from '@/features/auth/components/auth-visual-panel';
 import { GoogleMark } from '@/features/auth/components/google-mark';
@@ -12,11 +13,12 @@ import { useAuthPage } from '@/features/auth/hooks/useAuthPage';
 
 const AUTH_HERO_IMAGE_URL =
   'https://images.unsplash.com/photo-1499750310107-5fef28a66643?q=80&w=1170&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=NHwxMjA3fDA%3D';
-const ENABLE_PASSWORD_SIGN_IN = false;
 
 export function AuthPage() {
+  const enablePasswordSignIn = env.enablePasswordSignIn;
   const {
     isSupabaseReady,
+    noLoginMode,
     activeStep,
     activeEmail,
     email,
@@ -27,6 +29,7 @@ export function AuthPage() {
     isSubmitting,
     errorMessage,
     displayedNotice,
+    handleDemoSignIn,
     handleSendOtp,
     handlePasswordSignIn,
     handleTogglePassword,
@@ -110,6 +113,28 @@ export function AuthPage() {
                 ) : null}
 
                 <div className="flex w-full max-w-sm flex-col gap-4">
+                  {noLoginMode ? (
+                    <>
+                      <Button
+                        type="button"
+                        size="lg"
+                        className="h-11 w-full"
+                        disabled={isSubmitting}
+                        onClick={() => {
+                          void handleDemoSignIn();
+                        }}
+                      >
+                        {pendingAction === 'demo' ? 'Memasuki aplikasi...' : 'Masuk kembali'}
+                      </Button>
+
+                      <div className="flex items-center gap-3 text-xs font-medium tracking-wider text-muted-foreground uppercase">
+                        <Separator className="flex-1" />
+                        <span>atau</span>
+                        <Separator className="flex-1" />
+                      </div>
+                    </>
+                  ) : null}
+
                   <Button
                     type="button"
                     variant="outline"
@@ -136,7 +161,7 @@ export function AuthPage() {
                     className="flex flex-col gap-3.5"
                     onSubmit={(event) => {
                       void (
-                        ENABLE_PASSWORD_SIGN_IN && password !== null
+                        enablePasswordSignIn && password !== null
                           ? handlePasswordSignIn(event)
                           : handleSendOtp(event)
                       );
@@ -159,7 +184,7 @@ export function AuthPage() {
                       />
                     </div>
 
-                    {ENABLE_PASSWORD_SIGN_IN && password !== null ? (
+                    {enablePasswordSignIn && password !== null ? (
                       <div className="flex flex-col gap-1.5">
                         <label htmlFor="auth-password" className="sr-only">
                           Kata sandi
@@ -186,14 +211,14 @@ export function AuthPage() {
                     >
                       {pendingAction === 'email'
                         ? 'Mengirim kode...'
-                        : ENABLE_PASSWORD_SIGN_IN && pendingAction === 'password'
+                        : enablePasswordSignIn && pendingAction === 'password'
                           ? 'Memproses...'
-                          : !ENABLE_PASSWORD_SIGN_IN || password === null
+                          : !enablePasswordSignIn || password === null
                             ? 'Masuk dengan email'
                             : 'Masuk'}
                     </Button>
 
-                    {ENABLE_PASSWORD_SIGN_IN ? (
+                    {enablePasswordSignIn ? (
                       <Button
                         type="button"
                         variant="link"

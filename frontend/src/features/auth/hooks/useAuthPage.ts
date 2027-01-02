@@ -22,10 +22,11 @@ import {
   type PendingOtpEntry,
 } from '@/lib/url-state/pending-otp-storage';
 
-export type PendingAuthAction = 'idle' | 'google' | 'email' | 'password' | 'otp';
+export type PendingAuthAction = 'idle' | 'demo' | 'google' | 'email' | 'password' | 'otp';
 
 export interface UseAuthPageResult {
   readonly isSupabaseReady: boolean;
+  readonly noLoginMode: boolean;
   readonly activeStep: AuthStep;
   readonly activeEmail: string;
   readonly email: string;
@@ -36,6 +37,7 @@ export interface UseAuthPageResult {
   readonly isSubmitting: boolean;
   readonly errorMessage: string | null;
   readonly displayedNotice: string | null;
+  readonly handleDemoSignIn: () => Promise<void>;
   readonly handleSendOtp: (event: FormEvent<HTMLFormElement>) => Promise<void>;
   readonly handlePasswordSignIn: (event: FormEvent<HTMLFormElement>) => Promise<void>;
   readonly handleTogglePassword: () => void;
@@ -47,7 +49,7 @@ export interface UseAuthPageResult {
 }
 
 export function useAuthPage(): UseAuthPageResult {
-  const { isConfigured } = useAuth();
+  const { isConfigured, noLoginMode, demoAuthError, signInDemo } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   const [urlStep, setUrlStep] = useQueryState('step', authStepParser);
@@ -105,6 +107,30 @@ export function useAuthPage(): UseAuthPageResult {
   const displayedNotice =
     noticeMessage ??
     (expiredNoticeActive && activeStep === 'email' ? OTP_SESSION_EXPIRED_NOTICE : null);
+  const displayedError = errorMessage ?? demoAuthError;
+
+  const handleDemoSignIn = async () => {
+    setPendingAction('demo');
+    setExpiredNoticeActive(false);
+    setErrorMessage(null);
+    setNoticeMessage(null);
+
+    try {
+      const error = await signInDemo();
+      if (error !== null) {
+        setErrorMessage(error);
+        return;
+      }
+
+      clearPendingOtp();
+      setPendingOtp(null);
+      navigate(safeNext, { replace: true });
+    } catch {
+      setErrorMessage('Gagal membuat sesi demo. Coba lagi.');
+    } finally {
+      setPendingAction('idle');
+    }
+  };
 
   const handleSendOtp = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -258,6 +284,7 @@ export function useAuthPage(): UseAuthPageResult {
 
   return {
     isSupabaseReady,
+    noLoginMode,
     activeStep,
     activeEmail,
     email,
@@ -266,8 +293,9 @@ export function useAuthPage(): UseAuthPageResult {
     setPassword,
     pendingAction,
     isSubmitting,
-    errorMessage,
+    errorMessage: displayedError,
     displayedNotice,
+    handleDemoSignIn,
     handleSendOtp,
     handlePasswordSignIn,
     handleTogglePassword,
