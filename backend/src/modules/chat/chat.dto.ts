@@ -17,6 +17,7 @@ export interface ConversationRecord {
   readonly title: string | null;
   readonly status: 'active' | 'archived';
   readonly mode?: AgentMode | undefined;
+  readonly pinned_at?: string | null | undefined;
   readonly metadata: Record<string, unknown>;
   readonly created_at: string;
   readonly updated_at: string;
@@ -28,6 +29,10 @@ export interface CreateConversationDto {
 
 export interface RenameConversationDto {
   readonly title: string;
+}
+
+export interface PinConversationDto {
+  readonly pinned: boolean;
 }
 
 export interface ChatAutocompleteDto {
@@ -141,6 +146,17 @@ export interface ChatRepository {
     workspaceId: string,
     title: string,
   ): Promise<ConversationRecord | null>;
+  pinConversation?(
+    id: string,
+    userId: string,
+    workspaceId: string,
+    pinned: boolean,
+  ): Promise<ConversationRecord | null>;
+  deleteConversation?(
+    id: string,
+    userId: string,
+    workspaceId: string,
+  ): Promise<boolean>;
   rewindConversation?(
     id: string,
     messageId: string,

@@ -11,6 +11,7 @@ import {
   type ChatAutocompleteDto,
   type CreateConversationDto,
   type EnqueueMessageDto,
+  type PinConversationDto,
   type RenameConversationDto,
 } from './chat.dto.js';
 import {
@@ -40,6 +41,10 @@ const renameConversationBodySchema = z.object({
 
 const rewindConversationBodySchema = z.object({
   message_id: uuidParamSchema,
+});
+
+const pinConversationBodySchema = z.strictObject({
+  pinned: z.boolean('Field "pinned" must be a boolean.'),
 });
 
 const autocompleteBodySchema = z.object({
@@ -230,6 +235,17 @@ export async function parseRenameConversationRequest(
     throw new AppException(400, 'Judul percakapan tidak valid.');
   }
   return { title: sanitized };
+}
+
+export async function parsePinConversationRequest(
+  c: Context,
+): Promise<PinConversationDto> {
+  const rawBody = await readJsonBody(c);
+  const parsed = pinConversationBodySchema.safeParse(rawBody);
+  if (!parsed.success) {
+    throw new AppException(400, formatValidationMessage(parsed.error));
+  }
+  return parsed.data;
 }
 
 export async function parseRewindConversationRequest(c: Context): Promise<string> {

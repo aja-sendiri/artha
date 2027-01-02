@@ -1,14 +1,13 @@
-import { z } from 'zod';
-import { env } from '../../config/env.js';
+import type {
+  AgentRunRecord,
+  AgentRunStatus,
+} from './agent/agent.dto.js';
+import { extractDraftIdsFromToolCalls } from './chat-draft-status.helper.js';
 import { AppException } from '../../exceptions/app-exception.js';
 import type { JobQueue } from '../../jobs/job-queue.dto.js';
 import { getJobQueue } from '../../jobs/job-queue.js';
 import type { ApprovalActionType } from '../approvals/approvals.dto.js';
-import type {
-  AgentRunRecord,
-  AgentRunStatus,
-  ToolCallRecord,
-} from './agent/agent.dto.js';
+import { env } from '../../config/env.js';
 import type {
   ActionPolicyRepository,
   WorkspaceActionPolicyRecord,
@@ -69,6 +68,38 @@ export async function renameConversation(
   return updated;
 }
 
+export async function pinConversation(
+  conversationId: string,
+  userId: string,
+  workspaceId: string,
+  pinned: boolean,
+  repo: ChatRepository = defaultChatRepository,
+): Promise<ConversationRecord> {
+  if (repo.pinConversation === undefined) {
+    throw new AppException(500, 'Pin conversation is not configured.');
+  }
+  const updated = await repo.pinConversation(conversationId, userId, workspaceId, pinned);
+  if (updated === null) {
+    throw new AppException(404, 'Percakapan tidak ditemukan.');
+  }
+  return updated;
+}
+
+export async function deleteConversation(
+  conversationId: string,
+  userId: string,
+  workspaceId: string,
+  repo: ChatRepository = defaultChatRepository,
+): Promise<void> {
+  if (repo.deleteConversation === undefined) {
+    throw new AppException(500, 'Delete conversation is not configured.');
+  }
+  const deleted = await repo.deleteConversation(conversationId, userId, workspaceId);
+  if (!deleted) {
+    throw new AppException(404, 'Percakapan tidak ditemukan.');
+  }
+}
+
 export async function rewindConversation(
   conversationId: string,
   messageId: string,
@@ -89,35 +120,6 @@ export async function listConversations(
   repo: ChatRepository = defaultChatRepository,
 ): Promise<ConversationRecord[]> {
   return repo.listConversations(userId, workspaceId, limit);
-}
-
-const DRAFT_TOOL_NAMES = new Set([
-  'create_action_draft',
-  'draft_google_sheet_create',
-  'draft_google_sheet_append_rows',
-  'draft_google_sheet_update_range',
-  'draft_google_doc_create',
-  'draft_google_doc_edit_text',
-  'draft_google_calendar_event_create',
-  'draft_google_calendar_event_update',
-]);
-
-function extractDraftIdsFromToolCalls(toolCalls: readonly ToolCallRecord[]): string[] {
-  const seen = new Set<string>();
-  for (const toolCall of toolCalls) {
-    if (!DRAFT_TOOL_NAMES.has(toolCall.tool_name) || toolCall.status !== 'completed') {
-      continue;
-    }
-    const rawId = toolCall.result_summary?.draft_id;
-    if (typeof rawId !== 'string') {
-      continue;
-    }
-    const trimmed = rawId.trim();
-    if (z.uuid().safeParse(trimmed).success) {
-      seen.add(trimmed);
-    }
-  }
-  return Array.from(seen);
 }
 
 export async function getConversationDetail(

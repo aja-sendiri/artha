@@ -2,7 +2,37 @@ import { z } from 'zod';
 import { AppException } from '../../exceptions/app-exception.js';
 import type { getSupabaseAdmin } from '../../lib/supabase.js';
 import { approvalStatusSchema } from '../approvals/approvals.request.js';
+import type { ToolCallRecord } from './agent/agent.dto.js';
 import type { ChatDraftStatusSnapshot } from './chat.dto.js';
+
+export const DRAFT_TOOL_NAMES = new Set([
+  'create_action_draft',
+  'draft_google_sheet_create',
+  'draft_google_sheet_append_rows',
+  'draft_google_sheet_update_range',
+  'draft_google_doc_create',
+  'draft_google_doc_edit_text',
+  'draft_google_calendar_event_create',
+  'draft_google_calendar_event_update',
+]);
+
+export function extractDraftIdsFromToolCalls(toolCalls: readonly ToolCallRecord[]): string[] {
+  const seen = new Set<string>();
+  for (const toolCall of toolCalls) {
+    if (!DRAFT_TOOL_NAMES.has(toolCall.tool_name) || toolCall.status !== 'completed') {
+      continue;
+    }
+    const rawId = toolCall.result_summary?.draft_id;
+    if (typeof rawId !== 'string') {
+      continue;
+    }
+    const trimmed = rawId.trim();
+    if (z.uuid().safeParse(trimmed).success) {
+      seen.add(trimmed);
+    }
+  }
+  return Array.from(seen);
+}
 
 type SupabaseAdminClient = ReturnType<typeof getSupabaseAdmin>;
 

@@ -1,6 +1,7 @@
 import type { ToolSet } from 'ai';
 import { sanitizeJobError } from '../../../jobs/postgres-job-queue.js';
 import type { AgentRunRepository } from '../agent/agent.dto.js';
+import { DRAFT_TOOL_NAMES } from '../chat-draft-status.helper.js';
 
 const MAX_LOGGED_VALUE_CHARS = 500;
 const SENSITIVE_KEYS = new Set([
@@ -138,7 +139,7 @@ function buildAskUserSummaryForEvent(record: Record<string, unknown>): Record<st
 export function summarizeToolResult(toolName: string, value: unknown): Record<string, unknown> {
   if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
     const record = value as Record<string, unknown>;
-    if (toolName === 'create_action_draft') {
+    if (DRAFT_TOOL_NAMES.has(toolName)) {
       return buildDraftSummaryForEvent(record);
     }
     if (toolName === 'ask_user') {

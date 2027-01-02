@@ -1,10 +1,11 @@
 import { Hono, type MiddlewareHandler } from 'hono';
-import { requireAuth, type AuthVariables } from '../../middleware/auth.js';
+import { requireAuth, requireAuthStrict, type AuthVariables } from '../../middleware/auth.js';
 import { requireWorkspace, type WorkspaceVariables } from '../../middleware/workspace.js';
 import { createChatHandlers, type ChatControllerDeps } from './chat.controller.js';
 
 export interface ChatRouterOptions extends ChatControllerDeps {
   readonly authMiddleware?: MiddlewareHandler<{ Variables: AuthVariables }> | undefined;
+  readonly strictAuthMiddleware?: MiddlewareHandler<{ Variables: AuthVariables }> | undefined;
   readonly workspaceMiddleware?: MiddlewareHandler<{ Variables: WorkspaceVariables }> | undefined;
 }
 
@@ -13,6 +14,7 @@ export function createChatRouter(
 ): Hono<{ Variables: WorkspaceVariables }> {
   const router = new Hono<{ Variables: WorkspaceVariables }>();
   const auth = options.authMiddleware ?? requireAuth;
+  const strictAuth = options.strictAuthMiddleware ?? options.authMiddleware ?? requireAuthStrict;
   const workspace = options.workspaceMiddleware ?? requireWorkspace;
   const handlers = createChatHandlers(options);
 
@@ -20,6 +22,8 @@ export function createChatRouter(
   router.get('/conversations', auth, workspace, handlers.handleListConversations);
   router.get('/conversations/:id', auth, workspace, handlers.handleGetConversation);
   router.patch('/conversations/:id', auth, workspace, handlers.handleRenameConversation);
+  router.patch('/conversations/:id/pin', auth, workspace, handlers.handlePinConversation);
+  router.delete('/conversations/:id', strictAuth, workspace, handlers.handleDeleteConversation);
   router.post('/conversations/:id/rewind', auth, workspace, handlers.handleRewindConversation);
   router.post('/autocomplete', auth, workspace, handlers.handleAutocomplete);
   router.post('/messages', auth, workspace, handlers.handleEnqueueMessage);
