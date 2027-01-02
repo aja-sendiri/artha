@@ -46,15 +46,18 @@ function isEditableShortcutTarget(target: EventTarget | null): boolean {
       if (current.isContentEditable === true) {
         return true
       }
-      if (
-        typeof current.getAttribute === "function" &&
-        current.getAttribute("contenteditable") === "true"
-      ) {
-        return true
+      if (typeof current.getAttribute === "function") {
+        const attr = current.getAttribute("contenteditable")
+        if (attr !== null) {
+          const normalized = attr.toLowerCase()
+          if (normalized === "" || normalized === "true" || normalized === "plaintext-only") {
+            return true
+          }
+        }
       }
       if (
         typeof current.closest === "function" &&
-        current.closest('[contenteditable="true"], .ProseMirror') !== null
+        current.closest('[contenteditable]:not([contenteditable="false"]), .ProseMirror') !== null
       ) {
         return true
       }

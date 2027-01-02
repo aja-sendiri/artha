@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
+import { useEffect, useRef, useState, type DragEvent } from 'react';
 import {
   EyeIcon,
   ImageOffIcon,
@@ -44,6 +44,9 @@ export function BugReportScreenshotField({
   const [isDragging, setIsDragging] = useState(false);
   const [failedPreviewKey, setFailedPreviewKey] = useState<string | null>(null);
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
+  const [preview, setPreview] = useState<{ readonly file: File; readonly url: string } | null>(
+    null,
+  );
 
   const screenshotKey =
     screenshot === null
@@ -51,28 +54,41 @@ export function BugReportScreenshotField({
       : `${screenshot.name}:${screenshot.size}:${screenshot.lastModified}`;
   const failedPreview = screenshotKey !== null && failedPreviewKey === screenshotKey;
   const maxMb = Math.round(BUG_SCREENSHOT_MAX_BYTES / (1024 * 1024));
-
-  const previewUrl = useMemo(() => {
-    if (screenshot === null) {
-      return null;
-    }
-    try {
-      return typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function'
-        ? URL.createObjectURL(screenshot)
-        : null;
-    } catch {
-      return null;
-    }
-  }, [screenshot]);
+  const previewUrl =
+    screenshot !== null && preview?.file === screenshot ? preview.url : null;
 
   useEffect(() => {
-    if (previewUrl === null) {
+    if (
+      screenshot === null ||
+      typeof URL === 'undefined' ||
+      typeof URL.createObjectURL !== 'function'
+    ) {
       return;
     }
+    let cancelled = false;
+    let objectUrl: string | null = null;
+    queueMicrotask(() => {
+      if (cancelled) {
+        return;
+      }
+      try {
+        objectUrl = URL.createObjectURL(screenshot);
+      } catch {
+        return;
+      }
+      setPreview({ file: screenshot, url: objectUrl });
+    });
     return () => {
-      URL.revokeObjectURL(previewUrl);
+      cancelled = true;
+      if (
+        objectUrl !== null &&
+        typeof URL !== 'undefined' &&
+        typeof URL.revokeObjectURL === 'function'
+      ) {
+        URL.revokeObjectURL(objectUrl);
+      }
     };
-  }, [previewUrl]);
+  }, [screenshot]);
 
   function openFilePicker(): void {
     if (disabled) {

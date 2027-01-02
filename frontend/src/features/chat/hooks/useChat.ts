@@ -15,6 +15,7 @@ import { useChatAskUser } from '@/features/chat/hooks/useChatAskUser';
 import { useChatComposer } from '@/features/chat/hooks/useChatComposer';
 import { useChatConversationDetail } from '@/features/chat/hooks/useChatConversationDetail';
 import { useChatConversations } from '@/features/chat/hooks/useChatConversations';
+import { useChatDraftResolution } from '@/features/chat/hooks/useChatDraftResolution';
 import { useChatLastConversationSync } from '@/features/chat/hooks/useChatLastConversationSync';
 import { useChatRewind } from '@/features/chat/hooks/useChatRewind';
 import { useChatSend } from '@/features/chat/hooks/useChatSend';
@@ -347,7 +348,7 @@ export function useChat({
 
   const { setDraftStatuses } = detail;
   const updateDraftStatus = useCallback(
-    (draftId: string, nextStatus: string) => {
+    (draftId: string, nextStatus: string, executionError?: string | null) => {
       const trimmedId = draftId.trim();
       const parsedStatus = approvalStatusSchema.safeParse(nextStatus);
       if (trimmedId === '' || !parsedStatus.success) {
@@ -356,23 +357,33 @@ export function useChat({
       const status = parsedStatus.data;
       setDraftStatuses((prev) => {
         const current = prev?.[trimmedId];
-        if (
-          current?.status === status &&
-          (status === 'failed' || (current.execution_error ?? null) === null)
-        ) {
+        const nextError =
+          status === 'failed'
+            ? executionError !== undefined
+              ? executionError
+              : (current?.execution_error ?? null)
+            : null;
+        if (current?.status === status && (current.execution_error ?? null) === nextError) {
           return prev;
         }
         return {
           ...prev,
           [trimmedId]: {
             status,
-            execution_error: null,
+            execution_error: nextError,
           },
         };
       });
     },
     [setDraftStatuses],
   );
+
+  useChatDraftResolution({
+    activeWorkspaceId,
+    conversationId: urlState.conversationId,
+    drafts: latestDrafts,
+    onResolved: updateDraftStatus,
+  });
 
   const notifyDraftDecision = useCallback(() => {
     onDraftCreated?.();

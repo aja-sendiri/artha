@@ -26,7 +26,11 @@ function makeTarget(props: {
     getAttribute: (name: string) =>
       name === 'contenteditable' ? (props.contenteditableAttr ?? null) : null,
     closest: (selector: string) =>
-      selector.includes('.ProseMirror') && props.matchesEditableAncestor === true ? {} : null,
+      (selector.includes('.ProseMirror') ||
+        selector.includes('[contenteditable]:not([contenteditable="false"])')) &&
+      props.matchesEditableAncestor === true
+        ? {}
+        : null,
   } as unknown as EventTarget;
 }
 
@@ -66,6 +70,9 @@ describe('sidebar keyboard shortcut', () => {
       makeTarget({ tagName: 'SELECT' }),
       makeTarget({ tagName: 'DIV', isContentEditable: true }),
       makeTarget({ tagName: 'DIV', contenteditableAttr: 'true' }),
+      makeTarget({ tagName: 'DIV', contenteditableAttr: '' }),
+      makeTarget({ tagName: 'DIV', contenteditableAttr: 'plaintext-only' }),
+      makeTarget({ tagName: 'DIV', contenteditableAttr: 'PLAINTEXT-ONLY' }),
       makeTarget({ tagName: 'SPAN', matchesEditableAncestor: true }),
       { parentElement: makeTarget({ tagName: 'SPAN', matchesEditableAncestor: true }) } as unknown as EventTarget,
     ];
@@ -76,5 +83,16 @@ describe('sidebar keyboard shortcut', () => {
         ),
       ).toBe(false);
     }
+
+    expect(
+      shouldToggleSidebarFromKeyEvent(
+        makeEvent({
+          ctrlKey: true,
+          shiftKey: true,
+          key: 'B',
+          target: makeTarget({ tagName: 'DIV', contenteditableAttr: 'false' }),
+        }),
+      ),
+    ).toBe(true);
   });
 });

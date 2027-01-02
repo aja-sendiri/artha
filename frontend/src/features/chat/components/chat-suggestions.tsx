@@ -41,7 +41,7 @@ export function ChatSuggestions({
             size="sm"
             disabled={disabled}
             onClick={() => onSelect(prompt)}
-            className="min-h-11 shrink-0 cursor-pointer rounded-full px-3.5 text-xs font-normal whitespace-nowrap text-foreground disabled:cursor-not-allowed sm:min-h-8"
+            className="min-h-11 shrink-0 cursor-pointer rounded-full px-3.5 text-xs font-normal whitespace-nowrap text-foreground disabled:pointer-events-auto disabled:cursor-not-allowed sm:min-h-8"
           >
             {prompt}
           </Button>

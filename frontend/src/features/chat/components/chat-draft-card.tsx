@@ -80,6 +80,7 @@ export function ChatDraftCard({
   const mountedRef = useRef(true);
   const workspaceIdRef = useRef(workspaceId);
   const onStatusResolvedRef = useRef(onStatusResolved);
+  const refreshAbortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     workspaceIdRef.current = workspaceId;
@@ -87,9 +88,18 @@ export function ChatDraftCard({
   }, [onStatusResolved, workspaceId]);
 
   useEffect(() => {
+    return () => {
+      refreshAbortRef.current?.abort();
+      refreshAbortRef.current = null;
+    };
+  }, [workspaceId]);
+
+  useEffect(() => {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
+      refreshAbortRef.current?.abort();
+      refreshAbortRef.current = null;
     };
   }, []);
 
@@ -101,9 +111,19 @@ export function ChatDraftCard({
 
   const refreshStatus = useCallback(
     async (signal?: AbortSignal): Promise<boolean> => {
+      const originWorkspaceId = workspaceId;
+      const isStale = () =>
+        signal?.aborted === true ||
+        !mountedRef.current ||
+        workspaceIdRef.current !== originWorkspaceId;
+      if (isStale()) {
+        return false;
+      }
       try {
-        const latest = await getApprovalById(draft.draftId, signal, workspaceId, { silent: true });
-        if (signal?.aborted === true) {
+        const latest = await getApprovalById(draft.draftId, signal, originWorkspaceId, {
+          silent: true,
+        });
+        if (isStale()) {
           return false;
         }
         setStatus(latest.status);
@@ -117,7 +137,7 @@ export function ChatDraftCard({
         }
         return true;
       } catch {
-        if (signal?.aborted !== true && fallbackStatus !== null) {
+        if (!isStale() && fallbackStatus !== null) {
           setStatus((prev) => prev ?? fallbackStatus);
         }
         return false;
@@ -169,6 +189,11 @@ export function ChatDraftCard({
   const isPending = status === 'pending_review';
   const showBadge = status !== null && !(hidePendingBadge && isPending);
   const isDock = variant === 'dock';
+  const canPersistPermission =
+    draft.actionType !== null &&
+    draft.actionType !== undefined &&
+    draft.actionType.trim() !== '' &&
+    !isManualOnlyExternalActionType(draft.actionType.trim());
 
   const handleDecision = async (decision: 'approve' | 'reject', scope?: ApprovalPermissionScope) => {
     if (submitting) {
@@ -201,7 +226,14 @@ export function ChatDraftCard({
       if (err instanceof ApiError && err.status === 401) {
         setErrorMessage('Sesi Anda telah berakhir. Silakan masuk kembali untuk memberi keputusan.');
       } else if (err instanceof ApiError && err.status === 409) {
-        if (!(await refreshStatus()) && !isStale()) {
+        refreshAbortRef.current?.abort();
+        const controller = new AbortController();
+        refreshAbortRef.current = controller;
+        const refreshed = await refreshStatus(controller.signal);
+        if (refreshAbortRef.current === controller) {
+          refreshAbortRef.current = null;
+        }
+        if (!refreshed && !isStale() && !controller.signal.aborted) {
           setErrorMessage('Status draf ini sudah berubah. Buka halaman Persetujuan untuk melihat status terbaru.');
         }
       } else {
@@ -298,12 +330,12 @@ export function ChatDraftCard({
             size="sm"
             disabled={submitting}
             onClick={() => void handleDecision('approve', 'once')}
-            className="min-h-11 cursor-pointer gap-1 disabled:cursor-not-allowed sm:min-h-8"
+            className="min-h-11 cursor-pointer gap-1 disabled:pointer-events-auto disabled:cursor-not-allowed sm:min-h-8"
           >
             <CheckIcon className="size-3.5" aria-hidden="true" />
             Izinkan sekali
           </Button>
-          {!isManualOnlyExternalActionType(draft.actionType ?? '') ? (
+          {canPersistPermission ? (
             <>
               <Button
                 type="button"
@@ -311,7 +343,7 @@ export function ChatDraftCard({
                 size="sm"
                 disabled={submitting}
                 onClick={() => void handleDecision('approve', 'session')}
-                className="min-h-11 cursor-pointer disabled:cursor-not-allowed sm:min-h-8"
+                className="min-h-11 cursor-pointer disabled:pointer-events-auto disabled:cursor-not-allowed sm:min-h-8"
               >
                 Izinkan sesi ini
               </Button>
@@ -321,7 +353,7 @@ export function ChatDraftCard({
                 size="sm"
                 disabled={submitting}
                 onClick={() => void handleDecision('approve', 'always')}
-                className="min-h-11 cursor-pointer disabled:cursor-not-allowed sm:min-h-8"
+                className="min-h-11 cursor-pointer disabled:pointer-events-auto disabled:cursor-not-allowed sm:min-h-8"
               >
                 Selalu izinkan
               </Button>
@@ -333,7 +365,7 @@ export function ChatDraftCard({
             size="sm"
             disabled={submitting}
             onClick={() => void handleDecision('reject')}
-            className="min-h-11 cursor-pointer gap-1 text-destructive hover:bg-destructive/10 hover:text-destructive disabled:cursor-not-allowed sm:min-h-8"
+            className="min-h-11 cursor-pointer gap-1 text-destructive hover:bg-destructive/10 hover:text-destructive disabled:pointer-events-auto disabled:cursor-not-allowed sm:min-h-8"
           >
             <XIcon className="size-3.5" aria-hidden="true" />
             Tolak

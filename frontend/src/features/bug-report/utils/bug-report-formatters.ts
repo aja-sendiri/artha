@@ -4,6 +4,7 @@ import type {
   BugReportStatus,
 } from '@/features/bug-report/types/schema';
 import { BUG_CATEGORY_OPTIONS } from '@/features/bug-report/types/schema';
+import { isSafeDownloadUrl } from '@/features/files/api/getContextDownloadUrl';
 
 export type BugReportBadgeVariant = 'secondary' | 'warning' | 'default' | 'destructive';
 
@@ -99,4 +100,38 @@ export function getSafeBugReportIssueUrl(item: BugReportResource): string | null
     return null;
   }
   return url;
+}
+
+function isSafePreviewImageSrc(rawUrl: string | null, allowInsecureHttp: boolean): rawUrl is string {
+  if (rawUrl === null) {
+    return false;
+  }
+  if (isSafeDownloadUrl(rawUrl, allowInsecureHttp)) {
+    return true;
+  }
+  try {
+    return new URL(rawUrl).protocol === 'blob:';
+  } catch {
+    return false;
+  }
+}
+
+export function resolveBugScreenshotPreviewUrls(params: {
+  readonly src: string | null;
+  readonly downloadUrl?: string | null | undefined;
+  readonly allowInsecureHttp?: boolean;
+}): {
+  readonly safeSrc: string | null;
+  readonly safeDownloadUrl: string | null;
+} {
+  const allowInsecureHttp = params.allowInsecureHttp ?? Boolean(import.meta.env?.DEV);
+  return {
+    safeSrc: isSafePreviewImageSrc(params.src, allowInsecureHttp) ? params.src : null,
+    safeDownloadUrl:
+      params.downloadUrl !== undefined &&
+      params.downloadUrl !== null &&
+      isSafeDownloadUrl(params.downloadUrl, allowInsecureHttp)
+        ? params.downloadUrl
+        : null,
+  };
 }

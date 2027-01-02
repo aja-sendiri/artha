@@ -353,6 +353,19 @@ describe('session mutation guards and error helpers', () => {
       }),
     ).rejects.toBe(conflictError);
     expect(conflictEvents).toEqual(['error']);
+
+    await expect(
+      deleteConversationWithGuard({
+        originWorkspaceId: SAMPLE_WORKSPACE_ID,
+        conversationId: 'conv-4',
+        isStale: () => false,
+        remove: async () => {
+          throw conflictError;
+        },
+        onDeleted: () => undefined,
+        onSuccess: () => undefined,
+      }),
+    ).rejects.toBe(conflictError);
   });
 
   test('resolves Indonesian fallback error messages for pin and delete actions', () => {

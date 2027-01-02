@@ -35,7 +35,10 @@ function resolveStatusLineMeta(
   if (draft.status === 'pending_review') {
     return null;
   }
-  if (draft.status === 'autoApproved' || (draft.autoApproved === true && (draft.status === 'approved' || draft.status === 'executing' || draft.status === 'executed'))) {
+  if (
+    draft.autoApproved === true &&
+    (draft.status === 'approved' || draft.status === 'executing' || draft.status === 'executed')
+  ) {
     return {
       label: `Draf disetujui otomatis: ${title}`,
       icon: 'success',
