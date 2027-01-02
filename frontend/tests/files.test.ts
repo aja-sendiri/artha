@@ -460,7 +460,10 @@ describe('files UI components SSR rendering', () => {
     expect(toolbarHtml).toContain('aria-label="Reset filter"');
     expect(toolbarHtml).toContain('title="Reset filter"');
     expect(toolbarHtml).not.toContain('>Reset filter<');
+    expect(toolbarHtml).toContain('flex-col gap-2 sm:flex-row sm:items-center');
     expect(toolbarHtml).toContain('flex items-center gap-2');
+    expect(toolbarHtml).toContain('inline-flex size-11');
+    expect(toolbarHtml).not.toContain('hidden size-9');
     expect(toolbarHtml).toContain('min-w-0 flex-1');
     expect(toolbarHtml).toContain('Terbaca AI');
     expect(toolbarHtml).toContain('sm:w-48 sm:flex-none');

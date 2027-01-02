@@ -182,7 +182,7 @@ export function SkillTagInput({
               className={cn(
                 'inline-flex max-w-full items-center gap-1 rounded-md border py-0.5 pr-1 pl-2 font-mono text-xs font-medium transition-colors',
                 isArmed
-                  ? 'border-destructive/60 bg-destructive/15 text-destructive'
+                  ? 'border-destructive-border bg-destructive-soft text-destructive-soft-foreground'
                   : 'border-primary/25 bg-primary/10 text-primary',
               )}
             >
@@ -196,7 +196,7 @@ export function SkillTagInput({
                   removeAt(index);
                 }}
                 aria-label={`Hapus ${command}`}
-                className="inline-flex size-5 cursor-pointer items-center justify-center rounded-sm text-current/70 transition-colors hover:bg-destructive/15 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed"
+                className="relative inline-flex size-5 cursor-pointer items-center justify-center rounded-sm text-current/70 transition-colors after:absolute after:-inset-3 after:content-[''] hover:bg-destructive-soft hover:text-destructive-soft-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed sm:after:hidden"
               >
                 <XIcon className="size-3" />
               </button>
@@ -235,7 +235,7 @@ export function SkillTagInput({
               setIsOpen(nextQuery.trim() !== '');
             }}
             onKeyDown={handleKeyDown}
-            className="min-w-44 flex-1 bg-transparent py-0.5 text-sm text-foreground outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed"
+            className="min-w-28 flex-1 bg-transparent py-0.5 text-base text-foreground outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed sm:text-sm"
           />
         )}
       </div>
@@ -277,7 +277,7 @@ export function SkillTagInput({
                     }}
                     onMouseEnter={() => setActiveIndex(index)}
                     className={cn(
-                      'flex min-h-10 cursor-pointer flex-col rounded-md px-2.5 py-1.5 text-left transition-colors duration-150 motion-reduce:transition-none sm:min-h-8',
+                      'flex min-h-11 cursor-pointer flex-col rounded-md px-2.5 py-1.5 text-left transition-colors duration-150 motion-reduce:transition-none sm:min-h-8',
                       isActive
                         ? 'bg-accent text-accent-foreground'
                         : 'text-foreground hover:bg-accent/60',

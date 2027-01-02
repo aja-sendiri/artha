@@ -310,7 +310,7 @@ function DriveFileSheetBody({
                 href={safeLink}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex w-fit items-center gap-1.5 text-sm font-medium text-primary underline underline-offset-4 hover:text-primary/80"
+                className="inline-flex min-h-11 w-fit items-center gap-1.5 text-sm font-medium text-primary underline underline-offset-4 hover:text-primary/80 sm:min-h-0"
               >
                 <span>Buka di Google</span>
                 <ExternalLinkIcon className="size-3.5" aria-hidden="true" />

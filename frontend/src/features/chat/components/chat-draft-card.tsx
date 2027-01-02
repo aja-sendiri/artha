@@ -254,7 +254,7 @@ export function ChatDraftCard({
                 {title}
               </ItemTitle>
               {status === null ? (
-                <Skeleton className="h-5 w-24 rounded-full" />
+                <Skeleton className="h-5 w-24 rounded-full motion-reduce:animate-none" />
               ) : (
                 <Badge
                   variant={getStatusBadgeVariant(status)}

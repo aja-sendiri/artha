@@ -149,7 +149,7 @@ export function HeaderBreadcrumb({
                       size="icon"
                       disabled={saving || draft.trim() === ''}
                       aria-label="Simpan judul"
-                      className="size-10 shrink-0 cursor-pointer rounded-lg text-primary hover:bg-primary/15 hover:text-primary disabled:cursor-not-allowed sm:size-7"
+                      className="size-11 shrink-0 cursor-pointer rounded-lg text-primary hover:bg-primary/15 hover:text-primary disabled:cursor-not-allowed sm:size-7"
                     >
                       <CheckIcon className="size-4" aria-hidden="true" />
                     </Button>
@@ -160,7 +160,7 @@ export function HeaderBreadcrumb({
                       disabled={saving}
                       onClick={cancelEditing}
                       aria-label="Batal ubah judul"
-                      className="size-10 shrink-0 cursor-pointer rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground disabled:cursor-not-allowed sm:size-7"
+                      className="size-11 shrink-0 cursor-pointer rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground disabled:cursor-not-allowed sm:size-7"
                     >
                       <XIcon className="size-4" aria-hidden="true" />
                     </Button>

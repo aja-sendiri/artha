@@ -115,9 +115,9 @@ export function BugReportsErrorAlert({ message, onRetry }: BugReportsErrorAlertP
   return (
     <Alert
       variant="destructive"
-      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border-destructive/30 bg-destructive/10 px-4 py-3"
+      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border-destructive-border bg-destructive-soft px-4 py-3 text-destructive-soft-foreground *:data-[slot=alert-description]:text-destructive-soft-foreground"
     >
-      <AlertDescription className="flex items-center gap-2 text-red-800 dark:text-red-200">
+      <AlertDescription className="flex items-center gap-2 text-destructive-soft-foreground">
         <AlertCircleIcon className="size-4 shrink-0" aria-hidden="true" />
         <span>{message}</span>
       </AlertDescription>
@@ -163,7 +163,7 @@ function BugReportDescription({ description }: { readonly description: string })
       >
         {expanded ? 'Tampilkan lebih sedikit' : 'Selengkapnya'}
         <ChevronDownIcon
-          className={`size-3.5 transition-transform ${expanded ? 'rotate-180' : ''}`}
+          className={`size-3.5 transition-transform motion-reduce:transition-none ${expanded ? 'rotate-180' : ''}`}
           aria-hidden="true"
         />
       </button>
@@ -269,15 +269,15 @@ export function BugReportList({ items, onRetry, onOpenScreenshot }: BugReportLis
               </p>
               <BugReportDescription description={report.description} />
               {report.error_message !== null ? (
-                <p className="text-xs text-red-800 dark:text-red-200">{report.error_message}</p>
+                <p className="text-xs text-destructive-soft-foreground">{report.error_message}</p>
               ) : null}
               {retryErrorId === report.id && retryError !== null ? (
-                <p role="alert" className="text-xs text-red-800 dark:text-red-200">
+                <p role="alert" className="text-xs text-destructive-soft-foreground">
                   {retryError}
                 </p>
               ) : null}
               {screenshotErrorId === report.id && screenshotError !== null ? (
-                <p role="alert" className="text-xs text-red-800 dark:text-red-200">
+                <p role="alert" className="text-xs text-destructive-soft-foreground">
                   {screenshotError}
                 </p>
               ) : null}

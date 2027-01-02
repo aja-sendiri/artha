@@ -40,7 +40,7 @@ export function ChatModeSelector({
       >
         <SelectValue placeholder="Mode">{selected.label}</SelectValue>
       </SelectTrigger>
-      <SelectContent position="popper" side="top" sideOffset={6} align="start" className="w-72">
+      <SelectContent position="popper" side="top" sideOffset={6} align="start" className="w-72 max-w-[calc(100vw-1.5rem)]">
         {AGENT_MODE_OPTIONS.map((option) => (
           <SelectItem
             key={option.value}

@@ -116,7 +116,7 @@ export function AuthOtpStep({
         <Button
           type="button"
           variant="link"
-          className="h-auto p-0 font-medium"
+          className="min-h-11 px-3 font-medium sm:min-h-9"
           disabled={submitting || cooldown > 0}
           onClick={() => {
             void handleResend();

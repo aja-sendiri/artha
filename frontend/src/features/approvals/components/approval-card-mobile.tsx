@@ -79,7 +79,7 @@ export function ApprovalCardMobile({
               {isHighRisk && isPending && (
                 <Badge
                   variant="outline"
-                  className="border-destructive/30 bg-destructive/10 text-[11px] text-destructive"
+                  className="border-destructive-border bg-destructive-soft text-[11px] text-destructive-soft-foreground"
                 >
                   Perlu dicek teliti
                 </Badge>

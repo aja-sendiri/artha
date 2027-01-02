@@ -50,7 +50,7 @@ export function FilesToolbar({
   }
 
   return (
-    <div className="flex min-w-0 items-center gap-2">
+    <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center">
       <div className="relative min-w-0 flex-1">
         <SearchIcon
           aria-hidden="true"
@@ -78,11 +78,11 @@ export function FilesToolbar({
         )}
       </div>
 
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2 min-w-0 sm:shrink-0">
         <Select value={statusFilter} onValueChange={handleStatusChange}>
           <SelectTrigger
             aria-label="Filter status pemrosesan"
-            className="min-h-11 w-36 bg-background data-[size=default]:h-11 sm:min-h-9 sm:w-48 sm:flex-none sm:data-[size=default]:h-9"
+            className="min-h-11 min-w-0 flex-1 bg-background data-[size=default]:h-11 sm:min-h-9 sm:w-48 sm:flex-none sm:data-[size=default]:h-9"
           >
             <SelectValue placeholder="Semua status">{selectedStatusLabel}</SelectValue>
           </SelectTrigger>
@@ -103,7 +103,7 @@ export function FilesToolbar({
             onClick={onResetFilters}
             aria-label="Reset filter"
             title="Reset filter"
-            className="hidden size-9 shrink-0 cursor-pointer rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground sm:inline-flex"
+            className="inline-flex size-11 shrink-0 cursor-pointer rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground sm:size-9"
           >
             <XIcon className="size-4" aria-hidden="true" />
           </Button>

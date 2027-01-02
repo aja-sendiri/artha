@@ -307,6 +307,8 @@ describe('bug-report components', () => {
     );
     expect(failedHtml).toContain('Perlu ditinjau');
     expect(failedHtml).toContain('Integrasi GitHub belum dikonfigurasi.');
+    expect(failedHtml).toContain('text-destructive-soft-foreground');
+    expect(failedHtml).not.toContain('text-red-800');
     expect(failedHtml).toContain('Kirim ulang');
 
     const longDescription = 'x'.repeat(300);
@@ -321,6 +323,7 @@ describe('bug-report components', () => {
     expect(collapsedHtml).toContain('line-clamp-3');
     expect(collapsedHtml).toContain('Selengkapnya');
     expect(collapsedHtml).toContain('aria-expanded="false"');
+    expect(collapsedHtml).toContain('motion-reduce:transition-none');
     expect(collapsedHtml).toContain('min-h-11');
     const descIds = [...collapsedHtml.matchAll(/aria-controls="([^"]+)"/g)].map((m) => m[1]);
     expect(descIds).toHaveLength(2);
@@ -337,6 +340,9 @@ describe('bug-report components', () => {
       createElement(BugReportsErrorAlert, { message: 'Gagal memuat.', onRetry: () => undefined }),
     );
     expect(errorHtml).toContain('Gagal memuat.');
+    expect(errorHtml).toContain('bg-destructive-soft');
+    expect(errorHtml).toContain('text-destructive-soft-foreground');
+    expect(errorHtml).not.toContain('text-red-800');
     expect(errorHtml).toContain('Coba lagi');
   });
 });

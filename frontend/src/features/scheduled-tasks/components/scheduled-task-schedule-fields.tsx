@@ -122,6 +122,7 @@ export function ScheduledTaskScheduleFields({
             max={28}
             value={dayOfMonth}
             onChange={(e) => onDayOfMonthChange(Number(e.target.value))}
+            className="min-h-11 sm:min-h-9"
           />
         </div>
       )}
@@ -138,6 +139,7 @@ export function ScheduledTaskScheduleFields({
             step={30}
             value={intervalMinutes}
             onChange={(e) => onIntervalMinutesChange(Number(e.target.value))}
+            className="min-h-11 sm:min-h-9"
           />
         </div>
       )}
@@ -152,6 +154,7 @@ export function ScheduledTaskScheduleFields({
             type="datetime-local"
             value={runAtLocal}
             onChange={(e) => onRunAtLocalChange(e.target.value)}
+            className="min-h-11 sm:min-h-9"
           />
         </div>
       )}
@@ -166,7 +169,7 @@ export function ScheduledTaskScheduleFields({
             value={customCron}
             onChange={(e) => onCustomCronChange(e.target.value)}
             placeholder="0 8 * * 1-5"
-            className="font-mono"
+            className="min-h-11 font-mono sm:min-h-9"
           />
         </div>
       )}
