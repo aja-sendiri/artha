@@ -1,3 +1,4 @@
+import { useCallback, useState } from 'react';
 import { SearchIcon, SquarePenIcon, XIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -6,18 +7,19 @@ import {
   InputGroupButton,
   InputGroupInput,
 } from '@/components/ui/input-group';
-import { cn } from '@/lib/utils';
-import { useChatHistorySearch } from '@/features/chat/hooks/useChatHistorySearch';
-import type { ConversationResource } from '@/features/chat/types/schema';
 import {
-  getConversationDisplayTitle,
-  groupConversationsByDate,
-} from '@/features/chat/utils/chat-formatters';
+  ChatDeleteConversationDialog,
+  ChatRenameConversationDialog,
+} from '@/features/chat/components/chat-history-dialogs';
+import { ChatHistoryItem } from '@/features/chat/components/chat-history-item';
 import {
   ChatErrorAlert,
   ChatHistoryEmpty,
   ChatHistorySkeleton,
 } from '@/features/chat/components/chat-states';
+import { useChatHistorySearch } from '@/features/chat/hooks/useChatHistorySearch';
+import type { ConversationResource } from '@/features/chat/types/schema';
+import { groupConversationsByDate } from '@/features/chat/utils/chat-formatters';
 
 export interface ChatHistoryPanelProps {
   readonly conversations: readonly ConversationResource[];
@@ -29,6 +31,17 @@ export interface ChatHistoryPanelProps {
   readonly onRetry: () => void;
   readonly onSelectConversation: (conversationId: string) => void;
   readonly onNewConversation: () => void;
+  readonly onPinConversation?: (
+    conversationId: string,
+    pinned: boolean,
+  ) => Promise<ConversationResource | null | void> | void;
+  readonly onRenameConversation?: (
+    conversationId: string,
+    title: string,
+  ) => Promise<ConversationResource | null | void>;
+  readonly onDeleteConversation?: (
+    conversationId: string,
+  ) => Promise<boolean | void>;
 }
 
 export function ChatHistoryPanel({
@@ -41,7 +54,14 @@ export function ChatHistoryPanel({
   onRetry,
   onSelectConversation,
   onNewConversation,
+  onPinConversation,
+  onRenameConversation,
+  onDeleteConversation,
 }: ChatHistoryPanelProps) {
+  const [pinningIds, setPinningIds] = useState<ReadonlySet<string>>(() => new Set());
+  const [renameTarget, setRenameTarget] = useState<ConversationResource | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<ConversationResource | null>(null);
+
   const {
     draftQuery,
     setDraftQuery,
@@ -52,11 +72,41 @@ export function ChatHistoryPanel({
     searchQuery,
     onSearchChange,
   });
+
+  const handleTogglePin = useCallback(
+    async (conversationId: string, pinned: boolean) => {
+      if (onPinConversation === undefined) {
+        return;
+      }
+      setPinningIds((prev) => {
+        if (prev.has(conversationId)) {
+          return prev;
+        }
+        const next = new Set(prev);
+        next.add(conversationId);
+        return next;
+      });
+      try {
+        await onPinConversation(conversationId, pinned);
+      } finally {
+        setPinningIds((prev) => {
+          if (!prev.has(conversationId)) {
+            return prev;
+          }
+          const next = new Set(prev);
+          next.delete(conversationId);
+          return next;
+        });
+      }
+    },
+    [onPinConversation],
+  );
+
   const grouped = groupConversationsByDate(conversations);
   const isFiltered = searchQuery.trim() !== '';
 
   return (
-    <div className="flex h-full min-h-0 flex-1 flex-col bg-card rounded-xl border border-border/70">
+    <div className="flex h-full min-h-0 flex-1 flex-col rounded-xl border border-border/70 bg-card">
       <div className="flex shrink-0 flex-col gap-2 border-b border-border/60 p-2.5">
         <Button
           type="button"
@@ -114,34 +164,59 @@ export function ChatHistoryPanel({
                 {group.label}
               </h3>
               <ul className="flex flex-col gap-0.5">
-                {group.items.map((conversation) => {
-                  const isActive = conversation.id === activeConversationId;
-                  return (
-                    <li key={conversation.id}>
-                      <Button
-                        type="button"
-                        variant={isActive ? 'default' : 'ghost'}
-                        onClick={() => onSelectConversation(conversation.id)}
-                        aria-current={isActive ? 'true' : undefined}
-                        className={cn(
-                          'h-auto min-h-8 w-full cursor-pointer justify-start rounded-sm px-2.5 py-1.5 text-left text-[13px] font-normal transition-colors',
-                          isActive
-                            ? 'bg-primary font-medium text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground dark:hover:bg-primary/90 dark:hover:text-primary-foreground'
-                            : 'text-foreground hover:bg-primary/10 hover:text-primary dark:hover:bg-primary/15 dark:hover:text-primary',
-                        )}
-                      >
-                        <span className="truncate">
-                          {getConversationDisplayTitle(conversation)}
-                        </span>
-                      </Button>
-                    </li>
-                  );
-                })}
+                {group.items.map((conversation) => (
+                  <ChatHistoryItem
+                    key={conversation.id}
+                    conversation={conversation}
+                    isActive={conversation.id === activeConversationId}
+                    isPinning={pinningIds.has(conversation.id)}
+                    onSelect={onSelectConversation}
+                    onTogglePin={
+                      onPinConversation !== undefined
+                        ? (id, pinned) => {
+                            void handleTogglePin(id, pinned);
+                          }
+                        : undefined
+                    }
+                    onRequestRename={
+                      onRenameConversation !== undefined ? setRenameTarget : undefined
+                    }
+                    onRequestDelete={
+                      onDeleteConversation !== undefined ? setDeleteTarget : undefined
+                    }
+                  />
+                ))}
               </ul>
             </section>
           ))
         )}
       </div>
+
+      {onRenameConversation !== undefined ? (
+        <ChatRenameConversationDialog
+          conversation={renameTarget}
+          open={renameTarget !== null}
+          onOpenChange={(open) => {
+            if (!open) {
+              setRenameTarget(null);
+            }
+          }}
+          onRename={onRenameConversation}
+        />
+      ) : null}
+
+      {onDeleteConversation !== undefined ? (
+        <ChatDeleteConversationDialog
+          conversation={deleteTarget}
+          open={deleteTarget !== null}
+          onOpenChange={(open) => {
+            if (!open) {
+              setDeleteTarget(null);
+            }
+          }}
+          onConfirmDelete={onDeleteConversation}
+        />
+      ) : null}
     </div>
   );
 }
