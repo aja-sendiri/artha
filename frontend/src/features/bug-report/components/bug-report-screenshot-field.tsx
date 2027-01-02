@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, type DragEvent } from 'react';
 import {
-  EyeIcon,
   ImageOffIcon,
   ImageUpIcon,
   RefreshCwIcon,
@@ -202,7 +201,7 @@ export function BugReportScreenshotField({
           onDragLeave={handleDragLeave}
           onDrop={handleDrop}
           className={cn(
-            'flex flex-col gap-3 rounded-xl border p-3 transition-colors motion-reduce:transition-none sm:flex-row sm:items-center',
+            'flex items-center gap-3 rounded-xl border p-2.5 transition-colors motion-reduce:transition-none',
             isDragging ? 'border-primary bg-primary/5' : 'border-border bg-muted/40',
           )}
         >
@@ -210,7 +209,8 @@ export function BugReportScreenshotField({
             type="button"
             onClick={() => setIsPreviewOpen(true)}
             aria-label={`Perbesar pratinjau ${screenshot.name}`}
-            className="group relative h-20 w-28 shrink-0 cursor-pointer overflow-hidden rounded-lg border border-border bg-background focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none sm:w-32"
+            title="Klik untuk memperbesar pratinjau"
+            className="group relative h-16 w-24 shrink-0 cursor-pointer overflow-hidden rounded-lg border border-border bg-background focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none sm:w-28"
           >
             {previewUrl !== null && !failedPreview ? (
               <>
@@ -235,51 +235,41 @@ export function BugReportScreenshotField({
             )}
           </button>
 
-          <div className="flex min-w-0 flex-1 flex-col gap-2">
-            <div className="min-w-0">
-              <p className="truncate text-sm font-medium text-foreground">{screenshot.name}</p>
-              <p className="text-xs text-muted-foreground">
-                {formatBugReportFileSize(screenshot.size)}
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setIsPreviewOpen(true)}
-                className="min-h-11 cursor-pointer sm:min-h-9"
-              >
-                <EyeIcon className="size-3.5" aria-hidden="true" />
-                Pratinjau
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={disabled}
-                onClick={openFilePicker}
-                className="min-h-11 cursor-pointer disabled:pointer-events-auto disabled:cursor-not-allowed sm:min-h-9"
-              >
-                <RefreshCwIcon className="size-3.5" aria-hidden="true" />
-                Ganti
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                disabled={disabled}
-                onClick={() => {
-                  setIsPreviewOpen(false);
-                  onScreenshotRemove();
-                }}
-                aria-label={`Hapus lampiran ${screenshot.name}`}
-                className="min-h-11 cursor-pointer hover:bg-destructive-soft hover:text-destructive-soft-foreground disabled:pointer-events-auto disabled:cursor-not-allowed sm:min-h-9"
-              >
-                <XIcon className="size-4" aria-hidden="true" />
-                Hapus
-              </Button>
-            </div>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-medium text-foreground">{screenshot.name}</p>
+            <p className="text-xs text-muted-foreground">
+              {formatBugReportFileSize(screenshot.size)}
+            </p>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-1">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              disabled={disabled}
+              onClick={openFilePicker}
+              aria-label={`Ganti lampiran ${screenshot.name}`}
+              title="Ganti gambar"
+              className="size-11 cursor-pointer text-muted-foreground hover:text-foreground disabled:pointer-events-auto disabled:cursor-not-allowed sm:size-9"
+            >
+              <RefreshCwIcon className="size-4" aria-hidden="true" />
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              disabled={disabled}
+              onClick={() => {
+                setIsPreviewOpen(false);
+                onScreenshotRemove();
+              }}
+              aria-label={`Hapus lampiran ${screenshot.name}`}
+              title="Hapus gambar"
+              className="size-11 cursor-pointer text-muted-foreground hover:bg-destructive-soft hover:text-destructive-soft-foreground disabled:pointer-events-auto disabled:cursor-not-allowed sm:size-9"
+            >
+              <XIcon className="size-4" aria-hidden="true" />
+            </Button>
           </div>
         </div>
       )}

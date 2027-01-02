@@ -350,10 +350,10 @@ describe('bug-report components', () => {
     expect(selectedHtml).toContain('tangkapan.png');
     expect(selectedHtml).toContain('1,5 MB');
     expect(selectedHtml).toContain('Perbesar pratinjau tangkapan.png');
-    expect(selectedHtml).toContain('Pratinjau');
-    expect(selectedHtml).toContain('Ganti');
-    expect(selectedHtml).toContain('Hapus');
-    expect(selectedHtml).toContain('min-h-11');
+    expect(selectedHtml).not.toContain('>Pratinjau<');
+    expect(selectedHtml).toContain('aria-label="Ganti lampiran tangkapan.png"');
+    expect(selectedHtml).toContain('aria-label="Hapus lampiran tangkapan.png"');
+    expect(selectedHtml).toContain('size-11');
     expect(selectedHtml).not.toContain('—');
 
     const errorHtml = renderToStaticMarkup(
