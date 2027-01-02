@@ -181,6 +181,7 @@ export function ApprovalEditForm({
             id="edit-email-subject"
             label="Subjek email"
             value={form.emailSubject}
+            placeholder={fields.isMessage ? form.title : undefined}
             onChange={(event) => setField({ emailSubject: event.target.value })}
             maxLength={200}
           />

@@ -7,6 +7,7 @@ import { SafeRichText } from '../src/features/approvals/components/safe-rich-tex
 import type { ActionDraft } from '../src/features/approvals/types/schema';
 import {
   buildApprovalEditBody,
+  getApprovalEditFields,
   removeApprovalEditItem,
   toApprovalEditForm,
   updateApprovalEditItem,
@@ -122,6 +123,33 @@ describe('approval edit form', () => {
     const html = renderToStaticMarkup(createElement(ApprovalPayloadPreview, { draft }));
     expect(html).toContain('Isi email');
     expect(html).toContain('<strong>kirim segera</strong>');
+  });
+
+  test('exposes editable email subject on email drafts even when payload omits it', () => {
+    const emailFollowup: ActionDraft = {
+      ...DRAFT,
+      action_type: 'followup_message',
+      total_amount: null,
+      payload: { channel: 'email', message: 'Halo Dico' },
+    };
+    expect(getApprovalEditFields(emailFollowup).hasEmailSubject).toBe(true);
+    expect(getApprovalEditFields(DRAFT).hasEmailSubject).toBe(true);
+
+    const whatsappFollowup: ActionDraft = {
+      ...emailFollowup,
+      payload: { channel: 'whatsapp', message: 'Halo Dico' },
+    };
+    expect(getApprovalEditFields(whatsappFollowup).hasEmailSubject).toBe(false);
+
+    const editedForm = { ...toApprovalEditForm(emailFollowup), emailSubject: 'Subjek Baru' };
+    expect(buildApprovalEditBody(emailFollowup, editedForm).email_subject).toBe('Subjek Baru');
+
+    const storedDraft: ActionDraft = {
+      ...emailFollowup,
+      payload: { channel: 'email', message: 'Halo Dico', email_subject: 'Lama' },
+    };
+    const clearedForm = { ...toApprovalEditForm(storedDraft), emailSubject: '' };
+    expect(buildApprovalEditBody(storedDraft, clearedForm).email_subject).toBe('');
   });
 
   test('converts plain text to escaped HTML paragraphs and validates link URLs', () => {
