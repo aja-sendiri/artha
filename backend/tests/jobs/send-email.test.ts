@@ -228,33 +228,53 @@ describe('buildContactEmail', () => {
     );
     expect(invoice?.subject).toBe('Tagihan dari Toko Contoh');
     expect(invoice?.text).toContain('Total: Rp850.000\nJatuh tempo: 2026-12-31');
-    expect(
-      buildContactEmail(makeContact({ action_type: 'followup_message', payload: { message: 'Halo' } }))?.text,
-    ).toBe('Halo');
+
+    const followupWithTitle = buildContactEmail(
+      makeContact({
+        action_type: 'followup_message',
+        title: 'Konfirmasi Pengiriman Kopi',
+        payload: { message: 'Halo' },
+      }),
+    );
+    expect(followupWithTitle?.subject).toBe('Konfirmasi Pengiriman Kopi');
+    expect(followupWithTitle?.text).toBe('Halo');
+
+    const followupWithoutTitle = buildContactEmail(
+      makeContact({
+        action_type: 'followup_message',
+        title: '   ',
+        owner_name: 'Budi Santoso',
+        payload: { message: 'Halo' },
+      }),
+    );
+    expect(followupWithoutTitle?.subject).toBe('Pesan dari Budi Santoso');
   });
 
-  test('designs contact email with structured Artha card, escaped sender, and no ASCII art', () => {
+  test('renders contact email as plain personal email with escaped content and no Artha template', () => {
     const order = buildContactEmail(makeContact({ owner_name: 'Budi <b>&' }));
     expect(order?.html).toContain('Budi &lt;b&gt;&amp;');
     expect(order?.html).not.toContain('Budi <b>');
     expect(order?.html).toContain('10 kg x Rp85.000');
     expect(order?.html).toContain('Rp850.000');
-    expect(order?.html).toContain('linear-gradient');
-    expect(order?.html).toContain('artha-logo.png');
-    expect(order?.html).toContain('melalui Artha.');
+    expect(order?.html).not.toContain('linear-gradient');
+    expect(order?.html).not.toContain('artha-logo.png');
+    expect(order?.html).not.toContain('artha-card');
+    expect(order?.html).not.toContain('melalui Artha.');
     expect(order?.html).not.toContain('&#9670;');
     const message = buildContactEmail(
       makeContact({
         action_type: 'followup_message',
+        title: 'Tindak lanjut pesanan',
         owner_name: 'Budi Santoso',
         payload: { message: 'Halo <img src=x onerror=alert(1)>\n\nTerima kasih' },
       }),
     );
-    expect(message?.subject).toBe('Pesan dari Budi Santoso');
+    expect(message?.subject).toBe('Tindak lanjut pesanan');
     expect(message?.html).toContain('&lt;img src=x onerror=alert(1)&gt;');
     expect(message?.html).not.toContain('<img src=x');
     expect(message?.html).not.toContain('Workspace Utama');
-    expect(message?.html).toContain('Dikirim oleh <strong>Budi Santoso</strong> melalui Artha.');
+    expect(message?.html).not.toContain('artha-logo.png');
+    expect(message?.html).not.toContain('melalui Artha.');
   });
 
   test('derives plain text when email_body_html is provided without email_body', () => {

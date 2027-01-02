@@ -10,7 +10,9 @@ const MAX_BODY_LENGTH = 10_000;
 type EmailContentSource = Pick<
   ContactEmailContext,
   'action_type' | 'payload' | 'total_amount' | 'workspace_name' | 'owner_name' | 'contact_name'
->;
+> & {
+  readonly title?: string | undefined;
+};
 
 export function resolveContactSenderName(
   context: Pick<ContactEmailContext, 'owner_name' | 'workspace_name'>,
@@ -32,8 +34,6 @@ export function parseEmail(value: string | null): string | undefined {
 export interface EmailContent {
   readonly subject: string;
   readonly text: string;
-  readonly badge?: string | undefined;
-  readonly cardTitle?: string | undefined;
 }
 
 function readText(record: Record<string, unknown>, ...keys: string[]): string | null {
@@ -79,12 +79,14 @@ function buildTemplate(context: EmailContentSource): EmailContent | null {
   const message = readText(payload, 'message');
 
   if (context.action_type === 'followup_message') {
+    const draftTitle =
+      typeof context.title === 'string' && context.title.trim() !== ''
+        ? context.title.trim()
+        : null;
     return message === null
       ? null
       : {
-          subject: `Pesan dari ${sender}`,
-          badge: 'Pesan',
-          cardTitle: `Dari ${sender}`,
+          subject: draftTitle ?? `Pesan dari ${sender}`,
           text: message,
         };
   }
@@ -103,19 +105,14 @@ function buildTemplate(context: EmailContentSource): EmailContent | null {
     ...(dueDate === null ? [] : [`Jatuh tempo: ${dueDate}`]),
   ].join('\n');
   const suffix = `${reference === null ? '' : ` ${reference}`} dari ${sender}`;
-  const cardTitle = reference !== null ? `${reference} dari ${sender}` : `Dari ${sender}`;
 
   return isOrder
     ? {
         subject: `Pesanan barang${suffix}`,
-        badge: 'Pesanan',
-        cardTitle,
         text: `${greeting}\n\nKami ingin memesan barang berikut:\n\n${details}\n\nMohon konfirmasi ketersediaan barang dan jadwal pengirimannya.\n\n${closing}`,
       }
     : {
         subject: `Tagihan${suffix}`,
-        badge: 'Tagihan',
-        cardTitle,
         text: `${greeting}\n\nBerikut rincian tagihan Anda:\n\n${details}\n\nMohon konfirmasi setelah pembayaran dilakukan.\n\n${closing}`,
       };
 }
@@ -143,23 +140,25 @@ export function buildContactEmail(
 
   const sender = resolveContactSenderName(context);
   const customSubject = readText(context.payload, 'email_subject', 'subject');
+  const draftTitle =
+    context.action_type === 'followup_message' &&
+    typeof context.title === 'string' &&
+    context.title.trim() !== ''
+      ? context.title.trim()
+      : null;
   const subject = (
     customSubject ??
+    draftTitle ??
     template?.subject ??
     `Pesan dari ${sender}`
   )
-    .replace(/\s+/g, ' ')
-    .slice(0, MAX_SUBJECT_LENGTH);
-  const cardTitle = (customSubject ?? template?.cardTitle ?? `Dari ${sender}`)
     .replace(/\s+/g, ' ')
     .slice(0, MAX_SUBJECT_LENGTH);
   return {
     subject,
     text,
     html: renderPersonalEmailHtml({
-      sender,
-      badge: template?.badge ?? 'Pesan',
-      title: cardTitle,
+      title: subject,
       text,
       richHtml,
     }),
