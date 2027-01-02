@@ -46,6 +46,7 @@ export const conversationResourceSchema = z.object({
   title: z.string().nullable(),
   status: z.enum(['active', 'archived']),
   mode: agentModeSchema.optional().default('manual'),
+  pinned_at: z.string().nullable().optional(),
   created_at: z.string(),
   updated_at: z.string(),
 });

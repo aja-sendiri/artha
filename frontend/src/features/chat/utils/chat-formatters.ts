@@ -92,16 +92,42 @@ export function resolveFullChatTitle(
   return displayTitle;
 }
 
+export const PINNED_CONVERSATIONS_GROUP_LABEL = 'Disematkan';
+
+export function isConversationPinned(conversation: ConversationResource): boolean {
+  return typeof conversation.pinned_at === 'string' && conversation.pinned_at.trim() !== '';
+}
+
+export function buildConversationShareUrl(
+  conversationId: string,
+  origin: string = typeof window !== 'undefined' ? window.location.origin : '',
+): string {
+  return `${origin}/chat?c=${encodeURIComponent(conversationId)}`;
+}
+
+function toSortTimestamp(isoDate: string | null | undefined): number {
+  if (typeof isoDate !== 'string') {
+    return 0;
+  }
+  const parsed = Date.parse(isoDate);
+  return Number.isNaN(parsed) ? 0 : parsed;
+}
+
 export function groupConversationsByDate(
   conversations: readonly ConversationResource[],
   now: Date = new Date(),
 ): readonly GroupedConversations[] {
+  const pinnedItems: ConversationResource[] = [];
   const buckets = new Map<
     string,
     { label: string; items: ConversationResource[]; sortTime: number }
   >();
 
   for (const conversation of conversations) {
+    if (isConversationPinned(conversation)) {
+      pinnedItems.push(conversation);
+      continue;
+    }
     const label = getDateGroupLabel(conversation.updated_at, now);
     const sortTime = getDateGroupSortTime(label, conversation.updated_at);
 
@@ -116,9 +142,23 @@ export function groupConversationsByDate(
     }
   }
 
-  return Array.from(buckets.values())
-    .sort((left, right) => right.sortTime - left.sortTime)
+  const dateGroups = Array.from(buckets.values())
+    .toSorted((left, right) => right.sortTime - left.sortTime)
     .map(({ label, items }) => ({ label, items }));
+
+  if (pinnedItems.length === 0) {
+    return dateGroups;
+  }
+
+  const sortedPinned = pinnedItems.toSorted((left, right) => {
+    const pinDiff = toSortTimestamp(right.pinned_at) - toSortTimestamp(left.pinned_at);
+    if (pinDiff !== 0) {
+      return pinDiff;
+    }
+    return toSortTimestamp(right.updated_at) - toSortTimestamp(left.updated_at);
+  });
+
+  return [{ label: PINNED_CONVERSATIONS_GROUP_LABEL, items: sortedPinned }, ...dateGroups];
 }
 
 export function formatMessageTime(isoDate: string): string {
